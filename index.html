@@ -580,6 +580,17 @@ html[data-theme=light][data-skin=cinema] .chip[aria-pressed="true"]{background:#
 }
 /* The library card's "also on" links stay neutral in every look */
 .lcard .lalso .chip,[data-skin] .lcard .lalso .chip{border:1px solid var(--line);border-left-width:1px;font-family:var(--body);letter-spacing:0;background:var(--panel)}
+/* Spot / Loot / Win: the rail groups its sections in three steps (wide screens only) */
+.tgrp{display:none}
+@media (min-width:1100px){
+  .tgrp{display:block;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 12px 2px}
+  .tgrp:first-child{padding-top:0}
+  .tgrp b{font:700 12px var(--display);letter-spacing:.14em;margin-right:4px}
+  .tg-spot b{color:var(--ice)} .tg-loot b{color:var(--accent)} .tg-win b{color:var(--ok)}
+}
+/* Simple view: only finding, collecting and playing; the rest waits in Standard and Detailed */
+html[data-view=simple] #tab-releases,html[data-view=simple] #tab-deals,html[data-view=simple] #tab-stats,html[data-view=simple] #tab-devices,html[data-view=simple] #tab-clips{display:none!important}
+html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-view=simple] #railobs{display:none!important}
 </style>
 
 <div class="wrap">
@@ -591,15 +602,18 @@ html[data-theme=light][data-skin=cinema] .chip[aria-pressed="true"]{background:#
   <div class="shell">
   <div class="rail">
   <nav class="tabs" role="tablist" id="tabs" aria-label="Sections">
+    <span class="tgrp tg-spot" role="presentation" aria-hidden="true"><b>Spot</b> find free games</span>
     <button class="tab" role="tab" id="tab-live" data-tab="live" aria-selected="true">Live drops<span class="c" id="c-live"></span></button>
-    <button class="tab" role="tab" id="tab-play" data-tab="play" aria-selected="false">My library<span class="c" id="c-play"></span></button>
     <button class="tab" role="tab" id="tab-library" data-tab="library" aria-selected="false">All offers<span class="c" id="c-library"></span></button>
     <button class="tab" role="tab" id="tab-releases" data-tab="releases" aria-selected="false">New releases<span class="c" id="c-releases"></span></button>
     <button class="tab" role="tab" id="tab-deals" data-tab="deals">Deals<span class="c" id="c-deals"></span></button>
+    <span class="tgrp tg-loot" role="presentation" aria-hidden="true"><b>Loot</b> your stores</span>
     <button class="tab" role="tab" id="tab-sources" data-tab="sources" aria-selected="false">Platforms<span class="c" id="c-sources"></span></button>
     <button class="tab" role="tab" id="tab-stats" data-tab="stats" aria-selected="false">Stats</button>
-    <button class="tab" role="tab" id="tab-devices" data-tab="devices" aria-selected="false">Devices</button>
+    <span class="tgrp tg-win" role="presentation" aria-hidden="true"><b>Win</b> play</span>
+    <button class="tab" role="tab" id="tab-play" data-tab="play" aria-selected="false">My library<span class="c" id="c-play"></span></button>
     <button class="tab" role="tab" id="tab-clips" data-tab="clips" aria-selected="false">Clips<span class="c" id="c-clips"></span></button>
+    <button class="tab" role="tab" id="tab-devices" data-tab="devices" aria-selected="false">Devices</button>
   </nav>
   <div id="railstores"></div>
   <div id="railobs"></div>
@@ -1106,9 +1120,11 @@ setInterval(()=>{ const el=$("s-clock"); if(!el) return; const ms=nextEnd-Date.n
   const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3), pad=n=>String(n).padStart(2,"0");
   el.innerHTML=`Next to end: ${esc(nextEndTitle)} · <b>${d?d+"d ":""}${pad(h)}:${pad(m)}:${pad(s)}</b>`; },1000);
 let openedFrom=null, look={skin:"cinema",mark:"tiles"}, lookOpen=false, welcomeOn=false;
-try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string"&&typeof l.mark==="string") look={skin:l.skin,mark:l.mark,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system"}; }catch(e){}
+try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string"&&typeof l.mark==="string") look={skin:l.skin,mark:l.mark,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
 /* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once; the old looks stay in the Look menu. */
 try{ if(!localStorage.getItem("fgr-look-v2")){ if(look.skin==="strike"||look.skin==="console"){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); } localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
+/* Simple view keeps Spot (live drops, all offers), Loot (your stores) and Win (your library); these sections wait in Detailed */
+const SIMPLE_OFF=["releases","deals","stats","devices","clips"];
 const SKINS=[["cinema","Cinema","Quiet, rounded panels so the game art leads. Orange only for the main action."],["console","Console","Cut-corner plates, like the Collect all button."],["strike","Strike","Slanted plates with a metal bevel, like a team shirt."],["neon","Neon","Rounded, glowing outlines that light up when you point at them."],["keys","Keycap","Chunky keys that press down, like a mechanical keyboard."],["hud","HUD","Thin lines and corner brackets, like an in-game overlay."]];
 const MARKS=[["catch", "Catch and play", "<path d=\"M14 31v11a8 8 0 0 0 8 8h20a8 8 0 0 0 8-8V31\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M26 13.5v21a2 2 0 0 0 3 1.7l17.5-10.5a2 2 0 0 0 0-3.4L29 11.8a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["radar", "Radar play", "<path d=\"M38.2 12.9A20 20 0 1 0 51.1 25.8\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><circle cx=\"47.5\" cy=\"16.5\" r=\"5\" fill=\"#55E0A0\"/><path d=\"M26.5 23.6v16.8a2 2 0 0 0 3 1.7l14-8.4a2 2 0 0 0 0-3.4l-14-8.4a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["tiles", "Four into one", "<g transform=\"rotate(45 32 35)\"><rect x=\"34\" y=\"20\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"17\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"34\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\" opacity=\".55\"/><rect x=\"11\" y=\"14\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#FF5A2C\"/></g>"], ["apex", "Apex", "<path d=\"M15 47l17-14 17 14\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 31l17-14 17 14\" fill=\"none\" stroke=\"#FF5A2C\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], ["bolt", "Bolt core", "<path d=\"M32 9.5l19.5 11.2v22.6L32 54.5 12.5 43.3V20.7z\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linejoin=\"round\"/><path d=\"M36 15L21.5 35H30l-2.5 14L42.5 29H34z\" fill=\"#FF5A2C\" stroke=\"#FF5A2C\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>"], ["dpad", "D-pad", "<path d=\"M26 13h12v13h13v12H38v13H26V38H13V26h13z\" fill=\"#EEF1F5\" stroke=\"#EEF1F5\" stroke-width=\"4\" stroke-linejoin=\"round\"/><rect x=\"26\" y=\"26\" width=\"12\" height=\"12\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["lock", "Target lock", "<circle cx=\"32\" cy=\"32\" r=\"16\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\"/><path d=\"M32 8v11M32 45v11M8 32h11M45 32h11\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><rect x=\"26.5\" y=\"26.5\" width=\"11\" height=\"11\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["crate", "Loot crate", "<path d=\"M32 8l19 10-19 10-19-10z\" fill=\"#FF5A2C\"/><path d=\"M12 27l17 9v19l-17-9z\" fill=\"#EEF1F5\"/><path d=\"M52 27l-17 9v19l17-9z\" fill=\"#EEF1F5\" opacity=\".6\"/>"], ["rush", "Rush", "<path d=\"M9 22h13M6 32h13M9 42h13\" stroke=\"#EEF1F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M28 16.5v31a2.5 2.5 0 0 0 3.8 2.1l25-15.5a2.5 2.5 0 0 0 0-4.2l-25-15.5a2.5 2.5 0 0 0-3.8 2.1z\" fill=\"#FF5A2C\"/>"]];
 const MTILE="<rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#11141A\" stroke=\"#3A4250\" stroke-width=\"2\"/>";
@@ -1116,11 +1132,13 @@ const markSvg=m=>`<svg viewBox="0 0 64 64" aria-hidden="true">${MTILE}${m[2]}</s
 const darkMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
 const themeNow=()=>look.theme==="light"||look.theme==="dark"?look.theme:(darkMq&&!darkMq.matches?"light":"dark");
 if(darkMq&&darkMq.addEventListener) darkMq.addEventListener("change",()=>{ if(look.theme!=="light"&&look.theme!=="dark") applyLook(); });
-function applyLook(){ look.mark="tiles"; document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; const m=MARKS.find(x=>x[0]===look.mark); const el=$("mark"); if(el) el.innerHTML=m?markSvg(m):"<i></i>"; }
+function applyLook(){ look.mark="tiles"; document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const m=MARKS.find(x=>x[0]===look.mark); const el=$("mark"); if(el) el.innerHTML=m?markSvg(m):"<i></i>"; }
 function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookOpen; const b=$("lookbtn"); if(b) b.setAttribute("aria-expanded",String(lookOpen)); if(!lookOpen){ if(el.innerHTML) el.innerHTML=""; return; }
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Look</h2><button class="btn ghost slim" data-act="look">Close</button></div>
     <span class="lbl">Colours</span>
     <div class="row">${[["system","Same as my device"],["dark","Dark"],["light","Light"]].map(([v,t])=>`<button class="chip" data-act="theme" data-v="${v}" aria-pressed="${(look.theme==="light"||look.theme==="dark"?look.theme:"system")===v}">${t}</button>`).join("")}</div>
+    <span class="lbl">How much to show</span>
+    <div class="row">${[["simple","Simple: just the free games, your stores and your library"],["detailed","Detailed: everything on"]].map(([v,t])=>`<button class="chip" data-act="view" data-v="${v}" aria-pressed="${(look.view==="simple"?"simple":"detailed")===v}">${t}</button>`).join("")}</div>
     <p>Pick how buttons, tabs and cards are shaped. Your choice is remembered on this device.</p>
     <div class="looks">${SKINS.map(k=>`<button class="lookopt" data-act="skin" data-v="${k[0]}" aria-pressed="${look.skin===k[0]}"><b>${k[1]}</b><small>${k[2]}</small></button>`).join("")}</div>`; }
 function renderWelcome(){ const el=$("welcome"); if(!el) return; let seen=true; try{ seen=localStorage.getItem("fgr-welcome")==="1"; }catch(e){}
@@ -1836,9 +1854,9 @@ document.addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key===" ")&&ae&&ae.matches&&ae.matches("article.card[data-open]")&&e.target===ae){ e.preventDefault(); ae.click(); return; }
   if(e.key==="Tab"&&ui.open){ const l=[...$("veil").querySelectorAll("a[href],button:not([disabled]),input,select,textarea,[tabindex='0']")].filter(x=>x.offsetParent!==null);
     if(l.length){ const first=l[0], last=l[l.length-1]; if(!$("veil").contains(ae)){ e.preventDefault(); first.focus(); } else if(e.shiftKey&&ae===first){ e.preventDefault(); last.focus(); } else if(!e.shiftKey&&ae===last){ e.preventDefault(); first.focus(); } } return; }
-  if(ae&&ae.matches&&ae.matches(".tab")&&["ArrowRight","ArrowLeft","Home","End"].includes(e.key)){ const t=[...document.querySelectorAll("#tabs .tab")], i=t.indexOf(ae);
+  if(ae&&ae.matches&&ae.matches(".tab")&&["ArrowRight","ArrowLeft","Home","End"].includes(e.key)){ const t=[...document.querySelectorAll("#tabs .tab")].filter(x=>getComputedStyle(x).display!=="none"), i=t.indexOf(ae);
     const n=e.key==="Home"?0:e.key==="End"?t.length-1:(i+(e.key==="ArrowRight"?1:t.length-1))%t.length; e.preventDefault(); ui.tab=t[n].dataset.tab; render(); t[n].focus(); t[n].scrollIntoView({block:"nearest",inline:"nearest"}); return; }
-  if(/^[1-9]$/.test(e.key)&&$("hubveil").hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!ui.open&&$("pinbox").hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test((ae||{}).tagName||"")){ const t=document.querySelectorAll("#tabs .tab")[+e.key-1]; if(t){ e.preventDefault(); ui.tab=t.dataset.tab; render(); scrollTo(0,0); } return; }
+  if(/^[1-9]$/.test(e.key)&&$("hubveil").hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!ui.open&&$("pinbox").hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test((ae||{}).tagName||"")){ const t=document.querySelectorAll("#tabs .tab")[+e.key-1]; if(t&&getComputedStyle(t).display!=="none"){ e.preventDefault(); ui.tab=t.dataset.tab; render(); scrollTo(0,0); } return; }
   if(document.body.classList.contains("tv")&&!ui.open){ const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(dir){ e.preventDefault(); spatial(dir); return; } if(e.key==="Escape"){ setTv(false); return; } }
   if(!$("hubveil").hidden){ if(e.key==="Escape"){ closeHub(); return; }
     if(e.key==="Tab"){ const l=[...$("hubveil").querySelectorAll("a[href],button")]; if(l.length){ const first=l[0], last=l[l.length-1]; if(!$("hubveil").contains(ae)){ e.preventDefault(); first.focus(); } else if(e.shiftKey&&ae===first){ e.preventDefault(); last.focus(); } else if(!e.shiftKey&&ae===last){ e.preventDefault(); first.focus(); } } return; } }
@@ -2272,7 +2290,7 @@ async function appAct(a,d){
   if(a==="preset"){ const p=presets[d.v]; if(p){ for(const k of PKEYS) if(typeof p[k]==="string") ui[k]=p[k]; $("pq").value=ui.pq||""; ui.pmax=120; saveUi(); render(); } return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
-  if(a==="skin"||a==="mark"||a==="theme"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
+  if(a==="skin"||a==="mark"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
   if(a==="lfilters"){ const open=$("lfilters").classList.toggle("open"); $("lfbtn").setAttribute("aria-expanded",String(open)); $("lfbtn").textContent=open?"Hide filters ▴":"Filters ▾"; return; }
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
   if(a==="welcome-show"){ welcomeOn=true; $("welcome").dataset.k=""; render(); $("welcome").scrollIntoView({block:"start"}); return; }

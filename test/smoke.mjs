@@ -49,7 +49,7 @@ for (const scheme of ["dark", "light", "phone"]) {
   }
   check(await page.evaluate(() => document.documentElement.dataset.theme) === scheme, `${scheme}: colours follow the device`);
   check(await page.evaluate(() => typeof offers !== "undefined" && offers.length > 0), `${scheme}: the free games list loaded`);
-  const TABS = ["live", "play", "library", "releases", "deals", "sources", "stats", "devices", "clips"];
+  const TABS = ["live", "library", "releases", "deals", "sources", "stats", "play", "clips", "devices"];
   for (let i = 0; i < TABS.length; i++) {
     await page.keyboard.press(String(i + 1)); await page.waitForTimeout(450);
     const v = await page.evaluate(t => { const el = document.getElementById("view-" + t); return { tab: ui.tab, shown: !!el && !el.hidden, text: el ? el.innerText.trim().length : 0 }; }, TABS[i]);
