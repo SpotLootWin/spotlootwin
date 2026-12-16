@@ -1,0 +1,350 @@
+// The store checks inside the SpotLootWin app: the same code as the Chrome Connector (extension/background.js), run in
+// the app's own hidden browser instead of in the user's Chrome. Nothing opens in Chrome, no window or tab appears while
+// stores are checked or libraries are read, and the user signs in to each store once, in a SpotLootWin window.
+//
+// How: the Connector is written against a few chrome.* calls (storage, cookies, tabs, windows, scripting, alarms).
+// This file gives it the same calls, built on Electron:
+//  - one persistent browser session ("persist:stores") holds the store sign-ins, separate from the app page;
+//  - a "tab" is a hidden window in that session; Xbox, whose page draws only when seen, gets an offscreen window that
+//    draws without ever being shown;
+//  - "fetch" with credentials goes through that session, so it carries the store sign-ins like the Connector's did;
+//  - storage is one JSON file in the app's data folder;
+//  - the app window itself plays the part of "the SpotLootWin tab", so the Connector's messages reach the page.
+// Signing in happens on each store's own page in a visible SpotLootWin window, one store at a time. Nothing here reads,
+// fills or stores a password; the store's own page takes it and the session keeps the cookie the store sets.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const PARTITION = "persist:stores";
+const APP_TAB = 1;                                   // the SpotLootWin window, as the Connector sees it
+const PICTURES_EVERY = 24 * 60;                      // minutes: picture lookups once a day (the Connector does it every minute)
+const PICTURES_FIRST = 5;                            // minutes after start
+const SCRIPT_TIMEOUT = 8000;                         // a page that does not answer a read in time counts as "not yet"
+const HOST_ALARMS = { steamNames: true };            // alarms the app runs its own way (see pictures below)
+// Google refuses its sign-in inside app browsers (since 30 Sep 2021); Apple's works. Say so instead of a dead end.
+const BLOCKED_SIGNIN = /^https:\/\/accounts\.google\.com\//i;
+
+/* Storage: chrome.storage.local over one JSON file, written a moment after the last change and when the app quits. */
+function createStorage(file) {
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(file, "utf8")) || {}; }
+  catch (e) { if (fs.existsSync(file)) try { fs.copyFileSync(file, file + ".bad"); } catch (x) {} data = {}; }   // a broken file is kept aside, never lost silently
+  let timer = null;
+  const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  const flush = () => {
+    clearTimeout(timer); timer = null;
+    try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + ".new", JSON.stringify(data)); fs.renameSync(file + ".new", file); } catch (e) {}
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(flush, 1500); if (timer.unref) timer.unref(); };
+  return {
+    local: {
+      async get(keys) {
+        const list = keys == null ? Object.keys(data) : typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+        const out = {}; for (const k of list) if (k in data) out[k] = clone(data[k]); return out;
+      },
+      async set(obj) { for (const [k, v] of Object.entries(obj || {})) data[k] = clone(v); later(); },
+      async remove(keys) { for (const k of [].concat(keys)) delete data[k]; later(); },
+    },
+    flush, peek: () => data,
+  };
+}
+
+function listeners() {
+  const list = [];
+  return { addListener(f) { list.push(f); }, removeListener(f) { const i = list.indexOf(f); if (i >= 0) list.splice(i, 1); }, hasListener: f => list.includes(f), emit: (...a) => list.map(f => { try { return f(...a); } catch (e) { return undefined; } }), list };
+}
+
+/* A user agent without "Electron" and the app's name: some stores turn embedded browsers away, and the Connector read
+   these pages as plain Chrome. */
+function cleanAgent(ua) { return String(ua || "").replace(/\s(?:Electron|spotlootwin[\w-]*|SpotLootWin)\/\S+/gi, "").replace(/\s{2,}/g, " ").trim(); }
+
+/**
+ * @param {object} o
+ * @param {object} o.electron   the electron module (BrowserWindow, session, shell, dialog, Notification)
+ * @param {string} o.dataFile   where the Connector's saved data lives
+ * @param {string} o.extensionDir  folder holding the Connector (background.js, claims.js, manifest.json)
+ * @param {() => string} o.appUrl   the page's address (http://localhost:PORT/)
+ * @param {() => object} o.appWindow  the main SpotLootWin window, or null
+ * @param {string} [o.icon]     window icon for sign-in windows
+ * @param {boolean} [o.quiet]   start without the first checks (the app's smoke test)
+ */
+function createStoreHost(o) {
+  const { BrowserWindow, session, shell, dialog } = o.electron;
+  const ses = session.fromPartition(PARTITION);
+  const storage = createStorage(o.dataFile);
+  const manifest = JSON.parse(fs.readFileSync(path.join(o.extensionDir, "manifest.json"), "utf8"));
+  const ev = { msg: listeners(), installed: listeners(), startup: listeners(), alarm: listeners(), updated: listeners(), removed: listeners(), cookie: listeners(), note: listeners() };
+  const tabs = new Map(), windows = new Map(), timers = new Map(), alarms = {};
+  let nextTab = 100, nextWin = 10, googleTold = 0, B = null, pictureTimer = null, stopped = false;
+
+  /* The session that holds the sign-ins: plain Chrome to the stores, no permissions, no downloads. */
+  try { ses.setUserAgent(cleanAgent(ses.getUserAgent ? ses.getUserAgent() : "")); } catch (e) {}
+  try { ses.setPermissionRequestHandler((wc, perm, cb) => cb(false)); ses.setPermissionCheckHandler(() => false); } catch (e) {}
+  try { ses.on("will-download", e => e.preventDefault()); } catch (e) {}
+  try { ses.cookies.on("changed", (e, cookie, cause, removed) => ev.cookie.emit({ cookie, cause, removed })); } catch (e) {}
+
+  const appTab = () => { const w = o.appWindow(); if (!w || w.isDestroyed()) return null; return { id: APP_TAB, windowId: 1, url: w.webContents.getURL() || o.appUrl(), active: true, status: "complete" }; };
+  const tabInfo = t => {
+    const url = t.bw && !t.bw.isDestroyed() ? t.bw.webContents.getURL() : "";
+    // As in Chrome: url is the page that is showing, pendingUrl the one still on its way.
+    return { id: t.id, windowId: t.windowId, url: t.bw ? (url === "about:blank" && t.pending ? "" : url) : t.url, pendingUrl: t.pending || "", active: !!t.shown, status: t.loading ? "loading" : "complete" };
+  };
+
+  /* A hidden window for reading a store page, or a visible one for signing in. */
+  function makeWindow(t, group) {
+    const signIn = group.kind === "signin";
+    const bw = new BrowserWindow({
+      show: false, width: signIn ? group.width || 520 : 1280, height: signIn ? group.height || 760 : 900, skipTaskbar: !signIn,
+      autoHideMenuBar: true, title: "SpotLootWin: sign in", icon: o.icon,
+      webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
+        backgroundThrottling: false, offscreen: group.kind === "offscreen" }
+    });
+    const wc = bw.webContents;
+    try { wc.setAudioMuted(true); } catch (e) {}
+    if (group.kind === "offscreen") { try { wc.setFrameRate(4); } catch (e) {} }        // draws (so the page renders its list), but slowly
+    // Readers never open more windows. On a sign-in page, the store's own sign-in pop-ups (for example "Sign in with Steam"
+    // on Epic) open as SpotLootWin windows in the same session; app links such as steam:// are not followed.
+    wc.setWindowOpenHandler(({ url }) => signIn && /^https:\/\//i.test(url) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: o.icon, width: 520, height: 760 } } : { action: "deny" });
+    wc.on("will-navigate", (e, url) => { if (!/^https?:|^about:blank$/i.test(url)) e.preventDefault(); });
+    const done = () => { t.loading = false; t.loaded = true; t.pending = ""; ev.updated.emit(t.id, { status: "complete" }, tabInfo(t)); };
+    wc.on("did-start-loading", () => { t.loading = true; });
+    wc.on("did-finish-load", done);
+    wc.on("did-fail-load", (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) done(); });   // -3: replaced by another navigation
+    wc.on("did-navigate-in-page", (e, url, isMain) => { if (isMain !== false) done(); });
+    wc.on("did-navigate", (e, url) => {
+      t.pending = "";
+      if (signIn && BLOCKED_SIGNIN.test(url) && Date.now() - googleTold > 60000) {
+        googleTold = Date.now();
+        dialog.showMessageBox(bw, { type: "info", message: "Google does not allow its sign-in inside apps",
+          detail: "Sign in to this store with its own email and password instead, or use the SpotLootWin Connector in Chrome for this store." }).catch(() => {});
+      }
+    });
+    if (signIn) {
+      wc.on("page-title-updated", (e, title) => { e.preventDefault(); bw.setTitle("Sign in · " + String(title || "").slice(0, 80) + " · SpotLootWin"); });
+      bw.on("closed", () => { if (tabs.has(t.id)) closeTab(t, true); });
+    }
+    return bw;
+  }
+
+  function load(t, url) {
+    t.url = url; t.pending = url; t.loading = true;
+    if (!t.bw) return;
+    t.bw.webContents.loadURL(url).catch(() => {});     // redirects and stopped loads reject; the events above say how it went
+  }
+
+  /* A sign-in group shows one store at a time; the next appears when the one before closes. */
+  function showNext(group) {
+    if (group.kind !== "signin" || stopped) return;
+    if ([...tabs.values()].some(t => t.windowId === group.id && t.shown)) return;
+    const t = [...tabs.values()].find(x => x.windowId === group.id && !x.shown);
+    if (!t) { windows.delete(group.id); return; }
+    t.shown = true;
+    if (!t.bw) { t.bw = makeWindow(t, group); load(t, t.url); }
+    t.bw.show(); t.bw.focus();
+  }
+
+  function addTab(group, url, active) {
+    const t = { id: nextTab++, windowId: group.id, url: url || "about:blank", bw: null, shown: false, loading: false };
+    tabs.set(t.id, t);
+    if (group.kind !== "signin") {
+      if (url && url !== "about:blank") { t.bw = makeWindow(t, group); load(t, url); }
+    } else if (!url || url === "about:blank") { /* nothing to show */ }
+    if (group.kind === "signin") showNext(group);
+    return t;
+  }
+
+  function closeTab(t, byUser) {
+    if (!tabs.has(t.id)) return;
+    tabs.delete(t.id);
+    if (!byUser && t.bw && !t.bw.isDestroyed()) { try { t.bw.destroy(); } catch (e) {} }
+    ev.removed.emit(t.id, { windowId: t.windowId, isWindowClosing: false });
+    const group = windows.get(t.windowId);
+    if (group) { if (group.kind === "signin") showNext(group); else if (![...tabs.values()].some(x => x.windowId === group.id)) { /* keep the group until it is removed */ } }
+  }
+
+  const getTab = id => { const t = tabs.get(id); if (!t) throw new Error("No tab with id: " + id); return t; };
+
+  const chrome = {
+    storage: { local: storage.local },
+    runtime: {
+      id: "spotlootwin-app",
+      onMessage: ev.msg, onInstalled: ev.installed, onStartup: ev.startup,
+      getManifest: () => JSON.parse(JSON.stringify(manifest)),
+      getURL: x => x,
+      reload() { /* the app updates itself through its installer */ },
+      lastError: undefined,
+    },
+    cookies: {
+      async get({ url, name }) { const list = await ses.cookies.get({ url, name }); return list && list[0] ? list[0] : null; },
+      async getAll({ domain, url, name } = {}) { return ses.cookies.get(Object.fromEntries(Object.entries({ domain, url, name }).filter(([, v]) => v != null))); },
+      onChanged: ev.cookie,
+    },
+    windows: {
+      async create(opts = {}) {
+        // focused: a window the user should see (sign-in). state "normal" without focus: Xbox's reader, which must draw.
+        const kind = opts.focused === true ? "signin" : opts.state === "normal" ? "offscreen" : "hidden";
+        const group = { id: nextWin++, kind, width: opts.width, height: opts.height };
+        windows.set(group.id, group);
+        const first = addTab(group, opts.url, true);
+        return { id: group.id, focused: kind === "signin", state: kind === "signin" ? "normal" : "minimized", tabs: [tabInfo(first)] };
+      },
+      async remove(id) {
+        const group = windows.get(id); windows.delete(id);
+        for (const t of [...tabs.values()]) if (t.windowId === id) closeTab(t, false);
+        if (!group) throw new Error("No window with id: " + id);
+      },
+      async update(id, info = {}) {
+        if (id === 1) { const w = o.appWindow(); if (w && !w.isDestroyed() && info.focused) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } return {}; }
+        for (const t of tabs.values()) if (t.windowId === id && t.shown && t.bw && info.focused) t.bw.focus();
+        return {};
+      },
+    },
+    tabs: {
+      async create({ windowId, url, active } = {}) {
+        const group = windows.get(windowId);
+        if (!group) {
+          // A tab with no window of ours: a store page the user asked to open (the claim run). It opens in their own browser.
+          if (url && /^https:\/\//i.test(url)) await shell.openExternal(url).catch(() => {});
+          return { id: 0, windowId: 0, url: url || "" };
+        }
+        return tabInfo(addTab(group, url, active));
+      },
+      async get(id) { if (id === APP_TAB) { const a = appTab(); if (a) return a; } return tabInfo(getTab(id)); },
+      async update(id, info = {}) {
+        if (id === APP_TAB) {
+          const w = o.appWindow();
+          if (w && !w.isDestroyed()) {
+            if (info.url && String(info.url).startsWith(o.appUrl())) w.loadURL(info.url).catch(() => {});
+            if (info.active) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
+          }
+          return appTab() || {};
+        }
+        const t = getTab(id);
+        if (info.url) load(t, info.url);
+        return tabInfo(t);
+      },
+      async remove(ids) { for (const id of [].concat(ids)) { const t = tabs.get(id); if (t) closeTab(t, false); } },
+      async query(q = {}) {
+        // The Connector looks for "the SpotLootWin tab" on localhost: that is the app window.
+        const urls = [].concat(q.url || []);
+        if (urls.some(u => /localhost|127\.0\.0\.1/.test(u))) { const a = appTab(); return a ? [a] : []; }
+        return [];
+      },
+      async sendMessage(id, msg) {
+        if (id !== APP_TAB) return undefined;
+        const w = o.appWindow(); if (w && !w.isDestroyed()) w.webContents.send("store-host:push", msg);
+        return undefined;
+      },
+      onUpdated: ev.updated, onRemoved: ev.removed,
+    },
+    scripting: {
+      async executeScript({ target, func, args } = {}) {
+        const t = getTab(target && target.tabId);
+        if (!t.bw || t.bw.isDestroyed()) throw new Error("Cannot access contents of the page");
+        const code = "(" + String(func) + ")(..." + JSON.stringify(args || []) + ")";
+        let timer;
+        // Run in the page itself, so a read that asks the store (Steam's "what do I own") goes out from the store's own address.
+        const run = t.bw.webContents.executeJavaScript(code);
+        const out = await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page did not answer")), SCRIPT_TIMEOUT); })]).finally(() => clearTimeout(timer));
+        return [{ result: out === undefined ? null : out, frameId: 0 }];
+      },
+    },
+    alarms: {
+      async get(name) { return alarms[name] ? { ...alarms[name] } : undefined; },
+      async getAll() { return Object.values(alarms).map(a => ({ ...a })); },
+      async create(name, info = {}) {
+        const periodInMinutes = info.periodInMinutes || 0;
+        alarms[name] = { name, periodInMinutes, scheduledTime: Date.now() + (info.delayInMinutes || periodInMinutes) * 60000 };
+        clearInterval(timers.get(name)); timers.delete(name);
+        if (HOST_ALARMS[name] || !periodInMinutes || stopped) return;
+        const timer = setInterval(() => ev.alarm.emit({ name, scheduledTime: Date.now(), periodInMinutes }), periodInMinutes * 60000);
+        if (timer.unref) timer.unref();
+        timers.set(name, timer);
+      },
+      async clear(name) { clearInterval(timers.get(name)); timers.delete(name); delete alarms[name]; return true; },
+      onAlarm: ev.alarm,
+    },
+    // New-game messages come from the SpotLootWin page itself (its own alerts setting), so the app shows none of its own.
+    notifications: { create() {}, clear() {}, onClicked: ev.note },
+    action: { setBadgeText() {}, setBadgeBackgroundColor() {}, setTitle() {} },
+  };
+
+  /* fetch as the Connector used it: with credentials "include" the request carries the store sign-ins from the session;
+     otherwise it carries none. Both go through Chromium's network stack (the PC's proxy and certificates). */
+  const hostFetch = (input, init = {}) => ses.fetch(typeof input === "string" ? input : String(input && input.url || input),
+    { ...init, credentials: init && init.credentials === "include" ? "include" : "omit" });
+
+  /* Messages from the page (through preload.js), answered by the Connector's own listeners, as Chrome would. */
+  function ask(m) {
+    return new Promise(resolve => {
+      let done = false, keep = false;
+      const reply = r => { if (!done) { done = true; resolve(r); } };
+      const sender = { id: chrome.runtime.id, tab: appTab() || { id: APP_TAB, url: o.appUrl() }, url: o.appUrl() };
+      for (const r of ev.msg.emit(m, sender, reply)) if (r === true) keep = true;
+      if (!keep) setTimeout(() => reply(undefined), 0);
+    });
+  }
+
+  /* Pictures for games without one: a batch soon after start, then once a day, until every game has had its look. */
+  async function pictures() {
+    if (!B || typeof B.artLookup !== "function") return;
+    let left = ((await storage.local.get("library")).library || {}).artLeft;
+    for (let i = 0; i < 40 && !stopped; i++) {
+      await B.artLookup(30).catch(() => {});
+      const now = ((await storage.local.get("library")).library || {}).artLeft;
+      if (!now || now === left) break;                   // all looked up, or nothing moved (Steam asked to slow down): wait for tomorrow
+      left = now;
+    }
+  }
+
+  async function start() {
+    globalThis.chrome = chrome;
+    globalThis.fetch = hostFetch;
+    const first = !Object.keys(storage.peek()).length;
+    await storage.local.set({ app: o.appUrl() });
+    B = await import(pathToFileURL(path.join(o.extensionDir, "background.js")).href);
+    if (o.quiet) return B;                               // the smoke test: no store is contacted
+    if (first) ev.installed.emit({ reason: "install" });
+    ev.startup.emit();
+    const run = () => { pictures().catch(() => {}); };
+    pictureTimer = setTimeout(function again() { run(); pictureTimer = setTimeout(again, PICTURES_EVERY * 60000); if (pictureTimer.unref) pictureTimer.unref(); }, PICTURES_FIRST * 60000);
+    if (pictureTimer.unref) pictureTimer.unref();
+    return B;
+  }
+
+  function stop() {
+    stopped = true;
+    clearTimeout(pictureTimer);
+    for (const t of timers.values()) clearInterval(t); timers.clear();
+    for (const t of [...tabs.values()]) { try { if (t.bw && !t.bw.isDestroyed()) t.bw.destroy(); } catch (e) {} }
+    tabs.clear(); windows.clear();
+    storage.flush();
+  }
+
+  /* Used by the app's --smoke-test on GitHub's Windows machines: a hidden and an offscreen read of the app's own page. */
+  async function selfTest() {
+    const out = {}, mine = [];
+    for (const kind of ["hidden", "offscreen"]) {
+      const w = await chrome.windows.create(kind === "hidden" ? { url: "about:blank", state: "minimized", focused: false } : { url: "about:blank", state: "normal", focused: false, width: 560, height: 480 });
+      try {
+        const tab = await chrome.tabs.create({ windowId: w.id, url: o.appUrl(), active: false });
+        mine.push(tab.id, ...w.tabs.map(x => x.id));
+        let title = "";
+        for (let i = 0; i < 40 && !title; i++) {
+          await new Promise(r => setTimeout(r, 500));
+          try { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => document.title }); title = (r && r.result) || ""; } catch (e) {}
+        }
+        const t = tabs.get(tab.id);
+        out[kind] = { title, shown: !!(t && t.bw && t.bw.isVisible()) };
+      } finally { await chrome.windows.remove(w.id).catch(() => {}); }
+    }
+    out.left = mine.filter(id => tabs.has(id)).length;
+    return out;
+  }
+
+  return { chrome, fetch: hostFetch, ask, start, stop, selfTest, pictures, session: ses, storage, _tabs: tabs, _windows: windows, _timers: timers };
+}
+
+module.exports = { createStoreHost, createStorage, cleanAgent, PARTITION, APP_TAB, PICTURES_EVERY };

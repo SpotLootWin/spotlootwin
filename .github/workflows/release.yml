@@ -1,0 +1,144 @@
+name: Windows app
+
+# Builds the Windows installer on GitHub's Windows machines, starts the built app once to check it opens, and
+# keeps the installer as a download on the run. A tag like v0.1.0, or a release made on GitHub's Releases page,
+# also puts the installer on that release (a preview release when made from a tag).
+on:
+  pull_request:
+    paths: ["desktop/**", "serve.ps1", "scan-pc.ps1", ".github/workflows/release.yml"]
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+# A release made on the Releases page also pushes its tag: let the two runs take turns instead of racing.
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: false
+
+# Signing turns on by itself once the SignPath settings exist (see docs/code-signing.md). Until then the
+# installer is built unsigned, exactly as before.
+env:
+  SIGN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        working-directory: desktop
+        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Build the installer
+        working-directory: desktop
+        run: npm run dist
+      - name: Start the built app once (it must open the page and find the name)
+        timeout-minutes: 3
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Resolve-Path dist/win-unpacked) "SpotLootWin.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -Wait -RedirectStandardOutput smoke.txt -RedirectStandardError smoke-err.txt
+          Get-Content smoke.txt, smoke-err.txt -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { Write-Host "The app did not start correctly (exit $($p.ExitCode))"; exit 1 }
+      # Signing, in two rounds: first the app itself, then the installer built around the signed app.
+      - name: Hand the app to SignPath
+        if: env.SIGN == 'true'
+        id: unsigned-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: desktop/dist/win-unpacked/SpotLootWin.exe
+          retention-days: 1
+      - name: Sign the app
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'spotlootwin' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/signed-app
+      - name: Build the installer again around the signed app
+        if: env.SIGN == 'true'
+        working-directory: desktop
+        shell: bash
+        run: |
+          cp signed-app/SpotLootWin.exe dist/win-unpacked/SpotLootWin.exe
+          rm -f dist/*.exe dist/*.blockmap dist/latest.yml
+          npx electron-builder --win nsis --prepackaged dist/win-unpacked --publish never -c.nsis.differentialPackage=false
+      - name: Hand the installer to SignPath
+        if: env.SIGN == 'true'
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: desktop/dist/SpotLootWin-Setup-*.exe
+          retention-days: 1
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'spotlootwin' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: desktop/signed-installer
+      - name: Use the signed installer and check its signature
+        if: env.SIGN == 'true'
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/SpotLootWin-Setup-*.exe | Select-Object -First 1
+          Copy-Item (Join-Path signed-installer $exe.Name) $exe.FullName -Force
+          node update-info.mjs $exe.FullName
+          $sig = Get-AuthenticodeSignature $exe.FullName
+          Write-Host "Signature: $($sig.Status) by $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { exit 1 }
+          $app = Get-AuthenticodeSignature dist/win-unpacked/SpotLootWin.exe
+          if ($app.Status -ne 'Valid') { Write-Host "The app inside is not signed"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpotLootWin-installer
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
+            desktop/dist/*.blockmap
+          if-no-files-found: error
+          retention-days: 14
+      - name: Put the installer on the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd desktop/dist
+          files=$(ls SpotLootWin-Setup-*.exe SpotLootWin-Setup-*.exe.blockmap latest.yml 2>/dev/null)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --prerelease --title "SpotLootWin $GITHUB_REF_NAME (preview)" \
+              --notes "Preview build for Windows. Windows may warn that the publisher is unknown until the app is signed: choose More info, then Run anyway."
+          fi

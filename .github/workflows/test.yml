@@ -1,0 +1,40 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["feed.json", "collection.json", "feed.xml", "free-games.ics", "data/cache.json", "links.json", "releases.json"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: node test/test.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs
+      - name: The built page matches the source
+        run: |
+          node scripts/build-app.mjs
+          git diff --exit-code index.html || (echo "index.html is out of date: run node scripts/build-app.mjs and commit it" && exit 1)
+      - name: Browser check (every tab opens without an error)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          node test/smoke.mjs
+  windows:
+    # The PC helper and the update set-up are Windows-only: run them on a real Windows machine.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: PC helper and automatic-update set-up
+        shell: powershell
+        env:
+          TEST_REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test/windows-helper.ps1

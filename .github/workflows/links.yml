@@ -1,0 +1,30 @@
+name: Refresh community links
+on:
+  schedule:
+    - cron: "41 4 * * 1"   # Mondays
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: links
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build links from Wikidata
+        run: node scripts/build-links.mjs
+      - name: Build upcoming releases from Wikidata
+        run: node scripts/build-releases.mjs
+        continue-on-error: true
+      - name: Publish
+        run: |
+          git config user.name "spotlootwin"
+          git config user.email "actions@users.noreply.github.com"
+          git add links.json
+          [ -f releases.json ] && git add releases.json
+          git diff --cached --quiet || git commit -m "Refresh community links and releases"
+          git pull --rebase origin main
+          git push

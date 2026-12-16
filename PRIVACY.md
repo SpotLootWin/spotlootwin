@@ -1,0 +1,52 @@
+# Privacy
+
+*Draft of 25 November 2026. Not yet reviewed by a lawyer.*
+
+SpotLootWin has no server of its own, no account and no analytics. The people who make SpotLootWin receive nothing about you.
+
+## What is kept, and where
+
+Everything SpotLootWin remembers is kept on your own device, in your browser:
+
+- your choices in the app: games you marked, statuses, favourites, favourite genres, filters, look, price watches, stores you added, the 18+ PIN setting;
+- in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
+- if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC.
+
+You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
+
+## What leaves your device
+
+SpotLootWin contacts other sites only to do what you see on screen. Those sites then see what any site sees from a visitor (for example your IP address):
+
+- **The stores** (Steam, Epic Games, GOG, itch.io, IndieGala, STOVE, Amazon, Ubisoft, EA, Meta, Xbox). The Windows app (in a hidden window of its own) or the Connector opens or asks the store's own pages, with your own sign-in, to learn whether you are signed in and which games you own. Pictures and small icons are loaded from the stores' sites.
+- **CheapShark**, for prices, when you open the Deals tab, compare a game or watch a price. The request says which game.
+- **Steam's public services**, for game facts and news.
+- **The place SpotLootWin is served from**, for the app itself and the list of free games.
+- **Links you press** (store pages, YouTube, Reddit, upload pages) open those sites in a new tab.
+
+## What SpotLootWin never does
+
+- It never reads, stores or fills in a password. Sign-in happens on the store's own page.
+- It never collects a game for you. You press the store's own button.
+- It never uploads your clips or posts for you.
+- It shows no ads and sells nothing.
+
+## The Connector's permissions
+
+- *Cookies*: to see whether a store's sign-in cookie exists. Their contents are not sent anywhere.
+- *Tabs and scripting*: to open a store page and read from it whether you are signed in and which games you own.
+- *Storage*: to keep the results on your device.
+- *Notifications and alarms*: to tell you about a new free game.
+- *Access to the stores' sites and to localhost*: for the checks above and to talk to SpotLootWin on your PC.
+
+## The PC helper (Windows)
+
+The helper runs only on your PC and answers only your own browser. It reads your game launchers' own files to list installed games, and can start a game. For clips it reads one folder, "SpotLootWin Clips", and only after you create it in the app.
+
+## Children
+
+Games marked 18+ are hidden until a PIN is set and entered. SpotLootWin does not knowingly gather anything about anyone, of any age.
+
+## Questions
+
+Open an issue on the project's GitHub page.

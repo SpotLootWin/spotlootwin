@@ -1,0 +1,47 @@
+{
+ "productsList": [
+  {
+   "productId": "9NBLGGH4R32N",
+   "title": "Asphalt Legends",
+   "description": "Race the world's fastest cars.<br>Team up with friends.",
+   "publisherName": "Gameloft SE",
+   "price": 0,
+   "displayPrice": "Free",
+   "iconUrl": "https://store-images.s-microsoft.com/image/apps.1.png",
+   "posterArtUrl": "https://store-images.s-microsoft.com/image/apps.poster1.png",
+   "categories": [
+    "Games",
+    "Racing & flying"
+   ],
+   "averageRating": 4.4,
+   "releaseDateUtc": "2018-07-25T00:00:00Z"
+  },
+  {
+   "productId": "9WZDNCRFHWD2",
+   "title": "Microsoft Solitaire Collection",
+   "description": "Five card games in one.",
+   "publisherName": "Xbox Game Studios",
+   "price": 0,
+   "displayPrice": "Free",
+   "iconUrl": "https://store-images.s-microsoft.com/image/apps.2.png",
+   "categories": [
+    "Card & board"
+   ],
+   "averageRating": 0
+  },
+  {
+   "productId": "9PAIDGAME001",
+   "title": "A Paid Game",
+   "price": 9.99,
+   "displayPrice": "$9.99"
+  },
+  {
+   "productId": "bad id!",
+   "title": "Broken",
+   "price": 0
+  }
+ ],
+ "totalCount": 4,
+ "hasMorePages": false,
+ "nextPageNumber": 2
+}

@@ -1,0 +1,9 @@
+# Personal PC scan results never belong in the repository
+pc-library.json
+pc-launch.json
+node_modules/
+.DS_Store
+data/announce.json
+desktop/node_modules/
+desktop/app-files/
+desktop/dist/

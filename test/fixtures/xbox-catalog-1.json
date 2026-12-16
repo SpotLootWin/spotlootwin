@@ -1,0 +1,106 @@
+{
+ "Products": [
+  {
+   "ProductId": "BT5P2X999VH2",
+   "ProductKind": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "Fortnite",
+     "ShortDescription": "A short description.",
+     "DeveloperName": "Dev Studio",
+     "PublisherName": "Pub Co",
+     "Images": [
+      {
+       "ImagePurpose": "Poster",
+       "Uri": "//store-images.s-microsoft.com/image/poster.fn"
+      },
+      {
+       "ImagePurpose": "SuperHeroArt",
+       "Uri": "//store-images.s-microsoft.com/image/hero.fn"
+      }
+     ]
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase"
+       ],
+       "OrderManagementData": {
+        "Price": {
+         "ListPrice": 0,
+         "CurrencyCode": "USD"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ProductId": "C0N5X8G4Q1ZZ",
+   "ProductKind": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "A Game Pass Game",
+     "ShortDescription": "A short description.",
+     "DeveloperName": "Dev Studio",
+     "PublisherName": "Pub Co",
+     "Images": []
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase"
+       ],
+       "OrderManagementData": {
+        "Price": {
+         "ListPrice": 59.99,
+         "CurrencyCode": "USD"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ProductId": "9CURRENCYPCK",
+   "ProductKind": "Consumable",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "1,000 Coins",
+     "ShortDescription": "A short description.",
+     "DeveloperName": "Dev Studio",
+     "PublisherName": "Pub Co",
+     "Images": []
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase"
+       ],
+       "OrderManagementData": {
+        "Price": {
+         "ListPrice": 0,
+         "CurrencyCode": "USD"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

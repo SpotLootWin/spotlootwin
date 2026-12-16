@@ -1,0 +1,142 @@
+{
+ "data": {
+  "categoryGridRetrieve": {
+   "concepts": [
+    {
+     "__typename": "Concept",
+     "id": "228748",
+     "name": "Fortnite",
+     "price": {
+      "basePrice": "Free",
+      "isFree": true,
+      "isTiedToSubscription": false
+     },
+     "products": [
+      {
+       "id": "UP0000-PPSA0000_00-X"
+      }
+     ],
+     "media": [
+      {
+       "role": "PREVIEW",
+       "type": "VIDEO",
+       "url": "https://vulcan.dl.playstation.net/v.mp4"
+      },
+      {
+       "role": "GAMEHUB_COVER_ART",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/cover228748.jpg"
+      },
+      {
+       "role": "SIXTEEN_BY_NINE_BANNER",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/wide228748.jpg"
+      }
+     ]
+    },
+    {
+     "__typename": "Concept",
+     "id": "223118",
+     "name": "Roblox",
+     "price": {
+      "basePrice": "Free",
+      "isFree": true,
+      "isTiedToSubscription": false
+     },
+     "products": [
+      {
+       "id": "UP0000-PPSA0000_00-X"
+      }
+     ],
+     "media": [
+      {
+       "role": "PREVIEW",
+       "type": "VIDEO",
+       "url": "https://vulcan.dl.playstation.net/v.mp4"
+      },
+      {
+       "role": "GAMEHUB_COVER_ART",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/cover223118.jpg"
+      },
+      {
+       "role": "SIXTEEN_BY_NINE_BANNER",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/wide223118.jpg"
+      }
+     ]
+    },
+    {
+     "__typename": "Concept",
+     "id": "900001",
+     "name": "A Paid Game",
+     "price": {
+      "basePrice": "$19.99",
+      "isFree": false,
+      "isTiedToSubscription": false
+     },
+     "products": [
+      {
+       "id": "UP0000-PPSA0000_00-X"
+      }
+     ],
+     "media": [
+      {
+       "role": "PREVIEW",
+       "type": "VIDEO",
+       "url": "https://vulcan.dl.playstation.net/v.mp4"
+      },
+      {
+       "role": "GAMEHUB_COVER_ART",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/cover900001.jpg"
+      },
+      {
+       "role": "SIXTEEN_BY_NINE_BANNER",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/wide900001.jpg"
+      }
+     ]
+    },
+    {
+     "__typename": "Concept",
+     "id": "900002",
+     "name": "A PS Plus Game",
+     "price": {
+      "basePrice": "Free",
+      "isFree": true,
+      "isTiedToSubscription": true
+     },
+     "products": [
+      {
+       "id": "UP0000-PPSA0000_00-X"
+      }
+     ],
+     "media": [
+      {
+       "role": "PREVIEW",
+       "type": "VIDEO",
+       "url": "https://vulcan.dl.playstation.net/v.mp4"
+      },
+      {
+       "role": "GAMEHUB_COVER_ART",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/cover900002.jpg"
+      },
+      {
+       "role": "SIXTEEN_BY_NINE_BANNER",
+       "type": "IMAGE",
+       "url": "https://image.api.playstation.com/vulcan/wide900002.jpg"
+      }
+     ]
+    }
+   ],
+   "pageInfo": {
+    "isLast": true,
+    "offset": 0,
+    "size": 100,
+    "totalCount": 4
+   }
+  }
+ }
+}

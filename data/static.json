@@ -1,0 +1,683 @@
+{
+ "platforms": [
+  {
+   "blurb": "Dell's gaming community, which hands out game and beta keys to members.",
+   "checked": "2026-11-13",
+   "free": "https://www.alienwarearena.com/ucf/Giveaway",
+   "group": "Trackers and giveaways",
+   "name": "Alienware Arena",
+   "order": 53,
+   "signin": "https://www.alienwarearena.com/ucf/Giveaway",
+   "stores": [
+    "Alienware Arena"
+   ],
+   "id": "alienware-arena"
+  },
+  {
+   "blurb": "Classic MS-DOS games playable in the browser.",
+   "checked": "2026-11-13",
+   "free": "https://archive.org/details/softwarelibrary_msdos_games",
+   "group": "Play in the browser",
+   "name": "Internet Archive DOS library",
+   "nosign": true,
+   "order": 42,
+   "id": "archive-dos"
+  },
+  {
+   "blurb": "A long-running portal of free browser games.",
+   "checked": "2026-11-13",
+   "free": "https://armorgames.com/",
+   "group": "Play in the browser",
+   "name": "Armor Games",
+   "nosign": true,
+   "order": 41,
+   "id": "armorgames"
+  },
+  {
+   "blurb": "Free games that run in the browser with no install.",
+   "checked": "2026-11-13",
+   "free": "https://www.crazygames.com/",
+   "group": "Play in the browser",
+   "name": "CrazyGames",
+   "nosign": true,
+   "order": 40,
+   "id": "crazygames"
+  },
+  {
+   "blurb": "EA's free-to-play games, with occasional giveaways through the EA app.",
+   "checked": "2026-11-13",
+   "free": "https://www.ea.com/games/library/freetoplay",
+   "group": "PC stores",
+   "name": "EA",
+   "order": 6,
+   "signin": "https://www.ea.com/games/library/freetoplay",
+   "stores": [
+    "EA"
+   ],
+   "id": "ea"
+  },
+  {
+   "blurb": "One or two full games given away every week, yours to keep. Also covers the Epic mobile store and Fab assets.",
+   "checked": "2026-11-13",
+   "free": "https://store.epicgames.com/en-US/free-games",
+   "group": "PC stores",
+   "name": "Epic Games Store",
+   "order": 1,
+   "signin": "https://store.epicgames.com/en-US/free-games",
+   "stores": [
+    "Epic Games",
+    "Fab"
+   ],
+   "id": "epic"
+  },
+  {
+   "blurb": "A key retailer with a free-to-play section and occasional key giveaways.",
+   "checked": "2026-11-13",
+   "free": "https://www.fanatical.com/en/free-to-play",
+   "group": "PC stores",
+   "name": "Fanatical",
+   "order": 9,
+   "signin": "https://www.fanatical.com/en/",
+   "stores": [
+    "Fanatical"
+   ],
+   "id": "fanatical"
+  },
+  {
+   "blurb": "A curated catalog of free-to-play PC and browser games.",
+   "checked": "2026-11-13",
+   "free": "https://www.freetogame.com/",
+   "group": "Trackers and giveaways",
+   "name": "FreeToGame",
+   "nosign": true,
+   "order": 52,
+   "id": "freetogame"
+  },
+  {
+   "blurb": "A community site full of free indie games.",
+   "checked": "2026-11-13",
+   "free": "https://gamejolt.com/games",
+   "group": "PC stores",
+   "name": "Game Jolt",
+   "order": 11,
+   "signin": "https://gamejolt.com/games",
+   "stores": [
+    "Game Jolt"
+   ],
+   "id": "gamejolt"
+  },
+  {
+   "blurb": "Tracks giveaways, keys, betas and loot across stores. One of this page's data sources.",
+   "checked": "2026-11-13",
+   "free": "https://www.gamerpower.com/all/free-games",
+   "group": "Trackers and giveaways",
+   "name": "GamerPower",
+   "nosign": true,
+   "order": 50,
+   "id": "gamerpower"
+  },
+  {
+   "blurb": "DRM-free games at zero price, and limited-time giveaways.",
+   "checked": "2026-11-13",
+   "free": "https://www.gog.com/en/games?priceRange=0,0",
+   "group": "PC stores",
+   "name": "GOG",
+   "order": 3,
+   "signin": "https://www.gog.com/en/account",
+   "stores": [
+    "GOG"
+   ],
+   "id": "gog"
+  },
+  {
+   "blurb": "Android games, with paid titles that go free for a limited time.",
+   "checked": "2026-11-13",
+   "free": "https://play.google.com/store/games",
+   "group": "Mobile and VR",
+   "name": "Google Play",
+   "order": 30,
+   "signin": "https://play.google.com/store/games",
+   "stores": [
+    "Google Play"
+   ],
+   "id": "googleplay"
+  },
+  {
+   "blurb": "A steady stream of small indie games given away free.",
+   "checked": "2026-11-13",
+   "free": "https://freebies.indiegala.com/",
+   "group": "PC stores",
+   "name": "IndieGala",
+   "order": 8,
+   "signin": "https://www.indiegala.com/login",
+   "stores": [
+    "IndieGala"
+   ],
+   "id": "indiegala"
+  },
+  {
+   "blurb": "The largest collection of free indie and game-jam games.",
+   "checked": "2026-11-13",
+   "free": "https://itch.io/games/free",
+   "group": "PC stores",
+   "name": "itch.io",
+   "order": 4,
+   "signin": "https://itch.io/games/free",
+   "stores": [
+    "itch.io"
+   ],
+   "id": "itch"
+  },
+  {
+   "blurb": "Full PC games to keep every month for Prime members.",
+   "checked": "2026-11-13",
+   "free": "https://luna.amazon.com/claims",
+   "group": "PC stores",
+   "name": "Amazon Luna (Prime Gaming)",
+   "order": 5,
+   "signin": "https://luna.amazon.com/claims",
+   "stores": [
+    "Amazon Prime"
+   ],
+   "sub": "Needs Prime",
+   "id": "luna"
+  },
+  {
+   "blurb": "VR games for Quest and Rift headsets.",
+   "checked": "2026-11-13",
+   "free": "https://www.meta.com/experiences/",
+   "group": "Mobile and VR",
+   "name": "Meta Quest Store",
+   "order": 31,
+   "signin": "https://www.meta.com/experiences/",
+   "stores": [
+    "Meta"
+   ],
+   "id": "meta"
+  },
+  {
+   "blurb": "Monthly games for PS Plus members on PS4 and PS5.",
+   "checked": "2026-11-13",
+   "free": "https://www.playstation.com/en-us/ps-plus/whats-new/",
+   "group": "Console",
+   "name": "PlayStation Plus",
+   "order": 21,
+   "signin": "https://www.playstation.com/en-us/ps-plus/whats-new/",
+   "stores": [
+    "PlayStation Plus"
+   ],
+   "sub": "Needs PS Plus",
+   "id": "playstation"
+  },
+  {
+   "blurb": "Thousands of free-to-play games, plus occasional free-to-keep promotions.",
+   "checked": "2026-11-13",
+   "free": "https://store.steampowered.com/genre/Free%20to%20Play/",
+   "group": "PC stores",
+   "name": "Steam",
+   "order": 2,
+   "signin": "https://store.steampowered.com/login/",
+   "stores": [
+    "Steam"
+   ],
+   "id": "steam"
+  },
+  {
+   "blurb": "Lists Steam games that are free to keep or free for a weekend.",
+   "checked": "2026-11-13",
+   "free": "https://steamdb.info/upcoming/free/",
+   "group": "Trackers and giveaways",
+   "name": "SteamDB free promotions",
+   "nosign": true,
+   "order": 51,
+   "id": "steamdb"
+  },
+  {
+   "blurb": "Smilegate's PC store, which runs free game giveaways.",
+   "checked": "2026-11-13",
+   "free": "https://store.onstove.com/en",
+   "group": "PC stores",
+   "name": "STOVE",
+   "order": 10,
+   "signin": "https://store.onstove.com/en",
+   "stores": [
+    "Stove"
+   ],
+   "id": "stove"
+  },
+  {
+   "blurb": "Infrequent giveaways of older Ubisoft games. The store has no dedicated free section.",
+   "checked": "2026-11-13",
+   "free": "https://store.ubisoft.com/",
+   "group": "PC stores",
+   "name": "Ubisoft Store",
+   "order": 7,
+   "signin": "https://store.ubisoft.com/",
+   "stores": [
+    "Ubisoft"
+   ],
+   "id": "ubisoft"
+  },
+  {
+   "blurb": "Free-to-play games on Xbox Series X|S and Xbox One, read from Xbox's own free-to-play page on every update.",
+   "checked": "2026-11-13",
+   "free": "https://www.xbox.com/en-US/games/free-to-play",
+   "group": "Console",
+   "name": "Xbox",
+   "order": 20,
+   "signin": "https://www.xbox.com/en-US/games/free-to-play",
+   "stores": [
+    "Xbox",
+    "Xbox Free Play Days"
+   ],
+   "id": "xbox"
+  },
+  {
+   "blurb": "Every game the PlayStation Store prices at zero, for PS4 and PS5. No PS Plus needed. The list is read from the store on every update.",
+   "checked": "2026-11-26",
+   "free": "https://store.playstation.com/en-us/pages/browse",
+   "group": "Console",
+   "name": "PlayStation Store",
+   "order": 21,
+   "signin": "https://store.playstation.com/",
+   "stores": [
+    "PlayStation"
+   ],
+   "id": "playstation-store"
+  },
+  {
+   "blurb": "Free games for Windows from Microsoft's own store. The list is the store's \"top free games\", read on every update.",
+   "checked": "2026-11-26",
+   "free": "https://apps.microsoft.com/collections/computed/Games/TopFree",
+   "group": "PC stores",
+   "name": "Microsoft Store",
+   "order": 9,
+   "signin": "https://apps.microsoft.com/",
+   "stores": [
+    "Microsoft Store"
+   ],
+   "id": "microsoft-store"
+  }
+ ],
+ "routes": [
+  {
+   "blurb": "The only cable link that does something useful: the console's HDMI output goes into a capture card on the PC, which shows or records the console's picture in a window. The console still does all the work.",
+   "group": "A direct cable",
+   "name": "HDMI capture card",
+   "order": 40,
+   "id": "capture-card"
+  },
+  {
+   "blurb": "Open-source Remote Play client for PS4 and PS5 on Windows, Mac, Linux, Android and Switch. Not endorsed by Sony.",
+   "group": "PlayStation on your PC",
+   "name": "chiaki-ng",
+   "needs": "Needs a PS5 or PS4",
+   "official": false,
+   "order": 2,
+   "url": "https://github.com/streetpea/chiaki-ng",
+   "id": "chiaki-ng"
+  },
+  {
+   "blurb": "A self-hosted Steam-like library for DRM-free game files, such as GOG and itch.io downloads, shared with your household. Source-available, not open source.",
+   "group": "Your own game server",
+   "name": "GameVault",
+   "official": false,
+   "order": 60,
+   "url": "https://github.com/Phalcode/gamevault-backend",
+   "id": "gamevault"
+  },
+  {
+   "blurb": "NVIDIA's servers run PC games you already own on supported stores and stream them to almost any screen.",
+   "group": "PC games with no gaming PC",
+   "name": "GeForce NOW",
+   "official": true,
+   "order": 30,
+   "url": "https://play.geforcenow.com/",
+   "id": "geforce-now"
+  },
+  {
+   "blurb": "Open-source app that streams your own Xbox One or Series console, and Xbox Cloud Gaming, to Windows, Mac, Linux or Steam Deck. Not affiliated with Microsoft.",
+   "group": "Xbox on your PC",
+   "name": "Greenlight",
+   "needs": "Needs an Xbox",
+   "official": false,
+   "order": 10,
+   "url": "https://github.com/unknownskl/greenlight",
+   "id": "greenlight"
+  },
+  {
+   "blurb": "Open-source launcher for Epic, GOG and Amazon games on Windows, Mac and Linux, with cloud save sync.",
+   "group": "One launcher for every store",
+   "name": "Heroic Games Launcher",
+   "official": false,
+   "order": 51,
+   "url": "https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher",
+   "id": "heroic"
+  },
+  {
+   "blurb": "Open-source command-line replacement for the Epic launcher: lists your library, installs, updates and launches games, and syncs cloud saves.",
+   "group": "One launcher for every store",
+   "name": "Legendary",
+   "official": false,
+   "order": 52,
+   "url": "https://github.com/derrod/legendary",
+   "id": "legendary"
+  },
+  {
+   "blurb": "Free client that receives the stream from Sunshine. Runs on Xbox One and Series consoles, phones, tablets, Apple TV, smart TVs and other PCs.",
+   "group": "PC games on your Xbox, TV or phone",
+   "name": "Moonlight (on the other device)",
+   "official": false,
+   "order": 21,
+   "url": "https://moonlight-stream.org/",
+   "id": "moonlight"
+  },
+  {
+   "blurb": "Open-source Windows launcher that pulls your Steam, Epic, GOG, EA and Battle.net libraries into one screen, with add-ons for more stores and for playtime estimates.",
+   "group": "One launcher for every store",
+   "name": "Playnite",
+   "official": false,
+   "order": 50,
+   "url": "https://github.com/JosefNemec/Playnite",
+   "id": "playnite"
+  },
+  {
+   "blurb": "Sony's own app. Your PS5 or PS4 runs the game and streams it to a Windows PC, Mac, phone or tablet.",
+   "group": "PlayStation on your PC",
+   "name": "PS Remote Play",
+   "needs": "Needs a PS5 or PS4",
+   "official": true,
+   "order": 1,
+   "url": "https://www.playstation.com/en-us/remote-play/",
+   "id": "ps-remote-play"
+  },
+  {
+   "blurb": "Self-hosted library for retro game files across 400+ systems, with cover art, save sync and play-in-browser emulators.",
+   "group": "Your own game server",
+   "name": "RomM",
+   "official": false,
+   "order": 61,
+   "url": "https://romm.app",
+   "id": "romm"
+  },
+  {
+   "blurb": "Self-hosted streaming server for Windows 11, Linux and macOS with AMD, Intel or NVIDIA graphics. Your PC runs the game; this sends it out.",
+   "group": "PC games on your Xbox, TV or phone",
+   "name": "Sunshine (on the PC)",
+   "official": false,
+   "order": 20,
+   "url": "https://github.com/LizardByte/Sunshine",
+   "id": "sunshine"
+  },
+  {
+   "blurb": "Microsoft's servers run the game and stream it to a browser. No console needed.",
+   "group": "Xbox on your PC",
+   "name": "Xbox Cloud Gaming",
+   "needs": "Needs Game Pass",
+   "official": true,
+   "order": 11,
+   "url": "https://www.xbox.com/play",
+   "id": "xbox-cloud"
+  }
+ ],
+ "releases": [
+  {
+   "date": "2026-11-13",
+   "desc": "A family adventure with themed worlds, puzzles, outfit customization and co-op play.",
+   "genre": "Family adventure",
+   "note": "GamesRadar's UK list gives 12 November, so check the date.",
+   "platforms": "PlayStation, Xbox, Switch, PC",
+   "tier": "Casual",
+   "title": "Barbie Rewind",
+   "id": "barbie-rewind"
+  },
+  {
+   "date": "2026-11-10",
+   "desc": "The latest football management sim, with a revised interface and updated weather and crowds.",
+   "genre": "Sports management",
+   "platforms": "PC",
+   "tier": "AA",
+   "title": "Football Manager 27",
+   "id": "football-manager-27"
+  },
+  {
+   "date": "2026-11-03",
+   "desc": "A remaster of the kaiju fighting game with updated visuals, smoother controls and online multiplayer.",
+   "genre": "Fighting",
+   "platforms": "PS5, Xbox Series X/S, PC, Switch 2",
+   "tier": "AA",
+   "title": "Godzilla: Destroy All Monsters Melee Remastered",
+   "id": "godzilla-damm-remastered"
+  },
+  {
+   "date": "2026-11-19",
+   "desc": "Rockstar's follow-up to GTA V, set in Leonida, a fictional state based on Florida.",
+   "genre": "Open-world action",
+   "note": "The source also mentions 26 November, so check the date.",
+   "platforms": "PS5, Xbox Series X/S",
+   "tier": "AAA",
+   "title": "Grand Theft Auto VI",
+   "id": "grand-theft-auto-vi"
+  },
+  {
+   "date": "2026-11-05",
+   "desc": "A Switch 2 port of the single-player Guardians of the Galaxy adventure with new outfits and quality and performance modes.",
+   "genre": "Action-adventure",
+   "platforms": "Switch 2",
+   "tier": "AAA",
+   "title": "Marvel's Guardians of the Galaxy: Encore Edition",
+   "id": "guardians-of-the-galaxy-encore-edition"
+  },
+  {
+   "date": "2026-11-12",
+   "desc": "A Switch 2 edition of Pikmin 4 that adds the Dandori Academy mode with 72 stages and 4K output when docked.",
+   "genre": "Action-strategy",
+   "platforms": "Switch 2",
+   "tier": "AAA",
+   "title": "Pikmin 4 - Nintendo Switch 2 Edition + Dandori Academy",
+   "id": "pikmin-4-switch-2-edition"
+  },
+  {
+   "date": "2026-11-10",
+   "desc": "A remaster of the 2004 Shrek 2 game with sharper visuals, a photo mode and couch or online co-op for up to four players.",
+   "genre": "Action-adventure",
+   "platforms": "PC, PS5, Xbox Series X/S, Switch 2",
+   "tier": "AA",
+   "title": "DreamWorks Shrek 2 Remastered",
+   "id": "shrek-2-remastered"
+  },
+  {
+   "date": "2026-11-12",
+   "desc": "A cooperative puzzle-platformer starring Sonic and friends for up to eight players.",
+   "genre": "Co-op puzzle-platformer",
+   "platforms": "PC, PS5, Xbox Series X/S, Switch 2",
+   "tier": "AA",
+   "title": "Sonic Pico Park",
+   "id": "sonic-pico-park"
+  },
+  {
+   "date": "2026-11-05",
+   "desc": "A graphical remake of the classic Zelda adventure with modern touches such as a jump button and gyro aiming.",
+   "genre": "Action-adventure",
+   "platforms": "Switch 2",
+   "tier": "AAA",
+   "title": "The Legend of Zelda: Ocarina of Time Remake",
+   "id": "the-legend-of-zelda-ocarina-of-time-remake"
+  },
+  {
+   "date": "2026-11-10",
+   "desc": "A fantasy RPG built around strategic combat, elemental abilities and recruiting companions.",
+   "genre": "RPG",
+   "note": "GamesRadar lists 5 November instead, so check the date.",
+   "platforms": "PC",
+   "tier": "Indie",
+   "title": "Wielders of the Essence",
+   "id": "wielders-of-the-essence"
+  },
+  {
+   "date": "2026-11-04",
+   "desc": "A reimagined World of Warcraft without level increases, adding over a thousand new quests and a new playable race.",
+   "genre": "MMORPG",
+   "platforms": "PC",
+   "tier": "AAA",
+   "title": "World of Warcraft: Forever",
+   "id": "world-of-warcraft-forever"
+  },
+  {
+   "date": "2026-12-03",
+   "desc": "The next game in the monster-collecting Dragon Quest spin-off series.",
+   "genre": "Monster-collecting RPG",
+   "platforms": "PS5, Switch 2, Switch",
+   "tier": "AAA",
+   "title": "Dragon Quest Monsters: The Withered World",
+   "id": "dragon-quest-monsters-the-withered-world",
+   "awaited": true
+  },
+  {
+   "date": "2026-12-03",
+   "desc": "The return of the Warhammer 40,000 real-time strategy series.",
+   "genre": "Real-time strategy",
+   "platforms": "PC",
+   "tier": "AA",
+   "title": "Warhammer 40,000: Dawn of War IV",
+   "id": "warhammer-40-000-dawn-of-war-iv",
+   "awaited": true,
+   "note": "Only one release list gives this date, so check it."
+  },
+  {
+   "date": "2026-12-10",
+   "desc": "A new puzzle-solving adventure with Professor Layton.",
+   "genre": "Puzzle adventure",
+   "platforms": "PS5, Switch 2, Switch, PC",
+   "tier": "AA",
+   "title": "Professor Layton and the New World of Steam",
+   "id": "professor-layton-and-the-new-world-of-steam",
+   "awaited": true
+  },
+  {
+   "date": "2026-12-11",
+   "desc": "The action RPG leaves early access with its full 1.0 release.",
+   "genre": "Action RPG",
+   "platforms": "PS5, Xbox Series X/S, PC",
+   "tier": "AAA",
+   "title": "Path of Exile 2 (full release)",
+   "id": "path-of-exile-2-full-release",
+   "awaited": true,
+   "note": "Only one release list gives this date, so check it."
+  },
+  {
+   "date": "2027-01-15",
+   "desc": "A new action-adventure from the studio behind the Yakuza games.",
+   "genre": "Action-adventure",
+   "platforms": "PS5, Xbox Series X/S, PC",
+   "tier": "AAA",
+   "title": "Stranger Than Heaven",
+   "id": "stranger-than-heaven",
+   "awaited": true
+  },
+  {
+   "date": "2027-01-15",
+   "desc": "An open-world role-playing adventure set in a modern city.",
+   "genre": "Open-world RPG",
+   "platforms": "PS5, PC, iOS, Android",
+   "tier": "AA",
+   "title": "Ananta",
+   "id": "ananta",
+   "awaited": true
+  },
+  {
+   "date": "2027-01-28",
+   "desc": "A new Metroid game for Switch 2.",
+   "genre": "Action-adventure",
+   "platforms": "Switch 2",
+   "tier": "AAA",
+   "title": "Metroid Ravenous",
+   "id": "metroid-ravenous",
+   "awaited": true
+  },
+  {
+   "date": "2027-01-28",
+   "desc": "A sequel to the choose-your-path horror game.",
+   "genre": "Horror",
+   "platforms": "PS5",
+   "tier": "AAA",
+   "title": "Until Dawn 2",
+   "id": "until-dawn-2",
+   "awaited": true
+  },
+  {
+   "date": "2027-02-04",
+   "desc": "The next story-driven shooter in the Metro series.",
+   "genre": "Shooter",
+   "platforms": "PS5, Xbox Series X/S, PC",
+   "tier": "AAA",
+   "title": "Metro 2039",
+   "id": "metro-2039",
+   "awaited": true
+  },
+  {
+   "date": "2027-02-12",
+   "desc": "A new Tomb Raider adventure with Lara Croft.",
+   "genre": "Action-adventure",
+   "platforms": "PS5, Xbox Series X/S, Switch 2, PC",
+   "tier": "AAA",
+   "title": "Tomb Raider: Legacy of Atlantis",
+   "id": "tomb-raider-legacy-of-atlantis",
+   "awaited": true
+  },
+  {
+   "date": "2027-02-16",
+   "desc": "A God of War game that follows Faye instead of Kratos.",
+   "genre": "Action",
+   "platforms": "PS5",
+   "tier": "AAA",
+   "title": "God of War Laufey",
+   "id": "god-of-war-laufey",
+   "awaited": true,
+   "note": "Only one release list gives this date, so check it."
+  },
+  {
+   "date": "2027-02-18",
+   "desc": "A remake of the role-playing game Persona 4.",
+   "genre": "RPG",
+   "platforms": "PS5, Xbox Series X/S, PC",
+   "tier": "AAA",
+   "title": "Persona 4 Revival",
+   "id": "persona-4-revival",
+   "awaited": true
+  },
+  {
+   "date": "2027-02-23",
+   "desc": "The fantasy role-playing series returns, made by Playground Games.",
+   "genre": "Fantasy RPG",
+   "platforms": "PC, PS5, Xbox Series X/S",
+   "tier": "AAA",
+   "title": "Fable",
+   "id": "fable",
+   "awaited": true,
+   "note": "One list gives 18 February, so check the date."
+  },
+  {
+   "date": "2027-04-07",
+   "desc": "A science-fiction role-playing game from Archetype Entertainment.",
+   "genre": "Sci-fi RPG",
+   "platforms": "PC, PS5, Xbox Series X/S",
+   "tier": "AAA",
+   "title": "Exodus",
+   "id": "exodus",
+   "awaited": true,
+   "note": "Only one release list gives this date, so check it."
+  },
+  {
+   "date": "2027-04-08",
+   "desc": "The next part of the Final Fantasy VII remake project.",
+   "genre": "RPG",
+   "platforms": "To be confirmed",
+   "tier": "AAA",
+   "title": "Final Fantasy VII Revelation",
+   "id": "final-fantasy-vii-revelation",
+   "awaited": true,
+   "note": "Only one release list gives this date, so check it."
+  }
+ ]
+}

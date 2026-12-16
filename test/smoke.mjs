@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+// Browser check: opens the built page with a stand-in Connector and stand-in store data, visits every tab, opens the
+// main panels, and fails if the page throws an error or a tab comes up empty. No real store is contacted.
+// Run: node test/smoke.mjs   (needs the "playwright" package; set CHROME to a browser path to use an installed one)
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+let chromium;
+try { ({ chromium } = await import("playwright")); }
+catch (e) { ({ chromium } = await import(process.env.PLAYWRIGHT || "/opt/npm-tools/node_modules/playwright/index.mjs")); }
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const fails = [], check = (ok, what) => { if (!ok) fails.push(what); };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
+
+for (const scheme of ["dark", "light", "phone"]) {
+  const phone = scheme === "phone";
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: "dark" } : { viewport: { width: 1440, height: 1000 }, serviceWorkers: "block", colorScheme: scheme });
+  await ctx.route("**/*", r => {
+    const u = new URL(r.request().url());
+    if (u.host !== "localhost:8765") return r.abort();                       // nothing outside the page itself
+    if (u.pathname === "/session.json") return r.fulfill({ status: 404, body: "" });
+    const f = path.join(ROOT, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" });
+  });
+  const page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem("fgr-welcome", "1");
+    const G = (t, id, tags) => ({ t, steam: id, kind: "game", tags, score: 88, rc: 4000 });
+    const library = { Steam: { at: Date.now(), games: [G("Sample Quest", "11", ["RPG", "Indie"]), G("Sample Racer", "12", ["Racing"]), G("Sample Tactics", "13", ["Strategy", "Turn-Based"])], ids: [], total: 3, named: 3 }, "Epic Games": { at: Date.now(), games: [{ t: "Sample Quest", kind: "game" }], total: 1, named: 1 } };
+    const status = {}; for (const k of ["Epic Games", "Steam", "GOG", "itch.io"]) status[k] = { state: k === "GOG" ? "out" : "in", user: "tester" };
+    window.addEventListener("message", e => { const d = e.data; if (!d || d.fgrApp !== true) return;
+      const reply = x => setTimeout(() => window.postMessage({ fgrExt: true, ...x }, location.origin), 50);
+      if (d.ask === "status" || d.ask === "check") reply({ kind: d.ask, status }); if (d.ask === "library") reply({ kind: "library", library }); });
+    document.addEventListener("DOMContentLoaded", () => window.postMessage({ fgrExt: true, kind: "hello", version: "9.9.9" }, location.origin));
+  });
+  await page.goto("http://localhost:8765/index.html");
+  await page.waitForTimeout(2500);
+  if (phone) {   // on a phone-sized screen nothing may stick out past the right edge
+    for (const t of ["live", "play", "library", "releases", "deals", "sources", "stats", "devices", "clips"]) {
+      await page.evaluate(t => { ui.tab = t; render(); }, t); await page.waitForTimeout(350);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(over <= 2, `phone: ${t} fits the screen (sticks out by ${over}px)`);
+    }
+    check(errs.length === 0, `phone: no page errors (${errs.slice(0, 3).join(" | ")})`);
+    await ctx.close(); continue;
+  }
+  check(await page.evaluate(() => document.documentElement.dataset.theme) === scheme, `${scheme}: colours follow the device`);
+  check(await page.evaluate(() => typeof offers !== "undefined" && offers.length > 0), `${scheme}: the free games list loaded`);
+  const TABS = ["live", "play", "library", "releases", "deals", "sources", "stats", "devices", "clips"];
+  for (let i = 0; i < TABS.length; i++) {
+    await page.keyboard.press(String(i + 1)); await page.waitForTimeout(450);
+    const v = await page.evaluate(t => { const el = document.getElementById("view-" + t); return { tab: ui.tab, shown: !!el && !el.hidden, text: el ? el.innerText.trim().length : 0 }; }, TABS[i]);
+    check(v.tab === TABS[i] && v.shown && v.text > 40, `${scheme}: tab ${i + 1} (${TABS[i]}) opens with content`);
+  }
+  await page.keyboard.press("1"); await page.waitForTimeout(300);
+  check(await page.$$eval("#live .card", l => l.length) > 0, `${scheme}: free games are listed`);
+  await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
+  check(await page.$eval("#run", e => !e.hidden && /Claim run/.test(e.textContent)), `${scheme}: the claim run opens`);
+  await page.evaluate(() => { ui.run = false; render(); });
+  await page.click("#live .card .cover, #live .card"); await page.waitForTimeout(500);
+  check(await page.$$eval(".x", l => l.some(e => e.offsetParent)), `${scheme}: a game's details open`);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  await page.keyboard.press("2"); await page.waitForTimeout(400);
+  check(await page.$$eval("#pgrid .lcard", l => l.length) >= 3, `${scheme}: library games are shown`);
+  check(await page.evaluate(() => playEntries().some(g => g.alts && g.alts.length)), `${scheme}: a game owned in two stores is one card`);
+  // "Hidden" must mean hidden: a store switched off, a game marked "not for me" and one marked "not available" may not appear in any list.
+  const leak = await page.evaluate(async () => {
+    const now = Date.now(), t = collectTargets(now), a = t[0], b = t[1]; if (!a || !b) return ["no offers to test with"];
+    const store = offers.find(o => isLive(o, now) && o.store !== a.store && o.store !== b.store && !gotIt(o) && !owned(o)).store;
+    marks.off[store] = true; (marks.meta[a.id] = marks.meta[a.id] || {}).hide = true; (marks.meta[b.id] = marks.meta[b.id] || {}).na = true; const bad = [];
+    const scan = where => { for (const el of document.querySelectorAll("[data-open],[data-claim],[data-gotit]")) { if (!el.offsetParent) continue; const id = el.dataset.open || el.dataset.claim || el.dataset.gotit, o = offers.find(x => x.id === id); if (!o) continue;
+      if (o.store === store && !gotIt(o) && !owned(o)) bad.push(where + ": hidden store " + store); if (id === a.id) bad.push(where + ": game marked not for me"); if (id === b.id && where !== "all offers") bad.push(where + ": game marked not available"); } };
+    for (const k of ["all", "game", "loot", "asset"]) { ui.tab = "live"; ui.kind = k; ui.run = false; render(); scan("live " + k); }
+    ui.kind = "all"; ui.run = true; render(); scan("claim run"); ui.run = false; ui.tab = "library"; ui.state = "all"; render(); scan("all offers"); ui.tab = "play"; render(); scan("library");
+    delete marks.off[store]; delete marks.meta[a.id].hide; delete marks.meta[b.id].na; ui.tab = "live"; render(); return [...new Set(bad)];
+  });
+  check(leak.length === 0, `${scheme}: nothing hidden leaks into a list (${leak.slice(0, 4).join(" | ")})`);
+  // Every count on a filter button is what pressing it shows (27 Nov: "AAA 2" showed nothing, "AA 7" showed 2).
+  const miscount = await page.evaluate(() => {
+    const bad = [], c = el => +((el.querySelector(".c") || {}).textContent || NaN);
+    const libN = () => { const all = document.querySelector('#lmore [data-act="lall"]'); return all ? +all.textContent.match(/\d+/)[0] : document.querySelectorAll("#library .card").length; };   // the library shows 120 at first, with "Show all N"
+    ui.tab = "library"; ui.q = ""; ui.genre = ""; ui.state = "all"; ui.tier = "all"; render();
+    for (const v of [...document.querySelectorAll("#tiers [data-tier]")].map(b => b.dataset.tier)) { ui.tier = v; render(); const btn = document.querySelector(`#tiers [data-tier="${v}"]`), n = libN(); if (btn && c(btn) !== n) bad.push(`class ${v}: says ${c(btn)}, shows ${n}`); }
+    ui.tier = "all";
+    for (const v of [...document.querySelectorAll("#states [data-state]")].map(b => b.dataset.state)) { ui.state = v; render(); const btn = document.querySelector(`#states [data-state="${v}"]`), n = libN(); if (btn && c(btn) !== n) bad.push(`status ${v}: says ${c(btn)}, shows ${n}`); }
+    ui.state = "all"; ui.tab = "live"; ui.store = "all"; ui.plat = "all"; ui.dur = "all";
+    for (const v of [...document.querySelectorAll("#kinds [data-kind]")].map(b => b.dataset.kind)) { ui.kind = v; render(); const btn = document.querySelector(`#kinds [data-kind="${v}"]`), n = document.querySelectorAll("#live .card").length; if (btn && c(btn) !== n) bad.push(`live ${v}: says ${c(btn)}, shows ${n}`); }
+    ui.kind = "all"; render(); return bad;
+  });
+  check(miscount.length === 0, `${scheme}: filter counts match the cards shown (${miscount.slice(0, 4).join(" | ")})`);
+  // The Connector repeating an unchanged status must not redraw the cards (a redraw between press and release loses the click).
+  const redraws = await page.evaluate(async () => {
+    let n = 0; const mo = new MutationObserver(ms => { for (const m of ms) if ([...m.removedNodes].some(x => x.nodeType === 1 && x.querySelector && x.querySelector("[data-claim],[data-got]"))) n++; });
+    mo.observe(document.body, { subtree: true, childList: true });
+    for (let i = 0; i < 6; i++) { window.postMessage({ fgrExt: true, kind: "status", status: JSON.parse(JSON.stringify(extStatus)) }, location.origin); await new Promise(r => setTimeout(r, 120)); }
+    await new Promise(r => setTimeout(r, 300)); mo.disconnect(); return n;
+  });
+  check(redraws === 0, `${scheme}: an unchanged store status does not redraw the cards (${redraws} redraws)`);
+  // A store that comes back empty never wipes the list the page already has (28 Nov: Steam vanished after each update).
+  const kept = await page.evaluate(async () => {
+    const st = Object.keys(extLib).find(k => extLib[k] && Array.isArray(extLib[k].games) && extLib[k].games.length); if (!st) return "no store list to test with";
+    const n = extLib[st].games.length;
+    window.postMessage({ fgrExt: true, kind: "library", library: { [st]: { games: [], stale: true, note: "Could not read just now" } } }, location.origin);
+    await new Promise(r => setTimeout(r, 300)); return extLib[st].games.length === n && extLib[st].stale ? "" : `${st}: ${n} became ${extLib[st].games.length}`;
+  });
+  check(kept === "", `${scheme}: an empty answer from a store keeps the games already shown (${kept})`);
+  // Update notices: a fetched update offers Reload; an old list says why it is old and what to do.
+  const upNote = await page.evaluate(() => {
+    const out = []; ui.tab = "live";
+    upd = { git: true, linked: false }; out.push(updSay()); updNew = true; render(); out.push(/SpotLootWin was updated/.test($("msg").textContent) ? "reload offered" : "no reload banner");
+    updNew = false; upd = null; render(); return out;
+  });
+  check(/not set up/.test(upNote[0]) && upNote[1] === "reload offered", `${scheme}: update notices (${upNote.join(" | ")})`);
+  const btn = await page.evaluate(() => location.hostname !== "localhost" || !!document.querySelector('#sweep [data-act="sweep-now"]'));
+  check(btn, `${scheme}: the Update button sits next to "Last sweep"`);
+  // One card per free game across stores; casino games after real games.
+  const fold = await page.evaluate(() => {
+    const base = { kind: "game", duration: "always", tier: "Free to play", from: "2026-12-01T00:00:00Z" };
+    const add = [{ ...base, id: "t-x", store: "Xbox", platform: "Xbox", title: "Testfold Arena", url: "https://www.xbox.com/en-US/games/store/x/ABCDEFGHIJKL", via: "Xbox free-to-play page", pop: 90, alsoOn: ["PlayStation"] },
+      { ...base, id: "t-p", store: "PlayStation", platform: "PlayStation", title: "Testfold Arena", url: "https://store.playstation.com/en-us/concept/1", via: "PlayStation Store free games", pop: 80, alsoOn: ["Xbox"] },
+      { ...base, id: "t-c", store: "Microsoft Store", platform: "PC", title: "Testfold Slots", url: "https://apps.microsoft.com/detail/X", via: "Microsoft Store free games", tier: "Casual", casino: 1, pop: 100 }];
+    const keep = offers; offers = offers.concat(add); ui.tab = "library"; ui.state = "all"; ui.tier = "all"; ui.q = "testfold"; render();
+    const titles = [...document.querySelectorAll("#library .card")].map(c => c.getAttribute("aria-label").split(":")[0]);
+    const link = !!document.querySelector('#library .card a[data-claim="t-p"]');
+    offers = keep; ui.q = ""; render(); return { titles, link };
+  });
+  check(JSON.stringify(fold.titles) === JSON.stringify(["Testfold Arena", "Testfold Slots"]) && fold.link, `${scheme}: one card per game across stores, casino last (${JSON.stringify(fold)})`);
+  await page.keyboard.press("7"); await page.waitForTimeout(600);
+  check(await page.$eval("#stats", e => /Is everything working/.test(e.textContent)), `${scheme}: the health panel shows`);
+  check(errs.length === 0, `${scheme}: no page errors (${errs.slice(0, 3).join(" | ")})`);
+  await ctx.close();
+}
+await browser.close();
+if (fails.length) { console.error("FAILED:\n- " + fails.join("\n- ")); process.exit(1); }
+console.log("browser check: all passed");

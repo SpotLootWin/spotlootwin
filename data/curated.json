@@ -1,0 +1,135 @@
+{
+ "_how": "Hand-kept offers for things with no machine-readable source: PlayStation Plus monthly games and Xbox Free Play Days. Add an object per game; id is '<psplus|xbox>-<title-with-dashes>'; 'to' is when it stops being free (UTC). Entries are merged on every feed run and drop out by themselves after 'to'. Entries with \"duration\": \"always\" and no 'to' are free-to-play games on consoles: ids 'xboxf2p-…' (taken from https://www.xbox.com/en-US/games/free-to-play, with the game's own store link) and 'psf2p-…'. Remove one by hand when a game stops being free.",
+ "offers": [
+  {
+   "id": "psplus-dead-island-2",
+   "title": "Dead Island 2",
+   "store": "PlayStation Plus",
+   "platform": "PlayStation",
+   "kind": "game",
+   "url": "https://store.playstation.com/en-us/search/Dead%20Island%202",
+   "from": "2026-11-03T10:00:00Z",
+   "to": "2026-11-30T23:59:00Z",
+   "needs": "Needs PS Plus",
+   "tier": "AAA",
+   "genres": [
+    "Action",
+    "RPG"
+   ],
+   "desc": "An open-world zombie RPG set in a ruined Los Angeles, with melee combat and online co-op for up to three players. PS4 and PS5.",
+   "via": "PlayStation Plus monthly games"
+  },
+  {
+   "id": "psplus-monster-train-2",
+   "title": "Monster Train 2",
+   "store": "PlayStation Plus",
+   "platform": "PlayStation",
+   "kind": "game",
+   "url": "https://store.playstation.com/en-us/search/Monster%20Train%202",
+   "from": "2026-11-03T10:00:00Z",
+   "to": "2026-11-30T23:59:00Z",
+   "needs": "Needs PS Plus",
+   "tier": "Indie",
+   "genres": [
+    "Strategy",
+    "Card game"
+   ],
+   "desc": "A single-player deckbuilding roguelite where you lead clans through Hell, Heaven and the Abyss. PS5 only.",
+   "via": "PlayStation Plus monthly games"
+  },
+  {
+   "id": "psplus-tomb-raider-iv-vi-remastered",
+   "title": "Tomb Raider IV–VI Remastered",
+   "store": "PlayStation Plus",
+   "platform": "PlayStation",
+   "kind": "game",
+   "url": "https://store.playstation.com/en-us/search/Tomb%20Raider%20IV%E2%80%93VI%20Remastered",
+   "from": "2026-11-03T10:00:00Z",
+   "to": "2026-11-30T23:59:00Z",
+   "needs": "Needs PS Plus",
+   "tier": "AA",
+   "genres": [
+    "Action",
+    "Adventure"
+   ],
+   "desc": "A remastered collection of the fourth to sixth Tomb Raider games, with a toggle between original and updated graphics. PS4 and PS5.",
+   "via": "PlayStation Plus monthly games"
+  },
+  {
+   "id": "xbox-hypnospace-outlaw",
+   "title": "Hypnospace Outlaw",
+   "store": "Xbox Free Play Days",
+   "platform": "Xbox",
+   "kind": "game",
+   "url": "https://www.xbox.com/en-US/games/store/hypnospace-outlaw/9pm3nvb3pxg0",
+   "from": "2026-11-13T10:48:00Z",
+   "to": "2026-11-16T07:59:00Z",
+   "needs": "Needs Game Pass",
+   "duration": "trial",
+   "tier": "Indie",
+   "genres": [
+    "Simulation"
+   ],
+   "desc": "A free trial weekend, not a game to keep. You play a volunteer moderator on a parody 1990s internet, browsing strange home pages and tracking down rule-breakers. The end date is approximate.",
+   "via": "Xbox Free Play Days"
+  },
+  {
+   "id": "xbox-stuffed",
+   "title": "STUFFED",
+   "store": "Xbox Free Play Days",
+   "platform": "Xbox",
+   "kind": "game",
+   "url": "https://www.xbox.com/en-US/games/store/stuffed/9n2xc0ml2k47",
+   "from": "2026-11-13T10:48:00Z",
+   "to": "2026-11-16T07:59:00Z",
+   "needs": "Needs Game Pass",
+   "duration": "trial",
+   "tier": "Indie",
+   "genres": [
+    "Action",
+    "Casual",
+    "Indie"
+   ],
+   "desc": "A free trial weekend, not a game to keep. A co-op first-person shooter where you play a teddy bear defending a child's house from waves of nightmares. The end date is approximate.",
+   "via": "Xbox Free Play Days"
+  },
+  {
+   "id": "xbox-sumerian-six",
+   "title": "Sumerian Six",
+   "store": "Xbox Free Play Days",
+   "platform": "Xbox",
+   "kind": "game",
+   "url": "https://www.xbox.com/en-US/games/store/sumerian-six/9nd6nq57wcpn",
+   "from": "2026-11-13T10:48:00Z",
+   "to": "2026-11-16T07:59:00Z",
+   "needs": "Needs Game Pass",
+   "duration": "trial",
+   "tier": "Indie",
+   "genres": [
+    "Action",
+    "Strategy"
+   ],
+   "desc": "A free trial weekend, not a game to keep. A real-time stealth tactics game where you guide a squad of scientist commandos through occult World War II missions. The end date is approximate.",
+   "via": "Xbox Free Play Days"
+  },
+  {
+   "id": "xbox-sunderfolk",
+   "title": "Sunderfolk",
+   "store": "Xbox Free Play Days",
+   "platform": "Xbox",
+   "kind": "game",
+   "url": "https://www.xbox.com/en-US/games/store/sunderfolk/9nkt0w32rm3k",
+   "from": "2026-11-13T10:48:00Z",
+   "to": "2026-11-16T07:59:00Z",
+   "needs": "Needs Game Pass",
+   "duration": "trial",
+   "tier": "Indie",
+   "genres": [
+    "RPG",
+    "Strategy"
+   ],
+   "desc": "A free trial weekend, not a game to keep. A couch co-op tactical RPG in the style of a board game night, where each player controls an animal hero using their phone as the controller. The end date is approximate.",
+   "via": "Xbox Free Play Days"
+  }
+ ]
+}

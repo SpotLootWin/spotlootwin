@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+body{margin:0;width:340px;font:13px system-ui,sans-serif;background:#0d1016;color:#e9ecf2}
+h1{font-size:14px;margin:12px 12px 4px}p{margin:0 12px 10px;color:#9aa3b2}
+.head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #1d222c}
+.head img{width:24px;height:24px}.head b{flex:1;font-size:15px;letter-spacing:.08em}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid #1d222c}
+.row b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s{font-size:12px;white-space:nowrap}.in{color:#5fd38d}.out{color:#ff8a5c}.unknown{color:#9aa3b2}
+.s small{color:#9aa3b2}
+a{color:#ff6a2b}
+button{border:0;background:#ff5a1f;color:#111;font:600 13px system-ui,sans-serif;cursor:pointer;padding:8px 10px}
+button.wide{margin:10px 12px 12px;width:calc(100% - 24px);padding:9px}
+button.quiet{background:#1d222c;color:#e9ecf2}
+button.mini{padding:4px 8px;font-size:12px;background:#1d222c;color:#e9ecf2}
+button:disabled{opacity:.5;cursor:default}
+label{display:flex;gap:8px;align-items:center;margin:0 12px 10px;color:#9aa3b2}
+#msg{color:#ffb38f}
+@media (prefers-color-scheme: light){
+body{background:#f3f4f7;color:#131722}p,label,.s small,.unknown{color:#566074}.head,.row{border-color:#cfd4de}
+button{background:#d63f17;color:#fff}button.quiet,button.mini{background:#e2e6ee;color:#131722}a{color:#c23a15}.in{color:#0b7d4c}.out{color:#c23a15}#msg{color:#a8330f}
+}
+</style></head><body>
+<div class="head"><img src="icon.png" alt=""><b>SPOTLOOTWIN</b><button id="openapp">Open SpotLootWin</button></div>
+<h1 id="runhead">Claim run</h1>
+<p id="runnote">Looking…</p>
+<div id="run"></div>
+<button class="wide" id="openall" hidden></button>
+<p id="msg" hidden></p>
+<label><input type="checkbox" id="alerts"> Tell me when there is a new free game</label>
+<h1>My stores in this Chrome</h1>
+<p>Passwords stay in Chrome's password manager. This only checks whether you are signed in.</p>
+<div id="list"></div>
+<button class="wide quiet" id="connect">Sign in to the stores I'm not signed in to</button>
+<script src="popup.js"></script>
+</body></html>

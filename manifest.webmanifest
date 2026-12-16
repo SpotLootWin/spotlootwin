@@ -1,0 +1,21 @@
+{
+  "name": "SpotLootWin",
+  "short_name": "SpotLootWin",
+  "description": "Every game the stores are giving away right now, with one button to collect them and a library of everything you have picked up.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "categories": ["games", "entertainment", "utilities"],
+  "shortcuts": [
+    { "name": "Free now", "url": "./" },
+    { "name": "Library", "url": "./#play" }
+  ],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
