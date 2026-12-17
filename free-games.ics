@@ -4,18 +4,18 @@ PRODID:-//Free Games Radar//EN
 CALSCALE:GREGORIAN
 X-WR-CALNAME:Free Games Radar
 BEGIN:VEVENT
-UID:start-epic-mystery-game-2-holiday-sale-2026@free-games-radar
-DTSTAMP:20261217T094332Z
-DTSTART:20261217T160000Z
-DTEND:20261217T163000Z
-SUMMARY:Free from today: Mystery Game 2 - Holiday Sale 2026 (Epic Games)
-DESCRIPTION:Free until Fri\, 18 Dec 2026 16:00:00 GMT. https://store.epicga
+UID:start-epic-mystery-game-3-holiday-sale-2026@free-games-radar
+DTSTAMP:20261217T175444Z
+DTSTART:20261218T160000Z
+DTEND:20261218T163000Z
+SUMMARY:Free from today: Mystery Game 3 - Holiday Sale 2026 (Epic Games)
+DESCRIPTION:Free until Sat\, 19 Dec 2026 16:00:00 GMT. https://store.epicga
  mes.com/en-US/free-games
 URL:https://store.epicgames.com/en-US/free-games
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-abriss-build-to-destroy@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270112T180000Z
 DTEND:20270112T183000Z
 SUMMARY:Last hours: Abriss: Build to Destroy free on Amazon Prime
@@ -28,7 +28,7 @@ URL:https://luna.amazon.com/claims/abriss-epic/dp/amzn1.pg.item.46877bfd-86
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-arcadia-fallen@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261227T180000Z
 DTEND:20261227T183000Z
 SUMMARY:Last hours: Arcadia Fallen free on Amazon Prime
@@ -41,7 +41,7 @@ URL:https://luna.amazon.com/claims/arcadia-fallen-aga/dp/amzn1.pg.item.5e2b
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-bloodshed@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T180000Z
 DTEND:20270105T183000Z
 SUMMARY:Last hours: Bloodshed free on Amazon Prime
@@ -54,7 +54,7 @@ URL:https://luna.amazon.com/claims/bloodshed-epic/dp/amzn1.pg.item.8082fced
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-clem@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261222T180000Z
 DTEND:20261222T183000Z
 SUMMARY:Last hours: CLeM free on Amazon Prime
@@ -66,7 +66,7 @@ URL:https://luna.amazon.com/claims/clem-epic/dp/amzn1.pg.item.a5c7d537-4c60
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-warbreeds@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270107T180000Z
 DTEND:20270107T183000Z
 SUMMARY:Last hours: WarBreeds free on Amazon Prime
@@ -79,7 +79,7 @@ END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-warhammer-40-000-space-marine-master-crafted-edition@free-ga
  mes-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T180000Z
 DTEND:20270105T183000Z
 SUMMARY:Last hours: Warhammer 40\,000: Space Marine: Master Crafted Edition
@@ -95,7 +95,7 @@ URL:https://luna.amazon.com/claims/warhammer-40000-space-marine-master-craf
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-werewolf-the-apocalypse-earthblood@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261222T180000Z
 DTEND:20261222T183000Z
 SUMMARY:Last hours: Werewolf: The Apocalypse: Earthblood free on Amazon Pri
@@ -109,7 +109,7 @@ URL:https://luna.amazon.com/claims/werewolf-the-apocalypse-earthblood-epic/
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-bunnyhop@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261231T175900Z
 DTEND:20261231T182900Z
 SUMMARY:Last hours: Bunnyhop free on Epic Games
@@ -118,7 +118,7 @@ URL:https://store.epicgames.com/p/bunnyhop-a179fb
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-courier-of-the-dead@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270103T175900Z
 DTEND:20270103T182900Z
 SUMMARY:Last hours: Courier of the Dead free on Epic Games
@@ -127,16 +127,25 @@ URL:https://store.epicgames.com/p/courier-of-the-dead-a4dcd9
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-horn-mobile@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261217T175900Z
 DTEND:20261217T182900Z
 SUMMARY:Last hours: Horn (Mobile) free on Epic Games
-DESCRIPTION:https://store.epicgames.com/mobile?lang=en-US
-URL:https://store.epicgames.com/mobile?lang=en-US
+DESCRIPTION:https://store.epicgames.com/en-US/p/horn-android-5df7e3
+URL:https://store.epicgames.com/en-US/p/horn-android-5df7e3
+END:VEVENT
+BEGIN:VEVENT
+UID:end-epic-my-time-at-sandrock@free-games-radar
+DTSTAMP:20261217T175444Z
+DTSTART:20261218T100000Z
+DTEND:20261218T103000Z
+SUMMARY:Last hours: My Time at Sandrock free on Epic Games
+DESCRIPTION:https://store.epicgames.com/en-US/p/my-time-at-sandrock
+URL:https://store.epicgames.com/en-US/p/my-time-at-sandrock
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-pinlody-midnight-gold@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270109T175900Z
 DTEND:20270109T182900Z
 SUMMARY:Last hours: PInlody Midnight Gold free on Epic Games
@@ -144,18 +153,8 @@ DESCRIPTION:https://store.epicgames.com/p/pinlody-midnight-gold-0befd9
 URL:https://store.epicgames.com/p/pinlody-midnight-gold-0befd9
 END:VEVENT
 BEGIN:VEVENT
-UID:end-epic-skull-and-bones-deluxe-edition@free-games-radar
-DTSTAMP:20261217T094332Z
-DTSTART:20261217T100000Z
-DTEND:20261217T103000Z
-SUMMARY:Last hours: Skull and Bones Deluxe Edition free on Epic Games
-DESCRIPTION:https://store.epicgames.com/en-US/p/skull-and-bones--deluxe-edi
- tion
-URL:https://store.epicgames.com/en-US/p/skull-and-bones--deluxe-edition
-END:VEVENT
-BEGIN:VEVENT
 UID:end-epic-wondering-heart@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270109T175900Z
 DTEND:20270109T182900Z
 SUMMARY:Last hours: Wondering Heart free on Epic Games
@@ -164,7 +163,7 @@ URL:https://store.epicgames.com/p/wondering-heart-411758
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-molokaust@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261220T175900Z
 DTEND:20261220T182900Z
 SUMMARY:Last hours: MOLOKAUST free on itch.io
@@ -173,7 +172,7 @@ URL:https://elp3luca.itch.io/molokaust
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-rulebound@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261231T175900Z
 DTEND:20261231T182900Z
 SUMMARY:Last hours: Rulebound free on itch.io
@@ -182,7 +181,7 @@ URL:https://garagemonke.itch.io/rulebound
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-will-glow-the-wisp-itchio@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T175959Z
 DTEND:20270105T182959Z
 SUMMARY:Last hours: Will Glow the Wisp (itchio) free on itch.io
@@ -191,7 +190,7 @@ URL:https://parttimeindie.itch.io/will-glow-the-wisp
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-amnesia-the-bunker@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Amnesia: The Bunker free on PlayStation Plus
@@ -201,7 +200,7 @@ URL:https://store.playstation.com/en-us/search/Amnesia%3A%20The%20Bunker
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-dragon-ball-xenoverse-2@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Dragon Ball Xenoverse 2 free on PlayStation Plus
@@ -212,7 +211,7 @@ URL:https://store.playstation.com/en-us/search/Dragon%20Ball%20Xenoverse%20
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-tony-hawk-s-pro-skater-3-4@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Tony Hawk’s Pro Skater 3+4 free on PlayStation Plus
@@ -223,7 +222,7 @@ URL:https://store.playstation.com/en-us/search/Tony%20Hawk%E2%80%99s%20Pro%
 END:VEVENT
 BEGIN:VEVENT
 UID:end-stove-ttpk@free-games-radar
-DTSTAMP:20261217T094332Z
+DTSTAMP:20261217T175444Z
 DTSTART:20261222T175900Z
 DTEND:20261222T182900Z
 SUMMARY:Last hours: TTPK free on Stove
