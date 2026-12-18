@@ -30,7 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -93,7 +93,7 @@ private fun Home(tick: Int, reload: () -> Unit) {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = refresh, enabled = !busy) { Text(if (busy) "Checking…" else "Refresh", color = Slw.spot) }
         }
-        TabRow(selectedTabIndex = tab, containerColor = Slw.bg, contentColor = Slw.text) {
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = Slw.bg, contentColor = Slw.text) {
             listOf("Free now", "Looted", "Account").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         note?.let { Text(it, color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 8.dp)) }
