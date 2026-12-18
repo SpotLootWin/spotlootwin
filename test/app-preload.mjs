@@ -71,4 +71,14 @@ assert.deepEqual(rest(a), rest(b));
 
 // Other local pages get nothing: only the SpotLootWin helper's ports.
 { const other = await preload("3000", answer); assert.equal(other.attached, false); other.say(asks[0]); await new Promise(r => setTimeout(r, 10)); assert.equal(other.sent.length, 0); assert.equal(other.posted.length, 0); }
+// The shared account goes on its own channel, cut to plain data; anything else about it is dropped.
+{ const p = page("8765"), calls = [];
+  const ipcRenderer = { invoke: async (ch, m) => { if (ch === "store-host:hello") return null; calls.push([ch, JSON.parse(JSON.stringify(m))]); return { state: { on: true } }; }, on() {} };
+  const ctx = { require: () => ({ ipcRenderer }), module: { exports: {} } };
+  vm.runInNewContext(src("desktop/preload.js"), ctx); ctx.module.exports.attach(p.win);
+  p.say({ fgrApp: true, ask: "account", op: "sync", page: { claimed: { a: { t: "A", s: "GOG", at: 1, evil: "x" } }, off: { Steam: true, GOG: "yes" }, owned: ["a", 5] } });
+  p.say({ fgrApp: true, ask: "account", op: "deleteDrive" });
+  await new Promise(r => setTimeout(r, 10));
+  assert.deepEqual(calls, [["account:ask", { op: "sync", page: { claimed: { a: { t: "A", s: "GOG", p: 0, c: "€", at: 1 } }, off: { Steam: true }, owned: ["a"] } }]]);
+  assert.deepEqual(p.posted.map(x => x.data), [{ fgrExt: true, kind: "account", state: { on: true } }]); }
 console.log("app preload: all checks passed");

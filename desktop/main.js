@@ -9,7 +9,9 @@ const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain } = 
 const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const { createStoreHost } = require("./store-host.js");
+const { createAccount } = require("./account-sync.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json"];
@@ -79,11 +81,29 @@ async function refreshLists() {
   }
 }
 
+/* Only the app's own page, in the app's own window, may ask the main process things. */
+const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
+
+/* One account for the PC and the phone (account-sync.js): the shared file in the user's own Google Drive app folder.
+   The Google client of the project's "Desktop app" OAuth client sits in google-oauth.json; without it the page says
+   sign-in is not set up in this build. The refresh token is encrypted by Windows (safeStorage) before it is saved. */
+function startAccount() {
+  let client = null;
+  try { client = JSON.parse(fs.readFileSync(path.join(__dirname, "google-oauth.json"), "utf8")); } catch (e) { /* not set up */ }
+  const { safeStorage } = electron, enc = safeStorage.isEncryptionAvailable();
+  const account = createAccount({
+    dir: app.getPath("userData"), client, deviceName: os.hostname() || "PC",
+    open: url => shell.openExternal(url),
+    protect: s => enc ? safeStorage.encryptString(s).toString("base64") : s,
+    unprotect: s => enc ? safeStorage.decryptString(Buffer.from(s, "base64")) : s,
+  });
+  ipcMain.handle("account:ask", (e, m) => fromApp(e) && !SMOKE ? account.ask(m) : null);
+}
+
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
 async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
     appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE });
-  const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);
   ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? stores.ask(m) : null);
@@ -160,6 +180,7 @@ else {
       syncFiles();
       await startHelper();
       await startStores();
+      startAccount();
       await createWindow();
       if (SMOKE) return smoke();
       createTray();

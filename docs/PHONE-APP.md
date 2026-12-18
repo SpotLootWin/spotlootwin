@@ -43,8 +43,19 @@ share one user account, so a game looted on one shows as looted on the other.
 - Merge: per entry, newest `u` wins. A removal is kept as `gone: true` so it reaches the other devices. On a tie the
   game is kept, and the store's word beats "marked by you". `merge(a, b) == merge(b, a)`, and merging twice changes
   nothing, so two devices writing at once lose nothing: the next sync of either puts it back.
-- The code and its tests: `android/core` (`Account.kt`, `CloudSync.kt`). It is plain Kotlin with no Android, so the
-  PC side can follow the same tests.
+- The code and its tests: `android/core` (`Account.kt`, `CloudSync.kt`) on the phone, `desktop/account-sync.js`
+  (`test/app-account.mjs`) on the PC. Both follow the same merge rules and read each other's files.
+- Where the file is kept is one small piece in each app (`AccountStore` on the phone, the `{ read, write }` folder on
+  the PC), so another place for people without a Google account can be added later beside Google Drive.
+
+## The PC side
+
+- Platforms tab → "One account for PC and phone" → **Sign in with Google**. Google's page opens in the normal browser
+  (Google refuses sign-in inside app windows) and answers on a one-time address on the PC (`127.0.0.1`, with PKCE).
+- Only the refresh token is kept, encrypted by Windows (Electron `safeStorage`), in the app's data folder.
+- The page sends its looted games, switched-off stores and the games the stores confirmed; the app merges them with
+  the Drive copy and sends the result back. It syncs on start, 4 seconds after a change, and every 15 minutes.
+- A "last synced" list tells a game taken back on the PC from a game looted on the phone, so neither is lost.
 
 ## Claiming on the phone
 
@@ -69,14 +80,17 @@ Google sign-in in the phone app needs an OAuth client for the app. Free, done on
    paid review).
 3. Credentials → Create OAuth client → **Android**: package `io.github.spotlootwin`, SHA-1 of the signing key
    (`keytool -list -v -keystore <key>`; the debug key for test builds, the release key for releases).
-4. The PC app will need a **Desktop** OAuth client from the same project (sign-in in the system browser with a
-   loopback address, because Google refuses sign-in inside app windows).
+4. Credentials → Create OAuth client → **Desktop app**, for the PC app. Save its id and secret as
+   `desktop/google-oauth.json`: `{ "client_id": "…apps.googleusercontent.com", "client_secret": "…" }`. Google
+   treats a desktop app's secret as not secret (it ships inside every copy), so this file may be committed.
+5. While the consent screen is in "Testing", add your own Google account as a test user; publish it for everyone.
 
-No client id goes into the Android code: Google matches the package name and signing key.
+No client id goes into the Android code: Google matches the package name and signing key. Until the PC file exists,
+the PC app says sign-in is not set up and works on its own as before.
 
 ## Next
 
-- PC app: Google sign-in (system browser) and the same sync, mapping the file to `marks`.
+- Another place for the account file for people without a Google account.
 - Store confirmation on the phone: read the library in the app's browser storage, like the PC's store checks.
 - Release key, signed release builds, and a download on the Releases page.
 - Cover art on the cards, and the per-store one-tap/autopilot switch decided on 16 Dec.

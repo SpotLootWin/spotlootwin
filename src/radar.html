@@ -1145,6 +1145,11 @@ const CLAIMABLE=["Epic Games","GOG","Steam","itch.io","IndieGala","Amazon Prime"
 let routes=[], settings={};
 /* Connector extension (standalone app only): which stores this Chrome is signed in to. It never handles passwords. */
 let ext=null, extStatus={};
+/* One account for the PC and the phone (the app only): the looted games and the switched-off stores go to a small file in the user's own Google Drive, merged by the app (desktop/account-sync.js) with what the phone wrote. */
+let acct=null, acctT=0, acctApplying=false;
+function acctAsk(op){ if(!ext||!ext.inApp) return; const own=Object.keys(marks.claimed).filter(id=>{ const o=offers.find(x=>x.id===id); return !!o&&owned(o); }); extAsk("account",{op,page:{claimed:marks.claimed,off:marks.off,owned:own}}); }
+function acctSoon(){ if(acctApplying||!acct||!acct.on) return; clearTimeout(acctT); acctT=setTimeout(()=>acctAsk("sync"),4000); }
+setInterval(()=>{ if(acct&&acct.on) acctAsk("sync"); },15*60*1000);
 try{ extStatus=JSON.parse(localStorage.getItem("fgr-ext")||"{}")||{}; }catch(e){}
 const usedStores=()=>[...new Set(platforms.flatMap(p=>p.stores||[]))].filter(x=>!marks.off[x]);
 const extAsk=(ask,extra)=>window.postMessage(Object.assign({fgrApp:true,ask},extra||{}),location.origin);
@@ -1200,7 +1205,14 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
   if(d.kind==="details"){ if(d.id){ detail[d.id]={desc:d.desc||"",vid:d.vid||"",dev:d.dev||""}; if(peekId===d.id){ const c=[...document.querySelectorAll(".card[data-peek]")].find(x=>x.dataset.peek===d.id&&x.matches(":hover"))||[...document.querySelectorAll(".card[data-peek]")].find(x=>x.dataset.peek===d.id); if(c) showPeekLib(c,true); } } return; }
   if(d.kind==="news"){ if(d.news&&typeof d.news==="object"){ Object.assign(newsData,d.news); if(ui.tab==="play") render(); } return; }
   if(d.kind==="opened"){ if(Array.isArray(d.ids)){ for(const id of d.ids) if(offers.some(o=>o.id===id)) opened[id]=true; saveOpened(); render(); } return; }
-  if(d.kind==="hello"){ runSent=""; artSent=""; ext={version:d.version,inApp:d.inApp===true}; extAsk("status",{keys:usedStores()}); extAsk("library",{keys:usedStores()}); }
+  if(d.kind==="hello"){ runSent=""; artSent=""; ext={version:d.version,inApp:d.inApp===true}; extAsk("status",{keys:usedStores()}); extAsk("library",{keys:usedStores()}); acctAsk("sync"); }
+  if(d.kind==="account"){ if(d.state&&typeof d.state==="object") acct=d.state;
+    if(d.claimed&&typeof d.claimed==="object"){ let ch=false; const off=d.off&&typeof d.off==="object"?d.off:{};
+      for(const id in d.claimed) if(!marks.claimed[id]&&d.claimed[id]&&typeof d.claimed[id].t==="string"){ marks.claimed[id]=d.claimed[id]; ch=true; }
+      for(const id of Object.keys(marks.claimed)) if(!d.claimed[id]){ delete marks.claimed[id]; ch=true; }
+      for(const k of new Set([...Object.keys(marks.off),...Object.keys(off)])) if(!!marks.off[k]!==(off[k]===true)){ if(off[k]===true) marks.off[k]=true; else delete marks.off[k]; ch=true; }
+      if(ch){ acctApplying=true; saveMarks(); acctApplying=false; } }
+    render(); return; }
   if(d.library){ const before=new Set(offers.filter(o=>owned(o)).map(o=>o.id));
     { const inc=d.library, keep={}; for(const k of Object.keys(extLib)) if(!(k in inc)&&extLib[k]&&Array.isArray(extLib[k].games)&&extLib[k].games.length) keep[k]=extLib[k];   /* a partial answer never drops a store that was already read */
       /* A store that comes back empty or "could not read" never replaces a list this page already has (27 Nov: after each
@@ -1687,7 +1699,8 @@ function renderCore(){
   $("c-sources").textContent=ps.length||"";
   const connectBar=!APP?"":ext?(()=>{ const mine=usedStores().filter(x=>extStatus[x]), inn=mine.filter(x=>extStatus[x].state==="in"); return `<div class="run" style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2>My stores: ${inn.length} of ${mine.length} signed in</h2><div class="row"><button class="btn slim" data-act="ext-connect"${inn.length===mine.length?" disabled":""}>Sign in to the rest</button><button class="btn ghost slim" data-act="ext-check">Check again</button></div></div><p>${ext.inApp?`Checked by SpotLootWin itself, in a hidden browser of its own, with no Chrome add-on${mine.length?", at "+esc(hhmm(Math.max(...mine.map(x=>extStatus[x].at||0)))):""}. “Sign in to the rest” opens each store's own sign-in page in a SpotLootWin window, one store at a time. You sign in once per store and the window closes itself once the store confirms it. SpotLootWin never sees your passwords. Google does not allow its sign-in inside apps: for a store you reach only through Google, use the store's own email and password, or the Connector in Chrome.`:`Checked by the Connector in this Chrome${mine.length?" at "+esc(hhmm(Math.max(...mine.map(x=>extStatus[x].at||0)))):""}. “Sign in to the rest” opens each store's own sign-in page; Chrome's password manager fills in what you saved, you press “Sign in”, and the tab closes itself once the store confirms it. SpotLootWin never sees your passwords.`}</p></div>`; })()
     :`<div class="run" style="grid-column:1/-1"><h2>Connect your stores</h2><p>To check which stores you are signed in to, add the SpotLootWin Connector to Chrome once: open <b>chrome://extensions</b>, switch on <b>Developer mode</b> (top right), press <b>Load unpacked</b> and choose the <b>extension</b> folder inside your SpotLootWin folder. Then reload this page.</p></div>`;
-  $("plats").innerHTML=connectBar+(ps.length?[...new Set(ps.map(p=>p.group||"Other"))].map(g=>`<div class="pgroup"><span class="lbl">${esc(g)}</span>${ps.filter(p=>(p.group||"Other")===g).map(p=>{
+  const acctBar=!(APP&&ext&&ext.inApp&&acct)?"":`<div class="run" style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2>One account for PC and phone</h2><div class="row">${!acct.configured?"":acct.on?`<button class="btn ghost slim" data-act="acct-sync">Sync now</button><button class="btn ghost slim" data-act="acct-signout">Stop syncing</button>`:`<button class="btn slim" data-act="acct-signin"${acct.busy?" disabled":""}>${acct.busy?"Waiting for Google…":"Sign in with Google"}</button>`}</div></div><p>${!acct.configured?"Google sign-in is not set up in this version yet. Everything works on this PC on its own.":acct.on?`Signed in${acct.email?" as "+esc(acct.email):""}${acct.syncedAt?" · in step "+esc(hhmm(acct.syncedAt)):""}${(acct.devices||[]).length?" · also on "+esc(acct.devices.map(x=>x.name).join(", ")):""}. Games you loot and stores you switch off reach the SpotLootWin phone app through a hidden SpotLootWin file in your own Google Drive.`:"Sign in with the same Google account here and in the SpotLootWin phone app. What you loot and the stores you switch off are kept in a hidden SpotLootWin file in your own Google Drive; SpotLootWin sees only that file and has no server of its own. Each app keeps working on its own when the other is off."}${acct.problem?` <b style="color:var(--warn,#f5a524)">${esc(acct.problem)}</b>`:""}</p></div>`;
+  $("plats").innerHTML=acctBar+connectBar+(ps.length?[...new Set(ps.map(p=>p.group||"Other"))].map(g=>`<div class="pgroup"><span class="lbl">${esc(g)}</span>${ps.filter(p=>(p.group||"Other")===g).map(p=>{
     const n=live.filter(o=>(p.stores||[]).includes(o.store)).length, has=!!marks.accounts[p.name]||(!APP&&p.session==="in"), isOff=!!(p.stores||[]).length&&(p.stores||[]).every(x=>marks.off[x]);
     return `<div class="plat"><div><h3>${esc(p.name)}</h3><p>${esc(p.blurb||"")}</p><div class="meta" style="margin-top:4px">${n?`<span class="tag new">${n} free now</span>`:""}${APP?(x=>!x?"":x.state==="in"?`<span class="tag ok" title="${esc(x.how||"")}">✓ Signed in${x.user?" as "+esc(x.user):""} · checked ${esc(hhmm(x.at))}</span>`:x.state==="out"?`<span class="tag need">Not signed in · checked ${esc(hhmm(x.at))}</span>`:`<span class="tag" title="${esc(x.how||"")}">Sign-in not confirmed yet</span>`)(ext?extOf(p):null)
   :p.session==="in"?`<span class="tag ok">Signed in in Chrome</span>`:p.session==="out"?`<span class="tag need">Not signed in</span>`:""}${isOff?`<span class="tag bad">Not my store: hidden, never collected</span>`:""}${p.sub?`<span class="tag need">${esc(p.sub)}</span>`:""}${p.ok===false?`<span class="tag bad">Link check failed</span>`:p.checked?`<span class="tag">Link checked ${esc(fmtDate(p.checked))}</span>`:""}</div></div>
@@ -1758,7 +1771,7 @@ function toast(t){ const el=$("toast"); el.textContent=t; el.hidden=false; clear
 /* Saving must not fail quietly. If the browser's space for this site is full, drop the two copies that can be fetched again and try once more; if that fails too, say so. */
 let lsWarned=false;
 function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ try{ localStorage.removeItem("fgr-coll"); localStorage.removeItem("fgr-feed"); localStorage.setItem(k,v); return true; }catch(e2){ if(!lsWarned){ lsWarned=true; setTimeout(()=>toast("This browser has no room left to save SpotLootWin's data. Use Back up now, so nothing is lost"),300); } return false; } } }
-async function saveMarks(){ peMemo=null; libSnap=null;
+async function saveMarks(){ peMemo=null; libSnap=null; acctSoon();
   lsSet("fgr-marks",JSON.stringify(marks));
   if(APP) shareState();
   if(!marksRef) return;
@@ -2238,6 +2251,9 @@ async function appAct(a,d){
     let n=0; for(const o of list){ let w=null; try{ w=window.open(safeUrl(o.url),"_blank"); }catch(e){} if(w){ try{ w.opener=null; }catch(e){} opened[o.id]=true; n++; } } saveOpened();
     toast(n===list.length?`Opened ${n} tabs. Press each store's free “Get” button, then come back`:n?`Your browser blocked ${list.length-n} of ${list.length} tabs. Click the pop-up icon in the address bar, choose “Always allow”, then press Open all again`:"Your browser blocked the tabs. Click the pop-up icon in the address bar, choose “Always allow”, then press Open all again"); render(); return; }
   if(a==="upd-now"){ updateNow(); return; }
+  if(a==="acct-signin"){ acct=Object.assign({},acct,{busy:true}); acctAsk("signin"); toast("Google's sign-in opened in your browser. Come back here when it says you are signed in"); render(); return; }
+  if(a==="acct-sync"){ acctAsk("sync"); toast("Syncing with your phone"); return; }
+  if(a==="acct-signout"){ extAsk("account",{op:"signout"}); toast("This PC stopped syncing. Your games stay here"); return; }
     if(a==="sweep-now"){ sweepNow(); return; }
     if(a==="upd-setup"){ try{ const s=await (await fetch("session.json",{cache:"no-store"})).json(); const r=await fetch("setupupdates",{method:"POST",headers:{"X-FGR-Token":s.token}}); toast(r.status===204?"The set-up window is open: look for it on the taskbar":"Double-click 'Set up automatic updates' in the SpotLootWin folder"); const t=setInterval(pollUpdate,15000); setTimeout(()=>clearInterval(t),15*60000); }catch(e){ toast("Double-click 'Set up automatic updates' in the SpotLootWin folder"); } return; }
     if(a==="upd-reload"){ location.reload(); return; }
