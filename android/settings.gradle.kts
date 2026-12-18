@@ -4,7 +4,7 @@
 //  - app: the Android app (needs the Android SDK; GitHub Actions builds it).
 pluginManagement {
     repositories {
-        google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)\\..*") } }
+        google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)(\\..*)?") } }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -19,7 +19,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)\\..*") } }
+        google { content { includeGroupByRegex("(androidx|com\\.android|com\\.google)(\\..*)?") } }
         mavenCentral()
     }
 }
