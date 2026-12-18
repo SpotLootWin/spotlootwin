@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: 22
       - name: Unit tests
-        run: node test/test.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs
+        run: node test/test.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs && node test/app-account.mjs
       - name: The built page matches the source
         run: |
           node scripts/build-app.mjs
