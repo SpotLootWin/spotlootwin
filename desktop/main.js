@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createStoreHost } = require("./store-host.js");
 const passwords = require("./passwords.js");
+const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 const STARTED = Date.now();
@@ -23,7 +24,7 @@ const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "rel
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, autofill = null, vault = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, autofill = null, vault = null, viaChrome = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -91,6 +92,15 @@ async function refreshLists() {
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
+/* Start in the page: the stores that are not signed in yet go to Chrome, or to the app's own windows. */
+async function connectStores(m) {
+  const status = ((await stores.ask({ fgr: "status" })) || {}).status || {};
+  const keys = (Array.isArray(m.keys) ? m.keys : []).filter(k => typeof k === "string" && !(status[k] && status[k].state === "in"));
+  if (!keys.length) return { opened: 0 };
+  if (viaChrome && await viaChrome.start(keys).catch(() => false)) return { opened: keys.length, chrome: true };
+  return stores.ask({ ...m, keys });
+}
+
 async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
     appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
@@ -102,9 +112,16 @@ async function startStores() {
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);
-  ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? stores.ask(m) : null);
+  ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? (m.fgr === "connect" ? connectStores(m) : stores.ask(m)) : null);
   // If the store checks cannot start, the rest of the app still does; the page then shows them as not set up.
-  try { await stores.start(); ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
+  let B = null;
+  try { B = await stores.start(); ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
+  /* Sign-in goes through the user's own Chrome when it has the Connector (chrome-signin.js); otherwise the app's windows. */
+  viaChrome = createChromeSignIn({ http: require("node:http"), session: stores.session, jobFile: path.join(work(), "handoff.json"), folder: path.join(work(), "extension"),
+    appUrl: () => appUrl, chrome: () => chromePath(), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }).unref(),
+    sites: key => B && typeof B.handoffSites === "function" ? B.handoffSites(key) : [],
+    check: async key => { const r = await stores.ask({ fgr: "check", keys: [key] }); return !!(r && r.status && r.status[key] && r.status[key].state === "in"); },
+    fallback: keys => { if (keys.length) stores.ask({ fgr: "connect", keys }).catch(() => {}); } });
 }
 
 /* The page's own buttons for the app itself: Update (new free-games list + new app version), Restart to update. */
@@ -265,6 +282,6 @@ else {
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }

@@ -5,7 +5,7 @@ import path from "node:path";
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const root = path.resolve(here, "..");
 const out = path.join(here, "app-files");
-const KEEP = ["index.html", "app.js", "sw.js", "manifest.webmanifest", "feed.json", "feed.xml", "free-games.ics", "collection.json",
+const KEEP = ["index.html", "handoff.html", "app.js", "sw.js", "manifest.webmanifest", "feed.json", "feed.xml", "free-games.ics", "collection.json",
   "releases.json", "links.json", "project.json", "serve.ps1", "scan-pc.ps1", "LICENSE", "NOTICE.md", "PRIVACY.md", "fonts", "icons", "vendor", "data", "extension"];
 fs.rmSync(out, { recursive: true, force: true });
 for (const f of KEEP) {

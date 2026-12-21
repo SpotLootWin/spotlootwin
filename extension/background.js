@@ -159,6 +159,65 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 });
 chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("pending")) || {}; if (pending[tabId]) { delete pending[tabId]; await put("pending", pending); } });
 
+/* ---------- Signing in through Chrome for the SpotLootWin app for Windows ----------
+   The app's own sign-in windows cannot use Chrome's saved passwords. So when the app asks, its Start opens the
+   SpotLootWin page in this Chrome (handoff.html); the page asks for "handoff"; the Connector signs in here as usual
+   (connect: Chrome fills in the password, or the store already knows you), and as each store shows the account it
+   gives that store's sign-in cookies to the app on this PC, which keeps them in its own browser.
+   Where and what: the app's address comes from handoff.json, which the app writes next to the page in its own folder
+   (never from the page or the web); only the app's ports on this PC; only that store's own cookies; nothing else. */
+// The sites whose cookies make up each store's sign-in (only sites this Connector may read).
+const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com"], "PlayStation": ["playstation.com"],
+  "Xbox": ["xbox.com"], "Microsoft Store": ["xbox.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
+export const handoffSites = key => HANDOFF_SITES[key] || (byKey(key) ? byKey(key).domains : []);
+export async function handoffCookies(key) {
+  const out = new Map();
+  for (const d of handoffSites(key)) for (const c of await chrome.cookies.getAll({ domain: d })) {
+    if (c.partitionKey || (c.expirationDate && c.expirationDate * 1000 < now())) continue;
+    out.set(c.name + "|" + c.domain + "|" + c.path, { name: c.name, value: c.value, domain: c.domain, hostOnly: !!c.hostOnly, path: c.path || "/", secure: !!c.secure, httpOnly: !!c.httpOnly, sameSite: c.sameSite || "unspecified", session: !!c.session, expirationDate: c.expirationDate });
+  }
+  return [...out.values()].slice(0, 400);
+}
+const handoffRuns = new Set();
+export async function handoff(sender, wait = 3000) {
+  let origin = ""; try { const u = new URL(sender.tab.url); if ((u.hostname === "localhost" || u.hostname === "127.0.0.1") && ["8765", "8766", "8767", "8768"].includes(u.port)) origin = u.origin; } catch (e) {}
+  if (!origin) return { ok: false, why: "not the SpotLootWin page" };
+  const job = await fetch(origin + "/handoff.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!job || !/^\d{2,5}$/.test(String(job.port)) || !/^[A-Za-z0-9_-]{32,128}$/.test(String(job.token)) || !(job.until > now()) || !Array.isArray(job.keys)) return { ok: false, why: "the app is not asking for a sign-in" };
+  if (handoffRuns.has(job.token)) return { ok: true, already: true };
+  handoffRuns.add(job.token);
+  const keys = job.keys.filter(k => byKey(k)), base = "http://127.0.0.1:" + job.port + "/";
+  const send = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-slw-token": job.token }, body: JSON.stringify(body) }).then(r => r.ok ? r.json().catch(() => ({})) : null).catch(() => null);
+  (async () => {
+    await send("hello", { version: chrome.runtime.getManifest().version, keys });
+    // Stores with a quick check are asked directly (not behind other checks that may be running); the ones that need a
+    // page opened go by the Connector's saved checks, which its sign-in tabs update.
+    const windowed = k => { const s = byKey(k); return !!(s.check.tab || (s.check.same && byKey(s.check.same).check.tab)); };
+    const state = async k => windowed(k) ? (((await get("status")) || {})[k] || {}).state : (await check(byKey(k))).state;
+    const first = {};
+    for (const k of keys) first[k] = await state(k);
+    const saved = (await get("status")) || {};
+    for (const k of keys) if (!windowed(k) && first[k]) saved[k] = { ...(saved[k] || {}), state: first[k], at: now(), login: byKey(k).login, library: byKey(k).library };
+    await put("status", saved);
+    connect(keys.filter(k => first[k] !== "in")).catch(() => {});   // opens this Chrome's sign-in pages for the stores not signed in here
+    const left = new Set(keys);
+    while (left.size && now() < job.until) {
+      for (const k of [...left]) {
+        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) === "in") { left.delete(k); await send("cookies", { key: k, cookies: await handoffCookies(k) }); }
+      }
+      if (left.size) await new Promise(r => setTimeout(r, wait));
+    }
+    await send("done", { left: [...left] });
+    handoffRuns.delete(job.token);
+  })();
+  return { ok: true, keys };
+}
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (!m || m.fgr !== "handoff") return;
+  handoff(sender).then(reply, () => reply({ ok: false }));
+  return true;
+});
+
 // A sign-in or sign-out anywhere in Chrome updates the app within seconds.
 let timer = null;
 chrome.cookies.onChanged.addListener(({ cookie }) => {
@@ -183,7 +242,7 @@ async function broadcast(status, force) {
   for (const t of tabs) chrome.tabs.sendMessage(t.id, { fgr: "status", status }).catch(() => {});
 }
 
-const LATER = ["library", "details", "news", "run", "art", "popup", "openapp", "openrun", "alerts"];   // answered by the listeners further down
+const LATER = ["library", "details", "news", "run", "art", "popup", "openapp", "openrun", "alerts", "handoff"];   // answered by the listeners further down
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     if (m.keys && (m.fgr === "status" || m.fgr === "check")) await put("mine", m.keys);          // the stores the user uses, as set in the app

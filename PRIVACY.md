@@ -34,7 +34,7 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 
 ## The Connector's permissions
 
-- *Cookies*: to see whether a store's sign-in cookie exists. Their contents are not sent anywhere.
+- *Cookies*: to see whether a store's sign-in cookie exists. When you press Start in the SpotLootWin app for Windows to sign in through Chrome, also to hand each store's own sign-in cookies, once you are signed in to it in Chrome, to that app on the same PC (over 127.0.0.1, with a one-time key the app made), so the app is signed in too. They are not sent anywhere else, and no password is ever read: Chrome keeps your passwords.
 - *Tabs and scripting*: to open a store page and read from it whether you are signed in and which games you own.
 - *Storage*: to keep the results on your device.
 - *Notifications and alarms*: to tell you about a new free game.
