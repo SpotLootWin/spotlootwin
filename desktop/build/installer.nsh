@@ -13,7 +13,7 @@
 !include LogicLib.nsh
 !include WinMessages.nsh
 !include nsDialogs.nsh
-!include "${BUILD_RESOURCES_DIR}/installer/slw-art.nsh"
+!include "${BUILD_RESOURCES_DIR}\installer\slw-art.nsh" ; backslashes: makensis on Windows needs them, on Linux it converts them
 
 !ifdef BUILD_UNINSTALLER
   !define SLW_UN "un."

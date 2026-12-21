@@ -79,7 +79,7 @@ for (const c of cards) {
 nsh += `!define SLW_SCALES "${scales.join(" ")}"\n`;
 const files = (un, scale) => cards.filter((c) => UNINSTALLER(c.name) === un)
   .flatMap((c) => [c.name, ...Object.keys(c.buttons).map((b) => `${c.name}-${b}`)])
-  .map((f) => `    File "/oname=$PLUGINSDIR\\${f}.bmp" "\${BUILD_RESOURCES_DIR}/installer/${f}@${scale}.bmp"\n`).join("");
+  .map((f) => `    File "/oname=$PLUGINSDIR\\${f}.bmp" "\${BUILD_RESOURCES_DIR}\\installer\\${f}@${scale}.bmp"\n`).join("");
 nsh += "\n; Unpacks the pictures drawn for display scale $slwScale into $PLUGINSDIR.\n!macro slwUnpackArt\n";
 for (const un of [false, true]) {
   nsh += un ? "!else\n" : "!ifndef BUILD_UNINSTALLER\n";
