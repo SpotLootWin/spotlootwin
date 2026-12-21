@@ -3,6 +3,10 @@ name: Windows app
 # Builds the Windows installer on GitHub's Windows machines, starts the built app once to check it opens, and
 # keeps the installer as a download on the run. A tag like v0.1.0, or a release made on GitHub's Releases page,
 # also puts the installer on that release (a preview release when made from a tag).
+#
+# "Make a release" (Actions > Windows app > Run workflow, on main): builds main, checks it, and only then
+# publishes the next version (last release + 1, or the version typed in) with its installer already attached.
+# Installed apps never see a release without files, and the release always holds everything merged so far.
 on:
   pull_request:
     paths: ["desktop/**", "serve.ps1", "scan-pc.ps1", ".github/workflows/release.yml"]
@@ -11,6 +15,15 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      make_release:
+        description: "Make a release: build main and publish it as the next version"
+        type: boolean
+        default: true
+      version:
+        description: "Version (leave empty for the next one, e.g. 0.1.10 after 0.1.9)"
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -24,7 +37,7 @@ concurrency:
 # Signing turns on by itself once the SignPath settings exist (see docs/code-signing.md). Until then the
 # installer is built unsigned, exactly as before.
 env:
-  SIGN: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+  SIGN: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.make_release)) && vars.SIGNPATH_ORGANIZATION_ID != '' }}
 
 jobs:
   build:
@@ -35,11 +48,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Version from the tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Which release this run makes, if any
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKE: ${{ github.event_name == 'workflow_dispatch' && inputs.make_release }}
+          WANT: ${{ inputs.version }}
+        run: |
+          tag=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then tag="$GITHUB_REF_NAME"
+          elif [[ "$MAKE" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then echo "Make a release runs on main only (this run is on $GITHUB_REF_NAME)"; exit 1; fi
+            if [[ -n "$WANT" ]]; then tag="v${WANT#v}"
+            else
+              last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("v") | split(".") | map(tonumber)] | max // [0,1,0] | map(tostring) | join(".")')
+              IFS=. read -r a b c <<< "$last"; tag="v$a.$b.$((c + 1))"
+            fi
+            if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Not a version: $tag"; exit 1; fi
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$tag already exists: type a newer version"; exit 1; fi
+            echo "Making release $tag from $GITHUB_SHA"
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Version from the release
+        if: env.TAG != ''
         shell: bash
         working-directory: desktop
-        run: npm version --no-git-tag-version --allow-same-version "${GITHUB_REF_NAME#v}"
+        run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
       - name: Install
         working-directory: desktop
         run: npm ci
@@ -129,16 +163,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Put the installer on the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.TAG != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd desktop/dist
           files=$(ls SpotLootWin-Setup-*.exe SpotLootWin-Setup-*.exe.blockmap latest.yml 2>/dev/null)
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --prerelease --title "SpotLootWin $GITHUB_REF_NAME (preview)" \
+            # One step makes the tag (on the commit just built) and the release, with its files already on it.
+            gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "SpotLootWin $TAG (preview)" \
               --notes "Preview build for Windows. Windows may warn that the publisher is unknown until the app is signed: choose More info, then Run anyway."
           fi
