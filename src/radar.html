@@ -28,8 +28,8 @@ button,select,input{font-family:inherit}
 .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 
 .top{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
-.brand{font:700 15px var(--display);letter-spacing:.22em;text-transform:uppercase;display:flex;gap:10px;align-items:center}
-.brand i{width:10px;height:10px;background:var(--accent);display:block;transform:rotate(45deg)}
+.brand{font:700 21px var(--display);letter-spacing:.01em;display:flex;gap:10px;align-items:center}
+.wm .s{color:var(--ice)} .wm .l{color:var(--accent)} .wm .w{color:var(--ok)}
 .sweep{font:500 12px var(--mono);color:var(--muted);display:flex;gap:8px;align-items:center}
 .sweep b{color:var(--ink);font-weight:500}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #55e0a026}
@@ -136,6 +136,15 @@ input[type=search]{flex:1 1 240px}
 .note{padding:28px 16px;color:var(--muted);text-align:center;border:1px dashed var(--line)}
 .note b{color:var(--ink)}
 .banner{background:#ffc24d1f;color:var(--warn);padding:10px 14px;font-size:14px}
+.aptable{overflow-x:auto} .aptable table{width:100%;border-collapse:collapse;font-size:14px}
+.aptable th,.aptable td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.aptable thead th{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.aptable tbody th{font:600 14px var(--display)} .aptable td.aprule{color:var(--muted);font-size:13.5px;max-width:46ch}
+.apseg{display:inline-flex;gap:4px} .apseg .chip[aria-pressed="true"]{border-color:var(--ice)}
+.apask{border:1px solid var(--warn);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--panel2)}
+.apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
+.apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
+.aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .apbox{display:grid;gap:10px;padding:12px 14px;margin:6px 0 4px;border:1px solid var(--line);border-radius:12px}
 
 .rel{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel)}
@@ -199,7 +208,7 @@ input[type=text],input[type=url],input[type=password]{font-size:14.5px;color:var
 .card[tabindex]:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 body.locked{overflow:hidden}
 #lfrow{display:none}
-#mark{display:inline-flex;align-items:center} #mark svg{display:block;width:26px;height:26px}
+#mark,#mark2{display:inline-flex;align-items:center} #mark svg{display:block;width:32px;height:32px}
 .looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .lookopt{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;background:var(--panel2);border:1px solid var(--line);padding:12px;color:var(--ink);cursor:pointer;font:inherit}
 .lookopt[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -230,6 +239,41 @@ body.locked{overflow:hidden}
   input[type=search]{flex-basis:100%}
 }
 
+
+/* Game page (canvas board "Game page"): wide hero art, Play with, your time, where you own it, about, add-ons, community */
+#gameveil{position:fixed;inset:0;z-index:19;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
+.gp-hero{position:relative;min-height:420px;display:flex;align-items:flex-end;overflow:hidden;color:#eef1f6}
+.gp-hero .bgart{position:absolute;inset:0}.gp-hero .bgart .art{width:100%;height:100%;object-fit:cover}
+.gp-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07080cf0 0%,#07080c99 40%,transparent 75%),linear-gradient(0deg,var(--bg) 0%,transparent 45%);pointer-events:none}
+.gp-top{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;justify-content:space-between;padding:18px 32px}
+.gp-top .btn{background:#0b0d14b3;border-color:#ffffff26;color:#eef1f6;backdrop-filter:blur(12px)}
+.gp-in{position:relative;z-index:1;padding:90px 32px 28px;max-width:760px;display:flex;flex-direction:column;gap:14px}
+.gp-in h1{margin:0;font:700 clamp(40px,6vw,72px)/.92 var(--display);letter-spacing:.02em;text-transform:uppercase;text-shadow:0 6px 30px #0008}
+.gp-tags{display:flex;flex-wrap:wrap;gap:6px}.gp-tags span{font:500 12px var(--mono);padding:3px 8px;border:1px solid #ffffff2e;background:#0b0d1499;border-radius:5px}
+.gp-tags .tier{border-color:var(--ice);color:#bfeeff}
+.gp-play{display:flex;flex-wrap:wrap;gap:10px;align-items:center} .gp-play .btn{flex:none;width:auto}
+.gp-play .btn.go{background:var(--ok);border-color:var(--ok);color:#00170b;font-size:17px;padding:13px 30px}
+.gp-with{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 13px var(--body);color:#c9d0dc}
+.gp-with a{color:#eef1f6;text-decoration:none;border:1px solid #ffffff26;background:#0b0d1499;border-radius:999px;padding:5px 12px}
+.gp-with a:hover{border-color:var(--ice)}
+.gp-stats{display:flex;flex-wrap:wrap;gap:10px 28px;padding:16px 32px;border-bottom:1px solid var(--line)}
+.gp-stats>div{display:flex;flex-direction:column;gap:5px}.gp-stats b{font:600 17px var(--display)}
+.gp-journey{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gp-journey button{font:700 11px var(--mono);letter-spacing:.12em;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
+.gp-journey button[aria-pressed="true"]{color:var(--ink)} .gp-journey .j-spot[aria-pressed="true"]{border-color:var(--ice);color:var(--ice)}
+.gp-journey .j-loot[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)} .gp-journey .j-play[aria-pressed="true"],.gp-journey .j-won[aria-pressed="true"]{border-color:var(--ok);color:var(--ok)}
+.gp-journey i{width:14px;height:1px;background:var(--line)}
+.gp-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:28px;padding:24px 32px 48px;align-items:start}
+.gp-body section{display:flex;flex-direction:column;gap:12px;margin-bottom:26px} .gp-body h2{margin:0;font:600 20px var(--display)}
+.gp-body p{margin:0;line-height:1.55;color:var(--ink)}
+.gp-vid{border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:var(--panel)}.gp-vid .art{width:100%;height:100%;object-fit:cover;display:block}
+.gp-side{display:flex;flex-direction:column;gap:16px}
+.gp-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.gp-own{display:flex;justify-content:space-between;gap:10px;align-items:center}.gp-own small{display:block;color:var(--muted);font-size:13px}
+.gp-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gp-facts b{display:block;font:600 15px var(--display);margin-top:2px}
+.gp-loot{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+@media (max-width:900px){ .gp-body{grid-template-columns:1fr} .gp-in,.gp-stats,.gp-body{padding-left:16px;padding-right:16px} .gp-top{padding:12px 16px} }
+
 /* ---- Stage C: looks. The colours stay the same; shape, depth and motion change. ---- */
 
 /* ---- Loadout layout (Stage D): side rail with number keys and icons, slot bay, filter column ---- */
@@ -257,7 +301,7 @@ body:not([data-tab="live"]) .deck{display:none}
   .tab[aria-selected="true"]{border-left-color:var(--accent);background:linear-gradient(90deg,#ff5a2c33,#ff5a2c00)}
   .tab .tk{display:grid;place-items:center;width:22px;height:22px;border:1px solid #4a5468;border-radius:5px;font:700 11px var(--mono);color:var(--muted);flex:none;letter-spacing:0}
   .tab[aria-selected="true"] .tk{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-  .tab .ti{margin:0;flex:none} .tab .ti svg{width:28px;height:28px}
+  .tab .ti{margin:0;flex:none;color:var(--muted)} .tab .ti svg{width:24px;height:24px} .tab[aria-selected="true"] .ti,.tab:hover .ti{color:var(--ice)}
   .tab .c{margin-left:auto}
   #plib{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}
   #pfilters{flex-direction:column;align-items:stretch;position:sticky;top:12px} #pfilters select,#pfilters .chip{width:100%}
@@ -287,7 +331,7 @@ body:not([data-tab="live"]) .deck{display:none}
 
 /* ---- Big screen: the library only, large, for a controller or the keyboard ---- */
 #tvbar{position:fixed;inset:0 0 auto 0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 28px;background:#090b10f2;border-bottom:1px solid var(--line)}
-#tvbar b{font:700 20px var(--display);letter-spacing:.14em;text-transform:uppercase} #tvbar .lbl{flex:1} #tvbar svg{width:30px;height:30px;display:block}
+#tvbar b{font:700 22px var(--display);letter-spacing:.01em} #tvbar .lbl{flex:1} #tvbar svg{width:30px;height:30px;display:block}
 body.tv .top,body.tv .rail,body.tv #askbay,body.tv #presets,body.tv #pfilters,body.tv #pcpanel,body.tv .foot,body.tv #run,body.tv #welcome,body.tv #lookpanel,body.tv #view-play>*:not(#plib){display:none!important}
 body.tv .wrap{max-width:none;padding:84px 28px 40px} body.tv .shell{display:block} body.tv #plib{display:block}
 body.tv #pgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
@@ -414,6 +458,11 @@ html[data-theme=light] .lcard .cact .btn.play.go{background:#0b7d4c;color:#fff}
 html[data-theme=light] .lcard .cact .btn.play.ghost{background:#fff}
 body.tv .lcard .ltitle{font-size:24px} body.tv .lcard .cact .btn.play{height:48px;font-size:17px}
 #pgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px 18px}
+#pgrid.tall{grid-template-columns:repeat(auto-fill,minmax(var(--cw,190px),1fr));gap:22px 16px}
+#pgrid.tall .lcard>.cover{aspect-ratio:2/3}
+#pgrid.tall .lcard .cact{flex-wrap:wrap}
+.lcovers{gap:8px;margin:2px 0 12px} .lcovers .seg{display:inline-flex;gap:4px}
+#csize{accent-color:var(--ice);width:140px}
 /* CINEMA (default from Dec 2026, "Loadout Cinema"): quiet rounded chrome so the game art leads. Colour has one job each:
    orange = the one main action, green = yours / Play, ice = chosen, red = ending, amber = needs you. */
 [data-skin=cinema]{--lr:12px}
@@ -534,7 +583,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="wrap">
   <a class="skip" href="#tabs">Skip to the games</a>
   <header class="top">
-    <div class="brand"><span id="mark"><i></i></span>SpotLootWin<span class="appver" id="appver" hidden></span></div>
+    <div class="brand"><span id="mark"></span><span class="wm" aria-label="SpotLootWin"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></span><span class="appver" id="appver" hidden></span></div>
     <div class="row"><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
   </header>
   <div class="shell">
@@ -625,7 +674,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
       <button class="chip" id="padult" data-act="adult-toggle" aria-pressed="false">18+ hidden · unlock</button>
       <span class="meta" id="pcount"></span>
     </div>
-    <div class="bay" id="pmain"><div class="meta" id="plibstat" style="margin-bottom:6px"></div><div class="row" id="pquick"></div><div class="grid" id="pgrid"></div>
+    <div class="bay" id="pmain"><div class="meta" id="plibstat" style="margin-bottom:6px"></div><div class="row" id="pquick"></div><div class="row lcovers" id="lcovers"><span class="lbl">Covers</span><span class="seg" role="group" aria-label="Cover shape"><button class="chip" data-act="covers" data-v="tall">Tall</button><button class="chip" data-act="covers" data-v="wide">Wide</button></span><label class="meta" style="display:flex;gap:8px;align-items:center">Size <input type="range" id="csize" min="140" max="300" step="10" aria-label="Cover size"></label></div><div class="grid" id="pgrid"></div>
     <div class="row" id="pmore"></div></div>
     </div>
     <div class="row" id="playsrow" hidden></div>
@@ -720,7 +769,8 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 
 <div class="veil" id="veil" hidden></div>
 <div class="veil" id="hubveil" hidden></div>
-<div id="tvbar" hidden><span id="mark2"></span><b>SpotLootWin</b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
+<div id="gameveil" hidden></div>
+<div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="peek" id="peek" hidden></div>
 
@@ -744,7 +794,7 @@ const isDemo=o=>!!o&&(o.flag==="demo"||(o.kind==="game"&&(/\b(demo|d\u00e9mo|dem
 /* Only new offers go into the claim run: first listed in the last 30 days, or 90 days when it has an end date. */
 const fresh=(o,now)=>{ const t=Date.parse(o.from||""); return !t||now-t<(o.to?90:30)*864e5; };
 const STATES=[["all","Everything"],["demo","Demos"],["mine","Collected"],["fav","Favourites"],["playing","Playing"],["backlog","Backlog"],["done","Finished"],["live","Free now"],["ended","Ended"],["hidden","Hidden"],["yours","Yours"],["notyours","Not yours yet"]];
-const ST={backlog:"Backlog",playing:"Playing",done:"Finished",dropped:"Dropped"};
+const ST={backlog:"Not started",playing:"Playing",done:"Won",dropped:"Dropped"};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=u=>/^https:\/\//i.test(u||"")?u:"#";
@@ -788,7 +838,7 @@ const hidden=o=>!!mm(o.id).hide;
 /* 18+ content is hidden on every screen and in alerts unless unlocked with the PIN (never remembered between visits). */
 const ADULT=/\b(hentai|nsfw|18\+|r18|porn|porno|erotic|erotica|sex|nude|nudity|nudes|lewd|ecchi|uncensored|waifu|succubus|strip ?poker|adult only|adults only|sexual|bdsm|futa|oppai)\b/i;
 const nsfw=o=>!ui.adult&&(!!o.adult||!!o.nsfw||ADULT.test([o.title,(o.genres||[]).join(" "),(o.tags||[]).join(" ")].join(" ")));
-const STATUS=[["","No status"],["backlog","Backlog"],["playing","Playing now"],["paused","Paused"],["done","Finished"],["dropped","Dropped"]];
+const STATUS=[["","No status"],["backlog","Not started"],["playing","Playing"],["paused","Paused"],["done","Won (finished)"],["dropped","Dropped"]];
 let presets={}; try{ const x=JSON.parse(localStorage.getItem("fgr-presets")||"{}"); if(x&&typeof x==="object") presets=x; }catch(e){}
 const PKEYS=["pstore","pshow","pgenre","pmode","pgroup","ptype","psort","pq"];
 const deals={stores:null,list:[],page:0,more:false,busy:false,err:"",at:0,cmp:null,cands:null,cbusy:false,cerr:""}, CS="https://www.cheapshark.com/api/1.0/";
@@ -913,6 +963,53 @@ function openHub(id,again){ const g=libById.get(id); if(!g) return; if(!again) h
     <p class="foot" style="margin:0">These open other sites in a new tab. “Search” links may not find an exact match. The subreddit, Discord, official site and time-to-finish page come from Wikidata, a public database that anyone can correct. SpotLootWin sends those sites nothing except the game's name in the link.</p></div>`;
   v.hidden=false; document.body.classList.add("locked"); $("hubclose").focus(); }
 function closeHub(){ const v=$("hubveil"); if(v.hidden) return; hubOpen=null; v.hidden=true; v.innerHTML=""; if(!ui.open) document.body.classList.remove("locked"); const f=hubFrom; hubFrom=null; refocus(f,true); }
+
+/* ---------- Game page: one game you own, everything about it on one screen ---------- */
+let gameOpen=null, gameFrom=null;
+let covers={shape:"tall",size:190}; try{ const c=JSON.parse(localStorage.getItem("slw-covers")||"null"); if(c){ covers.shape=c.shape==="wide"?"wide":"tall"; covers.size=Math.min(300,Math.max(140,+c.size||190)); } }catch(e){}
+function saveCovers(){ try{ localStorage.setItem("slw-covers",JSON.stringify(covers)); }catch(e){} }
+/* Tall 2:3 art: Steam publishes a library cover for each app; anything else keeps its wide art, cropped to fit. */
+const coverSteamId=g=>{ const v=String(g.steam||g.msteam||""); if(/^\d+$/.test(v)) return v; const m=/\/apps\/(\d+)\//.exec(String(g.img||"")); return m?m[1]:""; };
+const JOURNEY=[["spot","SPOTTED"],["loot","LOOTED"],["play","PLAYING"],["won","WON"]];
+function journeyOf(g){ const st=mm(g.id).st||""; return st==="done"?"won":st==="playing"||lpOf(g)?"play":"loot"; }
+function openGame(id){ const g=libById.get(id); if(!g) return; hidePeek(); if(!gameOpen) gameFrom=focusKey(); gameOpen=id; renderGame(); const c=$("gp-close"); if(c) c.focus();
+  const o=g.o||{}; if(ext&&!detail[g.id]&&!o.vid) extAsk("details",{id:g.id,title:g.t,steam:g.steam||g.art||""}); }
+function closeGame(){ if(!gameOpen) return; gameOpen=null; stopHls(); const v=$("gameveil"); v.hidden=true; v.innerHTML=""; document.body.classList.remove("locked"); const f=gameFrom; gameFrom=null; refocus(f,true); }
+function renderGame(){ const v=$("gameveil"); if(!gameOpen){ v.hidden=true; return; } const g=libById.get(gameOpen); if(!g){ closeGame(); return; }
+  const f=factsOf(g), d=detail[g.id]||{}, o=g.o||{}, m=mm(g.id), r=playRoute(g), alts=g.alts||[], lp=lpOf(g), j=journeyOf(g);
+  const pic={title:g.t,img:o.imgL||o.img||g.img,imgL:o.imgL||o.img||g.img}, vid={title:g.t,img:pic.imgL,imgL:pic.imgL,vid:d.vid||o.vid||""};
+  const desc=d.desc||o.desc||g.desc||"", hasVid=okSrc(vid.vid);
+  const ext1=u=>/^https:/i.test(u)?` target="_blank" rel="noopener"`:"";
+  const playBtn=`<a class="btn${r.direct?" go":" ghost"}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${ext1(r.url)} title="${esc(r.note||"")}">${r.direct?"▶ Play":esc(r.label)+" ↗"}</a>`;
+  const withs=alts.map(a=>{ const ar=playRoute(a); return ar.launch?"":`<a href="${esc(ar.url)}"${ext1(ar.url)} title="${esc(ar.note||"")}">${esc(a.s)}: ${esc(ar.direct?"Play":ar.label)}</a>`; }).join("");
+  const own=[g,...alts].map(x=>`<div class="gp-own"><span>${esc(x.s)}<small>${x.inst===true?"Installed on this PC":x.inst===false?"Not installed":x.p&&x.p!=="PC"?esc(x.p):"In your library"}</small></span>${x.hours?`<span class="meta">${esc(x.hours)} h</span>`:""}</div>`).join("");
+  const loot=offers.filter(x=>x.kind==="loot"&&isLive(x,Date.now())&&!hidden(x)&&lootFor(x)&&lootFor(x)===ctitle(g.t)).slice(0,4);
+  const now=Date.now(), links=hubLinks(g).flatMap(([,l])=>l).slice(0,5);
+  const say=[f.score?f.score+"%":"",popOf(f)].filter(Boolean).join(" · ");
+  v.innerHTML=`<div role="dialog" aria-modal="true" aria-label="${esc(g.t)}">
+  <div class="gp-hero"><div class="bgart" style="${coverStyle(g.t)}">${art(pic,true)}</div>
+    <div class="gp-top"><button class="btn ghost slim" id="gp-close" data-act="game-close">← Library</button><button class="btn ghost slim" data-act="hub" data-v="${esc(g.id)}">Guides and community</button></div>
+    <div class="gp-in"><div class="gp-tags">${f.group?`<span class="tier">${esc(f.group)}</span>`:""}${f.tags.slice(0,4).map(t=>`<span>${esc(t)}</span>`).join("")}${f.modes.map(t=>`<span>${esc(t)}</span>`).join("")}${f.ctrl?`<span>Full controller support</span>`:""}</div>
+      <h1>${esc(g.t)}</h1>
+      <div class="gp-play">${playBtn}${m.fav?`<span class="lfav" style="position:static">★</span>`:""}</div>
+      ${withs?`<div class="gp-with"><span>Play with</span>${withs}</div>`:""}
+    </div></div>
+  <div class="gp-stats">
+    <div><span class="lbl">Last played</span><b>${esc(lp?ago(new Date(lp).toISOString()):"Not yet")}</b></div>
+    <div><span class="lbl">Your time</span><b>${esc(g.hours?g.hours+" h":m.pc?m.pc+(m.pc===1?" start":" starts")+" from here":"None yet")}</b></div>
+    ${say?`<div><span class="lbl">Players like it</span><b>${esc(say)}</b></div>`:""}
+    <div style="margin-left:auto"><span class="lbl">Your journey</span><div class="gp-journey" role="group" aria-label="Your journey with this game">${JOURNEY.map((x,i)=>{ const at=JOURNEY.findIndex(y=>y[0]===j); return (i?"<i></i>":"")+`<button class="j-${x[0]}" aria-pressed="${i<=at}" ${x[0]==="play"?`data-act="game-st" data-v="playing"`:x[0]==="won"?`data-act="game-st" data-v="done"`:"disabled"} title="${x[0]==="spot"?"Found by SpotLootWin or by you":x[0]==="loot"?"In your store library":x[0]==="play"?"Mark as playing":"Mark as finished"}">${x[1]}</button>`; }).join("")}</div></div>
+  </div>
+  <div class="gp-body"><div>
+    ${hasVid?`<section><div class="gp-vid">${art(vid,true)}</div></section>`:""}
+    <section><h2>About</h2><p>${esc(desc||(ext?"Getting the description…":"No description on file for this game yet."))}</p>${d.dev||o.developer?`<p class="meta">By ${esc(d.dev||o.developer)}</p>`:""}</section>
+    ${loot.length?`<section><h2>Add-ons and loot for this game</h2>${loot.map(x=>`<div class="gp-loot"><span><span class="lbl" style="color:var(--ok)">FREE · ${esc(fmtLeft(left(x,now)))}</span><br><b>${esc(x.title)}</b><br><small class="meta">${esc(x.store)}</small></span><button class="btn slim" data-open="${esc(x.id)}">Loot it</button></div>`).join("")}</section>`:""}
+  </div><aside class="gp-side">
+    <div class="gp-box"><span class="lbl">Where you own it</span>${own}</div>
+    <div class="gp-box gp-facts">${f.group?`<div><span class="lbl">Tier</span><b>${esc(f.group)}</b></div>`:""}${f.year?`<div><span class="lbl">Released</span><b>${esc(f.year)}</b></div>`:""}${f.score?`<div><span class="lbl">Players like it</span><b>${esc(f.score)}%</b></div>`:""}<div><span class="lbl">Status</span><b><select class="stsel" data-status="${esc(g.id)}" aria-label="Status of ${esc(g.t)}">${STATUS.map(x=>`<option value="${x[0]}"${(m.st||"")===x[0]?" selected":""}>${x[0]?x[1]:"No status"}</option>`).join("")}</select></b></div></div>
+    ${links.length?`<div class="gp-box"><span class="lbl">Community</span>${links.map(x=>`<a class="hublink" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)} ↗</b><small>${esc(x.n)}</small></a>`).join("")}</div>`:""}
+  </aside></div></div>`;
+  v.hidden=false; document.body.classList.add("locked"); stopHls(); wireHls(v); }
 let libBusy=false;
 /* ---- Clips and the OBS remote. OBS Studio has a remote control built in (Tools > WebSocket Server Settings). SpotLootWin
    talks to it on this PC only (127.0.0.1). It never asks OBS for the stream key. The password stays in this browser. ---- */
@@ -1054,7 +1151,7 @@ function renderPresets(){ const el=$("presets"); if(!el) return; const names=Obj
     +`<form class="row" id="presetform" style="flex:1 1 260px"><input type="text" id="presetname" placeholder="Name the filters you have set now" aria-label="Name for these filters" maxlength="30" style="flex:1"><button class="btn ghost slim" type="submit">Save filters</button></form>`; }
 let nextEnd=0, nextEndTitle="";
 function f2pCount(now){ return offers.filter(o=>o.duration==="always"&&o.kind==="game"&&!isDemo(o)&&(!o.platform||o.platform==="PC")&&isLive(o,now)&&!gotIt(o)&&!elsewhere[o.id]&&!marks.off[o.store]&&!hidden(o)&&!mm(o.id).na&&!nsfw(o)).length; }
-function setTv(on){ document.body.classList.toggle("tv",on); $("tvbar").hidden=!on; if(on){ ui.tab="play"; const m=MARKS.find(x=>x[0]==="tiles"); $("mark2").innerHTML=m?markSvg(m):""; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
+function setTv(on){ document.body.classList.toggle("tv",on); $("tvbar").hidden=!on; if(on){ ui.tab="play"; $("mark2").innerHTML=BRAND_SVG; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
   else { try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} }
   render(); scrollTo(0,0); if(on){ const b=document.querySelector("#view-play .play"); if(b) b.focus(); } else { const b=$("tvbtn"); if(b) b.focus(); } }
 function spatial(dir){ const btns=[...document.querySelectorAll("#view-play .play")]; if(!btns.length) return; const cur=btns.indexOf(document.activeElement); if(cur<0){ btns[0].focus(); return; }
@@ -1065,21 +1162,19 @@ document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElemen
 setInterval(()=>{ const el=$("s-clock"); if(!el) return; const ms=nextEnd-Date.now(); if(!nextEnd||ms<=0){ if(el.textContent) el.textContent=""; return; }
   const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3), pad=n=>String(n).padStart(2,"0");
   el.innerHTML=`Next to end: ${esc(nextEndTitle)} · <b>${d?d+"d ":""}${pad(h)}:${pad(m)}:${pad(s)}</b>`; },1000);
-let openedFrom=null, look={skin:"cinema",mark:"tiles"}, lookOpen=false, welcomeOn=false;
-try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string"&&typeof l.mark==="string") look={skin:l.skin,mark:l.mark,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
+let openedFrom=null, look={skin:"cinema"}, lookOpen=false, welcomeOn=false;
+try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string") look={skin:l.skin,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
 /* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once. Since 21 Dec 2026 it is the only look. */
 try{ if(!localStorage.getItem("fgr-look-v3")){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); localStorage.setItem("fgr-look-v3","1"); localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 try{ if(!localStorage.getItem("fgr-look-v2")){ if(look.skin==="strike"||look.skin==="console"){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); } localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 /* Simple view keeps Spot (live drops, all offers), Loot (your stores) and Win (your library); these sections wait in Detailed */
 const SIMPLE_OFF=["releases","deals","stats","devices","clips"];
 const SKINS=[["cinema","Cinema","Quiet, rounded panels so the game art leads. Orange only for the main action."]];   /* one look since 21 Dec 2026: Console, Strike, Neon, Keycap and HUD were retired */
-const MARKS=[["catch", "Catch and play", "<path d=\"M14 31v11a8 8 0 0 0 8 8h20a8 8 0 0 0 8-8V31\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M26 13.5v21a2 2 0 0 0 3 1.7l17.5-10.5a2 2 0 0 0 0-3.4L29 11.8a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["radar", "Radar play", "<path d=\"M38.2 12.9A20 20 0 1 0 51.1 25.8\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><circle cx=\"47.5\" cy=\"16.5\" r=\"5\" fill=\"#55E0A0\"/><path d=\"M26.5 23.6v16.8a2 2 0 0 0 3 1.7l14-8.4a2 2 0 0 0 0-3.4l-14-8.4a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["tiles", "Four into one", "<g transform=\"rotate(45 32 35)\"><rect x=\"34\" y=\"20\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"17\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"34\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\" opacity=\".55\"/><rect x=\"11\" y=\"14\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#FF5A2C\"/></g>"], ["apex", "Apex", "<path d=\"M15 47l17-14 17 14\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 31l17-14 17 14\" fill=\"none\" stroke=\"#FF5A2C\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], ["bolt", "Bolt core", "<path d=\"M32 9.5l19.5 11.2v22.6L32 54.5 12.5 43.3V20.7z\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linejoin=\"round\"/><path d=\"M36 15L21.5 35H30l-2.5 14L42.5 29H34z\" fill=\"#FF5A2C\" stroke=\"#FF5A2C\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>"], ["dpad", "D-pad", "<path d=\"M26 13h12v13h13v12H38v13H26V38H13V26h13z\" fill=\"#EEF1F5\" stroke=\"#EEF1F5\" stroke-width=\"4\" stroke-linejoin=\"round\"/><rect x=\"26\" y=\"26\" width=\"12\" height=\"12\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["lock", "Target lock", "<circle cx=\"32\" cy=\"32\" r=\"16\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\"/><path d=\"M32 8v11M32 45v11M8 32h11M45 32h11\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><rect x=\"26.5\" y=\"26.5\" width=\"11\" height=\"11\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["crate", "Loot crate", "<path d=\"M32 8l19 10-19 10-19-10z\" fill=\"#FF5A2C\"/><path d=\"M12 27l17 9v19l-17-9z\" fill=\"#EEF1F5\"/><path d=\"M52 27l-17 9v19l17-9z\" fill=\"#EEF1F5\" opacity=\".6\"/>"], ["rush", "Rush", "<path d=\"M9 22h13M6 32h13M9 42h13\" stroke=\"#EEF1F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M28 16.5v31a2.5 2.5 0 0 0 3.8 2.1l25-15.5a2.5 2.5 0 0 0 0-4.2l-25-15.5a2.5 2.5 0 0 0-3.8 2.1z\" fill=\"#FF5A2C\"/>"]];
-const MTILE="<rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#11141A\" stroke=\"#3A4250\" stroke-width=\"2\"/>";
-const markSvg=m=>`<svg viewBox="0 0 64 64" aria-hidden="true">${MTILE}${m[2]}</svg>`;
+const BRAND_SVG=`<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="26" fill="#161b26" stroke="#2c3445" stroke-width="2"/><path d="M28 44V28h16M76 28h16v16M92 76v16H76M44 92H28V76" fill="none" stroke="#6fd6ff" stroke-width="7" stroke-linecap="square"/><path d="M60 40l20 11v22L60 84 40 73V51z" fill="#ff5a2c"/><path d="M40 51l20 11 20-11M60 62v22" fill="none" stroke="#160700" stroke-width="4"/></svg>`;
 const darkMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
 const themeNow=()=>look.theme==="light"||look.theme==="dark"?look.theme:(darkMq&&!darkMq.matches?"light":"dark");
 if(darkMq&&darkMq.addEventListener) darkMq.addEventListener("change",()=>{ if(look.theme!=="light"&&look.theme!=="dark") applyLook(); });
-function applyLook(){ look.mark="tiles"; document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const m=MARKS.find(x=>x[0]===look.mark); const el=$("mark"); if(el) el.innerHTML=m?markSvg(m):"<i></i>"; }
+function applyLook(){ document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const el=$("mark"); if(el&&!el.firstChild) el.innerHTML=BRAND_SVG; }
 function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookOpen; const b=$("lookbtn"); if(b) b.setAttribute("aria-expanded",String(lookOpen)); if(!lookOpen){ if(el.innerHTML) el.innerHTML=""; return; }
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Look</h2><button class="btn ghost slim" data-act="look">Close</button></div>
     <span class="lbl">Colours</span>
@@ -1204,6 +1299,7 @@ if(DESK){ try{ window.slwDesktop.info().then(i=>{ if(i){ appVer=i.version||""; a
   window.slwDesktop.onUpdate(u=>{ const was=appUpd&&appUpd.state; appUpd=u; if(u.state==="ready"&&was!=="ready") toast(appUpdSay(u)); render(); }); }catch(e){} }
 /* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
    one store at a time, after reading that store's rule. Steam is always one tap. */
+let apOk=false;
 let auto=null, apAsk="", apBusy=false, lootHereOn=true;
 if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
@@ -1219,14 +1315,27 @@ const AP_SAY={looted:["✓","Looted: in your library"],already:["✓","Already y
 function apBlock(now){
   if(!auto) return "";
   const can=auto.can||[], never=auto.never||[], on=auto.on||{}, runs=auto.runs||[], last=runs[0], anyOn=can.some(s=>on[s]);
+<<<<<<< HEAD
   const chips=can.map(st=>`<button class="chip" data-act="ap-toggle" data-v="${esc(st)}" aria-pressed="${!!on[st]}" title="${esc((auto.paused||{})[st]||(auto.rules||{})[st]||"")}">${esc(st)}: ${on[st]?((auto.paused||{})[st]?"Autopilot paused":"Autopilot"):"One tap"}</button>`).join("")
     +never.map(st=>`<span class="chip" title="${esc((auto.rules||{})[st]||"")}">${esc(st)}: one tap, always</span>`).join("");
   const ask=apAsk?`<div class="banner info"><b>Switch on autopilot for ${esc(apAsk)}?</b> ${esc((auto.rules||{})[apAsk]||"")} SpotLootWin then claims new free games on ${esc(apAsk)} for you, in its own window signed in to ${esc(apAsk)}, as soon as they are spotted and once a day at 20:43. It never types a password, card or PIN, and you can switch it off here at any time.
     <div class="row" style="margin-top:8px"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}">I understand, switch it on</button><button class="btn ghost slim" data-act="ap-cancel">Not now</button></div></div>`:"";
   const line=x=>{ const [ic,say]=AP_SAY[x.r]||["?",x.r], o=offers.find(y=>y.id===x.id), act=x.r==="signed-out"?`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`:(x.r==="needs-you"||x.r==="failed"||x.r==="pressed"||x.r==="paused")&&o&&!owned(o)&&isLive(o,now)?`<a class="btn slim" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Loot it ↗</a>`:"";
+=======
+  const sign=st=>{ const t=extStatus[st]; return !t?`<span class="aprule">Not checked</span>`:t.state==="in"?`<span class="ok">${esc(t.user||"Signed in")}</span>`:`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`; };
+  const row=(st,locked)=>`<tr><th scope="row">${esc(st)}</th><td>${sign(st)}</td><td>${locked?`<span class="aprule">One tap, always</span>`:`<span class="apseg" role="group" aria-label="How ${esc(st)} is looted"><button class="chip" data-act="${on[st]?"ap-toggle":"ap-noop"}" data-v="${esc(st)}" aria-pressed="${!on[st]}">One tap</button><button class="chip" data-act="${on[st]?"ap-noop":"ap-toggle"}" data-v="${esc(st)}" aria-pressed="${!!on[st]}">Autopilot</button></span>`}</td><td class="aprule">${esc((auto.rules||{})[st]||"")}</td></tr>`;
+  const chips=`<div class="aptable"><table><thead><tr><th>Store</th><th>Sign-in</th><th>How it is looted</th><th>The store's rule</th></tr></thead><tbody>${can.map(st=>row(st,false)).join("")}${never.map(st=>row(st,true)).join("")}</tbody></table></div>`;
+  const ask=apAsk?`<div class="apask" role="dialog" aria-label="Autopilot for ${esc(apAsk)}"><span class="lbl">When you turn autopilot on</span><h3>Autopilot for ${esc(apAsk)}?</h3><p>${esc((auto.rules||{})[apAsk]||"")}</p>
+    <p class="meta">SpotLootWin will loot a new free ${esc(apAsk)} game by itself, in its own window signed in to ${esc(apAsk)}, soon after spotting it, and a daily catch-up run at 20:43 takes anything it missed and writes your report. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.</p>
+    <button class="apok" role="checkbox" aria-checked="${apOk}" data-act="ap-ok" id="apok"><span aria-hidden="true">${apOk?"✓":""}</span>I read ${esc(apAsk)}'s rule and accept the risk for my account</button>
+    <div class="row"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}" id="apgo"${apOk?"":" disabled"}>Turn on autopilot</button><button class="btn ghost slim" data-act="ap-cancel">Keep one tap</button></div></div>`:"";
+  const line=x=>{ const [ic,say]=AP_SAY[x.r]||["?",x.r], o=offers.find(y=>y.id===x.id), act=x.r==="signed-out"?`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`:(x.r==="needs-you"||x.r==="failed"||x.r==="pressed")&&o&&!owned(o)&&isLive(o,now)?`<a class="btn slim" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Loot it ↗</a>`:"";
+>>>>>>> origin/main
     return `<div class="runitem${x.r==="looted"||x.r==="already"?" done":""}"><span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${x.note?" · "+esc(x.note):""}</small></span>${act?`<span class="row" style="flex:0 0 auto;gap:6px">${act}</span>`:""}</div>`; };
   const when=r=>(r.why==="daily"?"Daily catch-up":r.why==="spotted"?"On sight":"Run by you")+", "+fmtDate(new Date(r.at).toISOString(),true);
-  const report=last?`<span class="lbl">Loot report · ${esc(when(last))}</span>`+(last.items&&last.items.length?`<div class="runlist">${last.items.map(line).join("")}</div>`:`<p class="meta">${last.off?"Autopilot is off for every store.":last.error?"The run stopped: "+esc(last.error):"Nothing new to loot."}</p>`)
+  const tally=r=>{ const it=r.items||[], got=it.filter(x=>x.r==="looted").length, you=it.filter(x=>x.r==="needs-you"||x.r==="failed"||x.r==="pressed").length, sin=it.filter(x=>x.r==="signed-out").length;
+    return got||you||sin?`<p class="aphead">${got?`<b class="ok">${got} looted.</b> `:""}${you?`<b>${you} need${you===1?"s":""} one tap.</b> `:""}${sin?`<b class="warn">${sin} need${sin===1?"s":""} a sign-in.</b>`:""}</p>`:""; };
+  const report=last?`<span class="lbl">Loot report · ${esc(when(last))}</span>`+tally(last)+(last.items&&last.items.length?`<div class="runlist">${last.items.map(line).join("")}</div>`:`<p class="meta">${last.off?"Autopilot is off for every store.":last.error?"The run stopped: "+esc(last.error):"Nothing new to loot."}</p>`)
     +(runs.length>1?`<details class="rdone"${ui.aprep?" open":""}><summary data-act="ap-earlier">Earlier runs (${runs.length-1})</summary>${runs.slice(1).map(r=>`<span class="lbl">${esc(when(r))}</span>`+(r.items.length?`<div class="runlist">${r.items.map(line).join("")}</div>`:`<p class="meta">Nothing new to loot.</p>`)).join("")}</details>`:""):"";
   return `<div class="apbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Autopilot</h3><span class="meta">${auto.running?"Looting now…":anyOn&&auto.next?"Next daily catch-up "+esc(hhmm(auto.next)):"Off: every store is one tap"}</span></div>
     <p class="meta">Where you switch it on, SpotLootWin claims new free games for you and checks your library to confirm them. Anything only you can do, like a captcha, comes back here as “Needs you”.</p>
@@ -1379,7 +1488,7 @@ function wireHls(root){ root.querySelectorAll("video[data-hls]").forEach(v=>{ co
     h.on(window.Hls.Events.MANIFEST_PARSED,()=>{ if(!calm()) v.play().catch(()=>{}); }); h.on(window.Hls.Events.ERROR,(e,d)=>{ if(d&&d.fatal){ try{h.destroy();}catch(x){} } }); };
   if(window.Hls) go(); else if(window.FGR_HLS){ hlsLoad=hlsLoad||new Promise(r=>{ const s=document.createElement("script"); s.src=window.FGR_HLS; s.onload=r; s.onerror=r; document.head.appendChild(s); }); hlsLoad.then(go); }
 }); }
-document.addEventListener("error",e=>{ const t=e.target; if(t&&t.classList&&t.classList.contains("art")) t.remove(); else if(t&&t.classList&&t.classList.contains("shot")){ const a=t.parentNode, box=a.parentNode; a.remove(); if(box&&!box.children.length) box.remove(); } },true);
+document.addEventListener("error",e=>{ const t=e.target; if(t&&t.dataset&&t.dataset.wide){ const w=t.dataset.wide; delete t.dataset.wide; t.src=w; return; } if(t&&t.classList&&t.classList.contains("art")) t.remove(); else if(t&&t.classList&&t.classList.contains("shot")){ const a=t.parentNode, box=a.parentNode; a.remove(); if(box&&!box.children.length) box.remove(); } },true);
 const canHover=!!(window.matchMedia&&matchMedia("(hover:hover) and (pointer:fine)").matches);
 let peekT=0, peekId="";
 function hidePeek(){ clearTimeout(peekT); if(!peekId) return; peekId=""; stopHls(); const p=$("peek"); p.hidden=true; p.innerHTML=""; }
@@ -1584,7 +1693,7 @@ function renderVer(){ const el=$("appver"); if(!el) return; const on=DESK&&!!app
   const ready=appUpd&&appUpd.state==="ready"&&appUpd.version&&appUpd.version!==appVer;
   el.textContent="v"+appVer+(ready?" → v"+appUpd.version+" ready":""); el.classList.toggle("new",!!ready);
   el.title=ready?"SpotLootWin "+appUpd.version+" is downloaded: restart to use it":"SpotLootWin version "+appVer+" is running"; }
-function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} refocus(f); }
+function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} if(gameOpen) renderGame(); refocus(f); }
 function renderCore(){
   if(window.FGR_APP&&Object.keys(extLib).length&&offers.length&&!render.libDone){ applyLib(); render.libDone=offers.length; } else if(render.libDone&&render.libDone!==offers.length){ applyLib(); render.libDone=offers.length; }
   refreshOwn();
@@ -1653,7 +1762,7 @@ function renderCore(){
     const openAll=(list,what)=>{ const n=list.filter(canOpen).length; return n>1?`<button class="btn ghost" style="flex:0 1 auto" data-act="run-openall" data-v="${what}">${DESK&&lootHereOn?"Loot all "+n+" one by one":"Open all "+n+" in tabs"} ↗</button>`:""; };
     const everything=collectTargets(now,true), offDev=everything.filter(o=>!targets.includes(o)&&!onDevice(o)), third=everything.filter(o=>!targets.includes(o)&&o.trust==="third"&&onDevice(o)), dup=everything.filter(o=>onDevice(o)&&elsewhere[o.id]&&!marks.claimed[o.id]), naList=offers.filter(o=>mm(o.id).na&&isLive(o,now));
     const outStores=[...new Set(targets.filter(o=>!gotIt(o)&&signedOut(o)).map(o=>o.store))];
-    run.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Claim run: ${nOk} of ${targets.length} confirmed${nSaid?` · ${nSaid} marked by you`:""}${nOpen?` · ${nOpen} opened, not there yet`:""}</h2><button class="btn ghost slim" data-closerun="1">Close</button></div>
+    run.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Loot run: ${nOk} of ${targets.length} confirmed${nSaid?` · ${nSaid} marked by you`:""}${nOpen?` · ${nOpen} opened, not there yet`:""}</h2><button class="btn ghost slim" data-closerun="1">Close</button></div>
       <div class="rbar" role="img" aria-label="${nOk} of ${targets.length} confirmed"><i style="width:${targets.length?Math.round(100*nOk/targets.length):0}%"></i></div>
       <p>${!APP?"These are saved to your library. Claude claims the PC games on Epic, GOG, Steam, itch.io, IndieGala, Prime and Stove in your own Chrome and marks them owned here. Open the rest yourself; soonest to expire comes first."
         :ext?"Open a game, press the store's free “Get” button, come back. The Connector checks your account and ticks it. Stores it cannot read ask you “Got it?” and show as “marked by you”."
@@ -1900,6 +2009,7 @@ document.addEventListener("keydown",e=>{
     const n=e.key==="Home"?0:e.key==="End"?t.length-1:(i+(e.key==="ArrowRight"?1:t.length-1))%t.length; e.preventDefault(); ui.tab=t[n].dataset.tab; render(); t[n].focus(); t[n].scrollIntoView({block:"nearest",inline:"nearest"}); return; }
   if(/^[1-9]$/.test(e.key)&&$("hubveil").hidden&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!ui.open&&$("pinbox").hidden&&!/^(INPUT|TEXTAREA|SELECT)$/.test((ae||{}).tagName||"")){ const t=document.querySelectorAll("#tabs .tab")[+e.key-1]; if(t&&getComputedStyle(t).display!=="none"){ e.preventDefault(); ui.tab=t.dataset.tab; render(); scrollTo(0,0); } return; }
   if(document.body.classList.contains("tv")&&!ui.open){ const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(dir){ e.preventDefault(); spatial(dir); return; } if(e.key==="Escape"){ setTv(false); return; } }
+  if(gameOpen&&$("hubveil").hidden&&!ui.open&&e.key==="Escape"){ closeGame(); return; }
   if(!$("hubveil").hidden){ if(e.key==="Escape"){ closeHub(); return; }
     if(e.key==="Tab"){ const l=[...$("hubveil").querySelectorAll("a[href],button")]; if(l.length){ const first=l[0], last=l[l.length-1]; if(!$("hubveil").contains(ae)){ e.preventDefault(); first.focus(); } else if(e.shiftKey&&ae===first){ e.preventDefault(); last.focus(); } else if(!e.shiftKey&&ae===last){ e.preventDefault(); first.focus(); } } return; } }
   if(e.key==="Escape"&&ui.open){ ui.open=null; renderDossier(); }
@@ -2028,18 +2138,19 @@ const libById=new Map(), detail={};
 function lcard(g,now){
   const r=playRoute(g), m=mm(g.id), o=g.o?(g.o.img||!g.img?g.o:Object.assign({},g.o,{img:g.img})):{title:g.t,img:g.img};
   libById.set(g.id,g);
-  const a=art(o,false), lp=Math.max(m.lp||0,g.lp||0), alts=g.alts||[];
+  const sid=covers.shape==="tall"?coverSteamId(g):"", wide=art(o,false);
+  const a=sid?`<img class="art" src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${sid}/library_600x900.jpg" data-wide="${esc(okSrc(o.img)?o.img:"")}" alt="" loading="lazy">`:wide, lp=Math.max(m.lp||0,g.lp||0), alts=g.alts||[];
   const played=lp?"Played "+ago(new Date(lp).toISOString())+(m.pc>1?" · "+m.pc+" times":""):g.hours?g.hours+" h on record":"Not played yet";
   // One status word on the art (green = yours and ready, amber = needs you); the rest stays quiet under it.
   const badge=g.inst===true?`<span class="lbadge ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Installed</span>`:g.inst===false?`<span class="lbadge need">Not installed</span>`:"";
   const st=STATUS.find(x=>x[0]===(m.st||""));
   return `<article class="card lcard${r.direct?" canplay":""}" data-peek="${esc(g.id)}"${g.o?` data-open="${esc(g.id)}" tabindex="0" aria-label="${esc(g.t)}: details"`:""}>
-    <div class="cover${a?" has":""}" style="${coverStyle(g.t)}"><span class="ini" aria-hidden="true">${esc(initials(g.t))}</span>${a}${badge}${alts.length?`<span class="lmore" title="You also own it on ${esc(alts.map(x=>x.s).join(", "))}">+${alts.length}</span>`:""}${m.fav?`<span class="lfav" title="Favourite">★</span>`:""}<span class="ltitle">${esc(g.t)}</span></div>
+    <div class="cover${a?" has":""}" style="${coverStyle(g.t)}" data-act="game" data-v="${esc(g.id)}" title="Open ${esc(g.t)}"><span class="ini" aria-hidden="true">${esc(initials(g.t))}</span>${a}${badge}${alts.length?`<span class="lmore" title="You also own it on ${esc(alts.map(x=>x.s).join(", "))}">+${alts.length}</span>`:""}${m.fav?`<span class="lfav" title="Favourite">★</span>`:""}<span class="ltitle">${esc(g.t)}</span></div>
     <div class="cbody"><div class="lsub"><span class="lstore">${esc(g.s)}${alts.length?" + "+esc(alts.map(x=>x.s).join(", ")):""}</span>${g.p&&g.p!=="PC"?`<span>${esc(g.p)}</span>`:""}${g.custom?`<span>Added by you</span>`:""}<span>${esc(played)}</span>${m.st?`<span class="lst">${esc(st?st[1]:m.st)}</span>`:""}</div>
     ${alts.length?`<div class="meta lalso">${alts.slice(0,3).map(a=>{ const ar=playRoute(a); return ar.launch?"":`<a class="chip" href="${esc(ar.url)}"${/^https:/i.test(ar.url)?` target="_blank" rel="noopener"`:""} title="${esc(ar.note||"")}">${esc(a.s)}: ${esc(ar.direct?"Play":ar.label)}</a>`; }).join("")}</div>`:""}</div>
     <div class="cact"><a class="btn play${r.direct?" go":" ghost"}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""} title="${esc(r.note||"")}">${r.direct?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play`:esc(r.label)+" ↗"}</a>
       <select class="stsel" data-status="${esc(g.id)}" aria-label="Status of ${esc(g.t)}">${STATUS.map(x=>`<option value="${x[0]}"${(m.st||"")===x[0]?" selected":""}>${x[0]?x[1]:"Status"}</option>`).join("")}</select>${Object.keys(marks.shelves).length?`<select class="stsel" data-shelfsel="${esc(g.id)}" aria-label="Put ${esc(g.t)} on a shelf"><option value="">Shelf</option>${Object.keys(marks.shelves).sort().map(n=>`<option value="${esc(n)}">${(m.sh||[]).includes(n)?"✓ ":""}${esc(n)}</option>`).join("")}</select>`:""}
-      <button class="lico" data-act="hub" data-v="${esc(g.id)}" title="Guides and community" aria-label="Guides and community for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 016.5 23H20v-5"/></svg></button>${g.o?`<button class="lico" data-open="${esc(g.id)}" title="Details" aria-label="Details for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>`:g.custom?`<button class="lico" data-rmlib="${esc(g.key)}" title="Remove" aria-label="Remove ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>`:""}</div></article>`;
+      <button class="lico" data-act="hub" data-v="${esc(g.id)}" title="Guides and community" aria-label="Guides and community for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 016.5 23H20v-5"/></svg></button>${`<button class="lico" data-act="game" data-v="${esc(g.id)}" title="Game page" aria-label="Game page for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>`+(g.custom?`<button class="lico" data-rmlib="${esc(g.key)}" title="Remove" aria-label="Remove ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>`:"")}</div></article>`;
 }
 /* ---------- Game facts, "play next" and the picker (no AI) ---------- */
 const lpOf=g=>Math.max(mm(g.id).lp||0,g.lp||0);
@@ -2167,6 +2278,7 @@ function renderPlay(now){
   if(last&&!q){ const r=playRoute(last), o=last.o||{title:last.t,img:last.img};
     $("phero").innerHTML=`<div class="hero"><div class="cover${art(o,false)?" has":""}" style="${coverStyle(last.t)}">${art(o,false)}</div><div><span class="lbl">Continue playing</span><h2>${esc(last.t)}</h2><div class="row"><button class="btn ghost slim" data-unplay="${esc(last.id)}" title="Remove the played record for this game" style="order:9">I didn't play this</button><a class="btn big play" ${r.direct?"data-play":"data-go"}="${esc(last.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""}>${r.direct?"▶ Play":esc(r.label)+" ↗"}</a><span class="meta">${esc(last.s)} · played ${esc(ago(new Date(lp(last)).toISOString()))}</span></div></div></div>`; }
   else $("phero").innerHTML="";
+  { const pg=$("pgrid"); pg.classList.toggle("tall",covers.shape==="tall"); pg.style.setProperty("--cw",covers.size+"px"); const cs=$("csize"); if(cs){ cs.value=covers.size; cs.disabled=covers.shape!=="tall"; } document.querySelectorAll("#lcovers [data-act=covers]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===covers.shape)); }
   $("pgrid").innerHTML=list.length?list.slice(0,ui.pmax).map(g=>lcard(g,now)).join(""):`<div class="note" style="grid-column:1/-1">${all.length?"<b>No game matches.</b> Clear the search or change the filters"+(hiddenAdult?" (some matches are hidden as 18+)":"")+".":"<b>Your library is empty.</b> It shows games you can play: ones you claimed, ones found on this PC, and ones you add below. Collect a free game, or add one you already own below."}</div>`;
 }
 $("pq").addEventListener("input",e=>{ui.pq=e.target.value;ui.pmax=120;render();});
@@ -2297,6 +2409,10 @@ function noteNew(cached){
 async function appAct(a,d){
   if(a==="lib-refresh"){ libBusy=true; extAsk("library",{keys:usedStores(),force:true}); toast("Reading your games from every store. New ones appear in a minute"); render(); setTimeout(()=>{ libBusy=false; render(); },60000); return; }
   if(a==="hub"){ openHub(d.v); return; }
+  if(a==="game"){ openGame(d.v); return; }
+  if(a==="covers"){ covers.shape=d.v==="wide"?"wide":"tall"; saveCovers(); render(); return; }
+  if(a==="game-close"){ closeGame(); return; }
+  if(a==="game-st"&&gameOpen){ const m=marks.meta[gameOpen]=marks.meta[gameOpen]||{}; if(m.st===d.v) delete m.st; else m.st=d.v; saveMarks(); render(); return; }
   if(a==="run-openall"){ const now=Date.now(), ex=o=>o.trust==="third"||o.trust==="via", list=runOrder(collectTargets(now),now).filter(o=>(o.platform==="PC"||o.platform===DEV)&&!owned(o)&&(d.v==="extras"?ex(o):!ex(o))&&!opened[o.id]&&!gotIt(o)&&!signedOut(o)&&safeUrl(o.url)!=="#");
     let n=0; for(const o of list){ let w=null; try{ w=window.open(safeUrl(o.url),"_blank"); }catch(e){} if(w||DESK){ try{ if(w) w.opener=null; }catch(e){} opened[o.id]=true; n++; } } saveOpened();
     if(DESK){ toast(lootHereOn?`Opened the first of ${n} in a SpotLootWin window. Press the store's Get button and close it; the next one opens`:`Opened ${n} store pages in your browser. Press each store's Get button, then come back`); render(); return; }
@@ -2313,9 +2429,11 @@ async function appAct(a,d){
   if(a==="saves-auto"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.auto(!(savesSt&&savesSt.auto)); toast(savesSt&&savesSt.auto?"Your saves are backed up once a day":"Daily backup is off"); renderRail(); return; }
   if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
+  if(a==="ap-noop") return;
+  if(a==="ap-ok"){ apOk=!apOk; render(); return; }
   if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
     if((auto.on||{})[st]){ const r=await ap.set(st,false); if(r&&r.state) auto=r.state; toast("Autopilot is off for "+st+": one tap again"); render(); return; }
-    const r=await ap.set(st,true); if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+st); } else if(r&&r.error==="needs-consent"){ apAsk=st; } else toast((r&&r.error)||"Autopilot could not be switched on"); render(); return; }
+    const r=await ap.set(st,true); if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+st); } else if(r&&r.error==="needs-consent"){ apAsk=st; apOk=false; } else toast((r&&r.error)||"Autopilot could not be switched on"); render(); return; }
   if(a==="ap-agree"&&auto){ const r=await window.slwDesktop.autopilot.set(d.v,true,true); apAsk=""; if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+d.v+". It looks for new free games now"); window.slwDesktop.autopilot.run(); } render(); return; }
   if(a==="ap-cancel"){ apAsk=""; render(); return; }
   if(a==="ap-run"&&auto){ apBusy=true; render(); try{ await window.slwDesktop.autopilot.run(); }catch(e){} apBusy=false; render(); return; }
@@ -2349,7 +2467,7 @@ async function appAct(a,d){
   if(a==="hubpick"){ hubPick=d.v; render(); return; }
   if(a==="lootall"){ $("collect").click(); return; }
   if(a==="deck-open"){ document.body.classList.toggle("deckopen"); render(); return; }
-  if(a==="skin"||a==="mark"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
+  if(a==="skin"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
   if(a==="lfilters"){ const open=$("lfilters").classList.toggle("open"); $("lfbtn").setAttribute("aria-expanded",String(open)); $("lfbtn").textContent=open?"Hide filters ▴":"Filters ▾"; return; }
   if(a==="walk-later"){ try{ localStorage.setItem("slw-walk-later",String(Date.now()+7*864e5)); }catch(e){} render(); return; }
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
@@ -2376,7 +2494,7 @@ async function appAct(a,d){
   if(a==="ext-signedin"&&d&&d.id){ extAsk("signedin",{key:d.id}); return; }
   if(a==="got-yes"||a==="got-no"){ const id=ui.ask, o=offers.find(x=>x.id===id); ui.ask=null;
     if(a==="got-yes"&&o){ if(!marks.claimed[id]) mark(o); (marks.meta[id]=marks.meta[id]||{}).got=true; saveMarks(); toast(o.title+" is marked by you as claimed"); }
-    if(a==="got-no"&&id){ delete opened[id]; saveOpened(); toast("Still to claim. It stays in the next claim run"); }
+    if(a==="got-no"&&id){ delete opened[id]; saveOpened(); toast("Still to claim. It stays in the next loot run"); }
     render(); renderDossier(); return; }
   if(a==="pcimport"){ $("pcfile").click(); return; }
   if(a==="pcclear"){ marks.pc={at:0,stores:{},games:{}}; saveMarks(); toast("PC scan forgotten"); render(); return; }
@@ -2458,8 +2576,9 @@ async function start(){
   }catch(e){}
 }
 document.querySelectorAll("#tabs .tab").forEach(t=>{ const v=$("view-"+t.dataset.tab); t.setAttribute("aria-controls","view-"+t.dataset.tab); if(v){ v.setAttribute("role","tabpanel"); v.setAttribute("aria-labelledby",t.id); } });
-{ const TI={live:"crate",play:"catch",library:"radar",releases:"rush",deals:"bolt",sources:"lock",stats:"apex",devices:"dpad"}, CLIPMARK=["clip","Clips","<rect x=\"12\" y=\"19\" width=\"40\" height=\"26\" rx=\"5\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"6.5\" fill=\"#FF6A1A\"/>"];
-  document.querySelectorAll("#tabs .tab").forEach((t,i)=>{ const m=t.dataset.tab==="clips"?CLIPMARK:MARKS.find(x=>x[0]===TI[t.dataset.tab]); t.insertAdjacentHTML("afterbegin",`<span class="tk" aria-hidden="true">${i+1}</span><span class="ti" aria-hidden="true">${m?markSvg(m):""}</span>`); t.setAttribute("aria-keyshortcuts",String(i+1)); }); }
+{ const RAIL={live:"M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8",library:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",releases:"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",deals:"M3 12l9-9h8v8l-9 9zM15.5 8.5h.01",
+    sources:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z",stats:"M4 20V10M10 20V4M16 20v-7M22 20H2",play:"M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z",clips:"M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5",devices:"M6 9h12a4 4 0 014 4v1a3 3 0 01-5 2l-2-2H9l-2 2a3 3 0 01-5-2v-1a4 4 0 014-4zM8 12v3M6.5 13.5h3"};
+  document.querySelectorAll("#tabs .tab").forEach((t,i)=>{ const d=RAIL[t.dataset.tab]||""; t.insertAdjacentHTML("afterbegin",`<span class="tk" aria-hidden="true">${i+1}</span><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`); t.setAttribute("aria-keyshortcuts",String(i+1)); }); }
 Object.assign(ui,{dsort:"DealRating",dstore:"all",dmax:"any",daaa:false,down:true,dbig:true});
 for(const [id,k] of [["dstore","dstore"],["dsort","dsort"],["dmax","dmax"]]) $(id).addEventListener("change",e=>{ ui[k]=e.target.value; loadDeals(true); });
 document.addEventListener("submit",e=>{ if(e.target.id!=="pwform") return; e.preventDefault(); const v=Number(String($("pwtarget").value).replace(",",".").replace(/[^0-9.]/g,"")); if(!isFinite(v)||String($("pwtarget").value).trim()===""){ toast("Type a price, for example 9.99"); return; }
@@ -2469,7 +2588,8 @@ if(location.hash==="#releases") ui.tab="releases";
 setTimeout(loadAutoRel,3000);
 $("dealform").addEventListener("submit",e=>{ e.preventDefault(); const q=$("dealq").value.trim(); if(q) findGame(q); });
 document.addEventListener("submit",e=>{ if(e.target.id!=="presetform") return; e.preventDefault(); const n=$("presetname").value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} $("presetname").value=""; $("presetname").blur(); toast("Filters saved as “"+n+"”"); render(); });
-document.addEventListener("change",e=>{ const t=e.target.closest&&e.target.closest("[data-status]"); if(!t) return; const m=marks.meta[t.dataset.status]=marks.meta[t.dataset.status]||{}; if(t.value) m.st=t.value; else delete m.st; saveMarks(); render(); });
+document.addEventListener("input",e=>{ if(e.target&&e.target.id==="csize"){ covers.size=+e.target.value; $("pgrid").style.setProperty("--cw",covers.size+"px"); } });
+document.addEventListener("change",e=>{ if(e.target&&e.target.id==="csize"){ saveCovers(); return; } const t=e.target.closest&&e.target.closest("[data-status]"); if(!t) return; const m=marks.meta[t.dataset.status]=marks.meta[t.dataset.status]||{}; if(t.value) m.st=t.value; else delete m.st; saveMarks(); render(); });
 $("hubveil").addEventListener("click",e=>{ if(e.target===$("hubveil")) closeHub(); });
 document.addEventListener("submit",e=>{ if(e.target.id!=="mystoreform") return; e.preventDefault(); const n=$("mystoren").value.trim(); let u=$("mystoreu").value.trim(); if(u&&!/^[a-z]+:\/\//i.test(u)) u="https://"+u;
   let ok=false; try{ const x=new URL(u); ok=x.protocol==="https:"&&x.hostname.includes("."); }catch(err){} if(!n||!ok){ toast("Give the store a name and a web address that starts with https://"); return; }
