@@ -9,7 +9,7 @@
 //   node scripts/build-feed.mjs --fixtures DIR  read sources from DIR/<name>.json instead of the network (tests)
 //   node scripts/build-feed.mjs --announce      send the new games found by the last run to Discord / Telegram (the workflow runs it after publishing)
 //
-// Optional environment: DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (announce new free games),
+// Optional environment: DISCORD_WEBHOOK, TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID, NTFY_TOPIC (+ NTFY_SERVER) (announce new free games),
 // SITE_URL (public address of the app, used in RSS and alerts).
 import fs from "node:fs";
 import path from "node:path";
@@ -601,6 +601,20 @@ export function ics(feed, now = NOW) {
     while (i < b.length) { let j = Math.min(i + w, b.length); while (j < b.length && (b[j] & 0xc0) === 0x80) j--; out.push(b.subarray(i, j).toString()); i = j; w = 74; } return out.join("\r\n "); };
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Free Games Radar//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Free Games Radar", ...evs, "END:VCALENDAR"].join("\r\n").split("\r\n").map(fold).join("\r\n") + "\r\n";
 }
+/* Phone alerts through ntfy (https://ntfy.sh): one push per new game, which opens the game when tapped. The topic is public
+   (anyone who knows its name can subscribe), which suits a list of public giveaways. Topic names: letters, digits, - and _. */
+export const NTFY_TOPIC = /^[A-Za-z0-9_-]{6,64}$/;
+export function ntfyMessages(list, { topic, site } = {}) {
+  if (!NTFY_TOPIC.test(String(topic || ""))) return [];
+  return (Array.isArray(list) ? list : []).slice(0, 10).filter(o => o && o.title && o.store).map(o => {
+    const end = o.to ? Date.parse(o.to) : NaN;
+    const click = site ? site + "#g-" + encodeURIComponent(o.id) : /^https:\/\//.test(String(o.url || "")) ? String(o.url) : "";
+    return { topic, title: ("Free on " + o.store + ": " + o.title).slice(0, 200),
+      message: (isNaN(end) ? "Free to keep. No end date given." : "Free to keep until " + new Date(end).toUTCString().slice(5, 22) + " UTC.") + " Tap to open it.",
+      tags: ["video_game"], ...(click ? { click } : {}) };
+  });
+}
+
 // Sent by a separate step after the new feed is published (--announce), so a failed publish never makes the next run repeat the messages.
 async function announce(list) {
   if (!list.length || FIX) return;
@@ -609,6 +623,8 @@ async function announce(list) {
     .then(r => { if (!r.ok) console.warn("announce: HTTP " + r.status); }).catch(e => console.warn("announce:", e.message));
   if (process.env.DISCORD_WEBHOOK) await post(process.env.DISCORD_WEBHOOK, { content: lines.join("\n\n").slice(0, 1900) });
   if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) await post(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { chat_id: process.env.TELEGRAM_CHAT_ID, text: lines.join("\n\n").slice(0, 3900) });
+  const server = /^https:\/\/[^\s/]+\/?$/.test(process.env.NTFY_SERVER || "") ? process.env.NTFY_SERVER.replace(/\/$/, "") : "https://ntfy.sh";
+  for (const m of ntfyMessages(list, { topic: process.env.NTFY_TOPIC, site: SITE })) await post(server, m);
 }
 
 /* ---------- health: a source that has not answered for a day fails the job, so GitHub emails the owner ---------- */

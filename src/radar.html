@@ -1138,7 +1138,14 @@ function renderRail(){ const el=$("railstores"); if(!el) return; if(!APP){ el.in
   const mine=usedStores().filter(x=>extStatus[x]);
   el.innerHTML=`<span class="lbl">Your stores</span>`+(!ext?`<div class="rs"><span>Add the Connector to sign in from here</span><button data-act="go-tab" data-v="sources">How</button></div>`
     :mine.length?mine.map(x=>{ const t=extStatus[x], inn=t.state==="in"; return `<div class="rs ${inn?"in":t.state==="out"?"out":""}"><i></i><span title="${esc(x)}${t.user?" · "+esc(t.user):""}">${esc(x)}${inn&&t.user?` · ${esc(t.user)}`:""}${inn&&extLib[x]&&extLib[x].member===false?" · not a member":""}${/^same account as /.test(t.how||"")?`<small style="display:block;font-size:11px">${esc(t.how)}</small>`:""}</span>${inn?"":`<button data-act="ext-signin" data-v="${esc(x)}"${x==="EA"?' title="EA signs you out by itself after a short while. That is EA, not SpotLootWin."':""}>Sign in</button>`}</div>${x==="EA"&&t.state==="out"?`<div class="rs"><span style="font-size:12px">EA signs you out by itself after a short while</span></div>`:""}`; }).join("")
-    :`<div class="rs"><span>Checking your stores…</span></div>`)+(ext&&mine.length?`<div class="rs"><span>${libBusy?"Reading your games…":"Bought or collected something?"}</span><button data-act="lib-refresh"${libBusy?" disabled":""}>Refresh</button></div>`:""); }
+    :`<div class="rs"><span>Checking your stores…</span></div>`)+(ext&&mine.length?`<div class="rs"><span>${libBusy?"Reading your games…":"Bought or collected something?"}</span><button data-act="lib-refresh"${libBusy?" disabled":""}>Refresh</button></div>`:"")+savesRail(); }
+/* Save games (Windows app with Ludusavi, desktop/saves.js): one line in the rail with the last backup and a Back up button. */
+let savesSt=null;
+function savesRail(){ if(!savesSt) return "";
+  const L=savesSt.last, ago=L&&L.at?(t=>t<36e5?Math.max(1,Math.round(t/6e4))+" min ago":t<864e5?Math.round(t/36e5)+" h ago":Math.round(t/864e5)+" days ago")(Date.now()-L.at):"";
+  if(!savesSt.found) return `<span class="lbl">Save games</span><div class="rs"><span>Back up your saves with the free <a href="https://github.com/mtkennerly/ludusavi#installation" target="_blank" rel="noopener">Ludusavi</a></span><button data-act="saves-look" title="Look for Ludusavi on this PC again">Look again</button></div>`;
+  return `<span class="lbl">Save games</span><div class="rs ${L&&!L.error&&!L.someFailed?"in":L?"out":""}"><i></i><span>${savesSt.running?"Backing up…":L?(L.error?"Backup did not work: "+esc(L.error):esc(L.games+" games backed up "+ago)+(L.someFailed?" · some failed":"")):"Not backed up yet"}</span><button data-act="saves-now"${savesSt.running?" disabled":""}>Back up</button></div>`
+    +`<div class="rs"><span>Back up once a day</span><button data-act="saves-auto" aria-pressed="${!!savesSt.auto}">${savesSt.auto?"On":"Off"}</button></div>`; }
 function renderPresets(){ const el=$("presets"); if(!el) return; const names=Object.keys(presets).sort();
   el.innerHTML=`<span class="lbl">Saved filters</span>`+names.map(n=>`<button class="chip" data-act="preset" data-v="${esc(n)}">${esc(n)}</button><button class="chip" data-act="delpreset" data-v="${esc(n)}" aria-label="Delete saved filter ${esc(n)}">×</button>`).join("")
     +`<form class="row" id="presetform" style="flex:1 1 260px"><input type="text" id="presetname" placeholder="Name the filters you have set now" aria-label="Name for these filters" maxlength="30" style="flex:1"><button class="btn ghost slim" type="submit">Save filters</button></form>`; }
@@ -1303,6 +1310,7 @@ if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
   window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } });
 }catch(e){} }
+if(DESK&&window.slwDesktop.saves){ try{ window.slwDesktop.saves.state().then(st=>{ if(st){ savesSt=st; renderRail(); } }).catch(()=>{}); window.slwDesktop.saves.onState(st=>{ savesSt=st; renderRail(); }); }catch(e){} }
 const AP_SAY={looted:["✓","Looted: in your library"],already:["✓","Already yours"],pressed:["…","Claimed; waiting for the store's list"],"needs-you":["✋","Needs you"],"signed-out":["!","Not signed in"],ended:["–","Offer over"],failed:["✕","Did not work"]};
 function apBlock(now){
   if(!auto) return "";
@@ -2409,6 +2417,9 @@ async function appAct(a,d){
     if(a==="app-restart"){ try{ window.slwDesktop.installUpdate(); }catch(e){} return; }
     if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); try{ await navigator.clipboard.writeText(t); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }
   if(a==="rdone"){ ui.rdone=!ui.rdone; render(); return; }
+  if(a==="saves-now"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=Object.assign({},savesSt,{running:true}); renderRail(); const r=await window.slwDesktop.saves.backup(); if(r&&r.ok) toast("Saves of "+r.last.games+" games backed up. Restore them in Ludusavi"); else if(r&&r.error==="not-found") toast("Ludusavi is not on this PC"); else toast("The backup did not finish. Open Ludusavi to see why"); savesSt=await window.slwDesktop.saves.state(); renderRail(); return; }
+  if(a==="saves-auto"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.auto(!(savesSt&&savesSt.auto)); toast(savesSt&&savesSt.auto?"Your saves are backed up once a day":"Daily backup is off"); renderRail(); return; }
+  if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }

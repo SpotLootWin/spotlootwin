@@ -156,6 +156,7 @@ for (const scheme of ["dark", "light", "phone"]) {
     let st = { on: {}, can: ["GOG", "Epic Games"], never: ["Steam"], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", Steam: "Never." }, running: false, next: 0, runs: [] };
     window.__ap = [];
     window.slwDesktop = { info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({ lootHere: true }), onLootClosed() {}, onOpen() {},
+      saves: { state: async () => ({ found: true, auto: false, running: false, last: { at: Date.now() - 2 * 36e5, games: 12, found: 14, bytes: 1, failed: [], someFailed: false } }), backup: async () => ({ ok: true, last: { games: 12 } }), auto: async on => ({ found: true, auto: on, last: null }), onState() {} },
       autopilot: { state: async () => st, run: async () => ({}), onState(f) { window.__push = s => { st = s; f(s); }; },
         set: async (s, on, agreed) => { window.__ap.push([s, on, agreed]); if (on && !agreed && !st.agreed) return { ok: false, error: "needs-consent" }; st = { ...st, agreed: true, on: { ...st.on, [s]: on } }; return { ok: true, state: st }; } } };
     window.addEventListener("message", e => { const d = e.data; if (!d || d.fgrApp !== true) return;
@@ -169,6 +170,7 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.waitForTimeout(300);
   check(!!(await page.$(".apbox")), "app: the autopilot panel shows in the loot run");
   check(!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has no autopilot switch");
+  check(/12 games backed up 2 h ago/.test(await page.$eval("#railstores", e => e.textContent).catch(() => "")), "app: the rail shows the last save backup");
   await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
   check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
   check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");

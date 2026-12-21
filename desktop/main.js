@@ -14,6 +14,7 @@ const path = require("node:path");
 const { createStoreHost, PARTITION } = require("./store-host.js");
 const { createAutopilot } = require("./autopilot.js");
 const claimers = require("./claimers.js");
+const { createSaves } = require("./saves.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 
@@ -30,7 +31,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, autofill = null, vault = null, viaChrome = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -152,6 +153,9 @@ function appIpc() {
     if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
     return { lootHere: lootHere() };
   });
+  ipcMain.handle("saves:state", e => fromApp(e) && saves ? saves.state() : null);
+  ipcMain.handle("saves:backup", async e => fromApp(e) && saves ? saves.backup("manual") : null);
+  ipcMain.handle("saves:auto", (e, on) => fromApp(e) && saves ? saves.setAuto(on === true) : null);
   ipcMain.handle("autopilot:state", e => fromApp(e) && autopilot ? autopilot.state() : null);
   ipcMain.handle("autopilot:set", (e, store, on, agreed) => fromApp(e) && autopilot ? autopilot.set(String(store || ""), on === true, agreed === true) : null);
   ipcMain.handle("autopilot:run", async e => fromApp(e) && autopilot ? autopilot.run("manual") : null);
@@ -234,12 +238,25 @@ async function startAutopilot() {
       const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out");
       if (!electron.Notification || !electron.Notification.isSupported()) return;
       const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
-        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-192.png") });
+        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
       n.on("click", () => { show(); tellPage("app:open", { view: "run" }); });
       n.show();
     },
   });
   autopilot.schedule();
+}
+
+/* One look for every message the app shows on its own: a Windows notification with the sharp 512 px icon
+   (the old tray balloon stretched the 16 px tray icon). Falls back to the balloon, with the big icon, where
+   Windows notifications are off. */
+function notice(title, body, onClick) {
+  const icon = path.join(bundled(), "icons", "icon-512.png");
+  if (electron.Notification && electron.Notification.isSupported()) {
+    const n = new electron.Notification({ title, body, icon, silent: true });
+    n.on("click", () => { show(); if (onClick) onClick(); });
+    n.show(); return;
+  }
+  if (tray) tray.displayBalloon({ title, content: body, icon: nativeImage.createFromPath(icon), largeIcon: true, noSound: true });
 }
 
 function openOutside(url) {
@@ -261,7 +278,10 @@ function createWindow() {
   win.on("close", e => {
     if (quitting || SMOKE) return;
     e.preventDefault(); win.hide();
-    if (tray && !toldTray) { toldTray = true; tray.displayBalloon({ title: "SpotLootWin is still running", content: "It stays here to tell you about new free games. Right-click this icon to quit." }); }
+    // Said once ever, not every time the window closes.
+    const mark = path.join(app.getPath("userData"), "tray-hint-shown");
+    if (tray && !toldTray && !fs.existsSync(mark)) { toldTray = true; try { fs.writeFileSync(mark, new Date().toISOString()); } catch (x) {}
+      notice("SpotLootWin keeps watching for free games", "It's in the tray by the clock. Click its icon to open it, or right-click it to quit."); }
   });
   return win.loadURL(appUrl);
 }
@@ -269,7 +289,10 @@ function createWindow() {
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(bundled(), "icons", "icon-192.png")).resize({ width: 16, height: 16 }));
+  // Sharp at every screen scale: 16 px plus 24 and 32 px versions that Windows picks on high-DPI screens.
+  const big = nativeImage.createFromPath(path.join(bundled(), "icons", "icon-192.png")), trayIcon = nativeImage.createEmpty();
+  for (const [scaleFactor, px] of [[1, 16], [1.5, 24], [2, 32]]) trayIcon.addRepresentation({ scaleFactor, buffer: big.resize({ width: px, height: px, quality: "best" }).toPNG() });
+  tray = new Tray(trayIcon.isEmpty() ? big.resize({ width: 16, height: 16 }) : trayIcon);
   tray.setToolTip("SpotLootWin " + app.getVersion());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SpotLootWin", click: show },
@@ -327,7 +350,7 @@ function getUpdater() {
     autoUpdater.on("download-progress", p => setUpd({ state: "downloading", percent: Math.round(p && p.percent || 0) }));
     autoUpdater.on("update-downloaded", i => {
       setUpd({ state: "ready", version: i && i.version || updState.version, percent: 100, msg: "" });
-      if (tray) tray.displayBalloon({ title: "SpotLootWin " + updState.version + " is ready", content: "Restart SpotLootWin to use it, or it installs when you quit." });
+      notice("SpotLootWin " + updState.version + " is ready", "Restart SpotLootWin to use it, or it installs by itself when you quit.");
     });
     autoUpdater.on("error", e => setUpd({ state: "error", msg: friendly(e) }));
     updater = autoUpdater;
@@ -337,6 +360,9 @@ function getUpdater() {
 function friendly(e) {
   const m = String(e && e.message || e || "");
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|net::ERR/i.test(m)) return "No connection to GitHub just now. Try again in a minute.";
+  // The newest release is still being built (its files come about 5 minutes after it is published): say so plainly.
+  const tag = (m.match(/releases\/download\/(v[\d.]+)\//) || [])[1];
+  if (/Cannot find latest|404/i.test(m) && tag) return "SpotLootWin " + tag.slice(1) + " is still being prepared on GitHub. Try Update again in a few minutes.";
   if (/404|Cannot find latest|No published versions/i.test(m)) return "GitHub has no SpotLootWin release this app can install yet.";
   return m.split("\n")[0].slice(0, 200) || "The update check did not work.";
 }
@@ -345,7 +371,7 @@ async function checkUpdates(asked) {
   if (!u) return setUpd({ state: "off", msg: app.isPackaged ? "The updater is missing from this copy." : "Updates only work in the installed app." });
   if (updState.state === "downloading" || updState.state === "ready") return updState;   // already on its way
   try { await u.checkForUpdates(); } catch (e) { setUpd({ state: "error", msg: friendly(e) }); }
-  if (asked && tray && updState.state === "newest") tray.displayBalloon({ title: "SpotLootWin is up to date", content: "You have the newest version, " + app.getVersion() + "." });
+  if (asked && updState.state === "newest") notice("SpotLootWin is up to date", "You have the newest version, " + app.getVersion() + ".");
   return updState;
 }
 function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (autopilot) autopilot.stop(); if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
@@ -381,6 +407,9 @@ else {
       shownAt = Date.now();
       if (SMOKE) return smoke();
       createTray();
+      saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
+        run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
+      saves.schedule();
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       refreshLists();
       setInterval(refreshLists, 3 * 3600 * 1000);
@@ -392,6 +421,6 @@ else {
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }

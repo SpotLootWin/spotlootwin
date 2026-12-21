@@ -52,6 +52,13 @@ function exposeApp(win) {
     prefs: p => ipcRenderer.invoke("app:prefs", p && typeof p.lootHere === "boolean" ? { lootHere: p.lootHere } : null),
     onLootClosed: fn => { if (typeof fn === "function") ipcRenderer.on("app:loot-closed", () => fn()); },
     onOpen: fn => { if (typeof fn === "function") ipcRenderer.on("app:open", (e, v) => fn(String(v && v.view || ""))); },
+    // Save-game backup through Ludusavi (desktop/saves.js).
+    saves: {
+      state: () => ipcRenderer.invoke("saves:state"),
+      backup: () => ipcRenderer.invoke("saves:backup"),
+      auto: on => ipcRenderer.invoke("saves:auto", on === true),
+      onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:saves", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
+    },
     // Autopilot (desktop/autopilot.js): its state and loot reports, switching it per store, and a run now.
     autopilot: {
       state: () => ipcRenderer.invoke("autopilot:state"),
