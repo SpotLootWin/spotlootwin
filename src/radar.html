@@ -136,6 +136,7 @@ input[type=search]{flex:1 1 240px}
 .note{padding:28px 16px;color:var(--muted);text-align:center;border:1px dashed var(--line)}
 .note b{color:var(--ink)}
 .banner{background:#ffc24d1f;color:var(--warn);padding:10px 14px;font-size:14px}
+.apbox{display:grid;gap:10px;padding:12px 14px;margin:6px 0 4px;border:1px solid var(--line);border-radius:12px}
 
 .rel{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel)}
 .relrow{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:6px 18px;padding:14px 16px;border-top:1px solid var(--line);align-items:center}
@@ -230,87 +231,6 @@ body.locked{overflow:hidden}
 }
 
 /* ---- Stage C: looks. The colours stay the same; shape, depth and motion change. ---- */
-/* STRIKE: slanted plates, like a team jersey number */
-[data-skin=strike] .btn,[data-skin=strike] .collect,[data-skin=strike] .tab{position:relative;isolation:isolate;background:none;border:0;clip-path:none;box-shadow:none}
-[data-skin=strike] .btn,[data-skin=strike] .collect{font-family:var(--display);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-[data-skin=strike] .btn{padding:9px 18px;font-size:13px;color:var(--accent-ink)}
-[data-skin=strike] .btn::before,[data-skin=strike] .collect::before,[data-skin=strike] .tab::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-14deg)}
-[data-skin=strike] .btn::before,[data-skin=strike] .collect::before{background:linear-gradient(180deg,#ff8a5c,#ff5a2c 52%,#d6421a);box-shadow:inset 0 1px 0 #ffffff80,inset 0 -3px 0 #00000052,5px 0 0 -1px #ff5a2c59}
-[data-skin=strike] .btn.ghost{color:var(--ink)}
-[data-skin=strike] .btn.ghost::before{background:linear-gradient(180deg,#2d3547,#171c27);box-shadow:inset 0 1px 0 #ffffff2e,inset 0 -3px 0 #00000080,inset 4px 0 0 var(--accent)}
-[data-skin=strike] .btn.ghost[aria-pressed="true"]{color:var(--ok)}
-[data-skin=strike] .btn.ghost[aria-pressed="true"]::before{box-shadow:inset 0 1px 0 #ffffff2e,inset 0 -3px 0 #00000080,inset 4px 0 0 var(--ok)}
-[data-skin=strike] .btn:hover::before,[data-skin=strike] .collect:hover::before{filter:brightness(1.16)}
-[data-skin=strike] .btn:hover,[data-skin=strike] .collect:hover{filter:none}
-[data-skin=strike] .btn:active,[data-skin=strike] .collect:active{transform:translateY(1px)}
-[data-skin=strike] .collect:disabled::before{background:var(--panel2);box-shadow:none}
-[data-skin=strike] .tab{padding:11px 20px;margin:0 1px 6px;border-bottom:0}
-[data-skin=strike] .tab::before{background:var(--panel);box-shadow:inset 0 -2px 0 var(--line)}
-[data-skin=strike] .tab[aria-selected="true"]{color:var(--accent-ink)}
-[data-skin=strike] .tab[aria-selected="true"]::before{background:linear-gradient(180deg,#ff8a5c,#ff5a2c);box-shadow:inset 0 1px 0 #ffffff80}
-[data-skin=strike] .tab[aria-selected="true"] .c{color:var(--accent-ink)}
-[data-skin=strike] .tabs{border-bottom:0;padding-left:6px}
-[data-skin=strike] .chip{border-left:3px solid var(--accent);font-family:var(--display);font-weight:600;letter-spacing:.03em}
-[data-skin=strike] .card{border-top:2px solid var(--line)} [data-skin=strike] .card:hover{border-top-color:var(--accent)}
-[data-skin=strike] .cact{padding-inline:16px;gap:10px}
-
-/* NEON: glowing outlines, rounded */
-[data-skin=neon] .btn{border-radius:999px;background:#ff5a2c1f;color:#ffb9a3;border:1.5px solid var(--accent);font-weight:700;box-shadow:0 0 14px #ff5a2c59,inset 0 0 12px #ff5a2c33;text-shadow:0 0 10px #ff5a2c}
-[data-skin=neon] .btn:hover{background:var(--accent);color:var(--accent-ink);text-shadow:none;box-shadow:0 0 26px #ff5a2cb3;filter:none}
-[data-skin=neon] .btn.ghost{background:#6fd6ff14;color:var(--ice);border-color:var(--ice);box-shadow:0 0 12px #6fd6ff40,inset 0 0 10px #6fd6ff24;text-shadow:0 0 10px #6fd6ff99}
-[data-skin=neon] .btn.ghost:hover{background:var(--ice);color:#00141c;box-shadow:0 0 24px #6fd6ff99}
-[data-skin=neon] .btn.ghost[aria-pressed="true"]{color:var(--ok);border-color:var(--ok);background:#55e0a014;box-shadow:0 0 12px #55e0a059,inset 0 0 10px #55e0a024;text-shadow:0 0 10px #55e0a099}
-[data-skin=neon] .collect{clip-path:none;border-radius:18px;background:linear-gradient(180deg,#ff7a50,#ff5a2c);box-shadow:0 0 0 2px #ff5a2c40,0 0 34px #ff5a2c8c,inset 0 1px 0 #ffffff80}
-[data-skin=neon] .collect:disabled{background:var(--panel2);box-shadow:none}
-[data-skin=neon] .deck{clip-path:none;border-radius:18px;box-shadow:0 0 0 1px #ff5a2c33,0 0 40px #ff5a2c1f}
-[data-skin=neon] .card{border-radius:14px;overflow:hidden} [data-skin=neon] .card:hover{border-color:var(--accent);box-shadow:0 0 22px #ff5a2c59;transform:translateY(-2px)}
-[data-skin=neon] .chip{border-radius:999px} [data-skin=neon] .chip[aria-pressed="true"]{background:#6fd6ff1f;color:var(--ice);border-color:var(--ice);box-shadow:0 0 12px #6fd6ff59}
-[data-skin=neon] .tab{border-radius:999px 999px 0 0} [data-skin=neon] .tab[aria-selected="true"]{color:#ffb9a3;text-shadow:0 0 12px #ff5a2c;box-shadow:0 10px 16px -12px #ff5a2c}
-[data-skin=neon] input[type=search],[data-skin=neon] input[type=text],[data-skin=neon] select{border-radius:12px}
-[data-skin=neon] .run,[data-skin=neon] .hero,[data-skin=neon] .plat,[data-skin=neon] .rel,[data-skin=neon] .lookopt,[data-skin=neon] .step{border-radius:14px}
-@media (prefers-reduced-motion:no-preference){ [data-skin=neon] .collect:not(:disabled){animation:fgrpulse 2.4s ease-in-out infinite} [data-skin=neon] .card{transition:border-color .12s,box-shadow .15s,transform .15s} }
-@keyframes fgrpulse{50%{box-shadow:0 0 0 2px #ff5a2c66,0 0 52px #ff5a2ccc,inset 0 1px 0 #ffffff80}}
-
-/* KEYCAP: chunky keys that press down, like a mechanical keyboard */
-[data-skin=keys] .btn{border-radius:9px;border:1px solid #a8330f;background:linear-gradient(180deg,#ff7c50,#ff5a2c);color:var(--accent-ink);font-weight:700;box-shadow:0 4px 0 #a8330f,0 7px 12px #000a,inset 0 1px 0 #ffffff80;transform:translateY(-2px)}
-[data-skin=keys] .btn:hover{filter:brightness(1.08)}
-[data-skin=keys] .btn:active{transform:translateY(2px);box-shadow:0 0 0 #a8330f,0 1px 3px #000a,inset 0 2px 5px #0006}
-[data-skin=keys] .btn.ghost{border-color:#07090d;background:linear-gradient(180deg,#2c3446,#1b212d);color:var(--ink);box-shadow:0 4px 0 #07090d,0 7px 12px #000a,inset 0 1px 0 #ffffff33}
-[data-skin=keys] .btn.ghost:active{box-shadow:0 0 0 #07090d,inset 0 2px 5px #0009}
-[data-skin=keys] .btn.ghost[aria-pressed="true"]{color:var(--ok);transform:translateY(1px);box-shadow:0 1px 0 #07090d,inset 0 2px 5px #0009,0 0 14px #55e0a04d}
-[data-skin=keys] .collect{clip-path:none;border-radius:14px;background:linear-gradient(180deg,#ff8256,#ff5a2c);box-shadow:0 7px 0 #a8330f,0 14px 22px #000b,inset 0 2px 0 #ffffff8c;transform:translateY(-3px)}
-[data-skin=keys] .collect:active{transform:translateY(3px);box-shadow:0 1px 0 #a8330f,inset 0 3px 8px #0006}
-[data-skin=keys] .collect:disabled{background:var(--panel2);box-shadow:0 7px 0 #07090d}
-[data-skin=keys] .chip{border-radius:8px;border-color:#07090d;background:linear-gradient(180deg,#232a38,#161b25);box-shadow:0 3px 0 #07090d,inset 0 1px 0 #ffffff26;margin-bottom:3px}
-[data-skin=keys] .chip[aria-pressed="true"]{background:linear-gradient(180deg,#ff7c50,#ff5a2c);color:var(--accent-ink);border-color:#a8330f;transform:translateY(2px);box-shadow:0 1px 0 #a8330f,0 0 16px #ff5a2c73}
-[data-skin=keys] .tabs{border-bottom:0;gap:8px;padding:4px 2px 8px}
-[data-skin=keys] .tab{border-radius:9px;border:1px solid #07090d;background:linear-gradient(180deg,#232a38,#161b25);box-shadow:0 4px 0 #07090d,inset 0 1px 0 #ffffff26;margin-bottom:0}
-[data-skin=keys] .tab[aria-selected="true"]{transform:translateY(3px);box-shadow:0 1px 0 #07090d,inset 0 -3px 0 var(--accent),0 0 16px #ff5a2c40;border-color:#07090d}
-[data-skin=keys] .card{border-radius:12px;overflow:hidden;border-bottom-width:4px} [data-skin=keys] .card:hover{border-color:#4a5468;border-bottom-color:var(--accent)}
-[data-skin=keys] .cact{padding-bottom:16px}
-[data-skin=keys] .deck{clip-path:none;border-radius:16px;border-bottom-width:5px}
-[data-skin=keys] input[type=search],[data-skin=keys] input[type=text],[data-skin=keys] select{border-radius:8px}
-@media (prefers-reduced-motion:no-preference){ [data-skin=keys] .btn,[data-skin=keys] .collect,[data-skin=keys] .chip,[data-skin=keys] .tab{transition:transform .06s,box-shadow .06s,filter .12s} }
-
-/* HUD: thin lines and corner brackets, like an in-game overlay */
-[data-skin=hud] .btn,[data-skin=hud] .collect{--b:var(--accent);--f1:#ff5a2c38;--f2:#ff5a2c14;clip-path:none;border:1px solid #ff5a2c59;color:#ffb9a3;font-family:var(--mono);font-weight:700;letter-spacing:.07em;text-transform:uppercase;box-shadow:none;
-  background:linear-gradient(var(--b) 0 0) left top/12px 2px,linear-gradient(var(--b) 0 0) left top/2px 12px,linear-gradient(var(--b) 0 0) right top/12px 2px,linear-gradient(var(--b) 0 0) right top/2px 12px,linear-gradient(var(--b) 0 0) left bottom/12px 2px,linear-gradient(var(--b) 0 0) left bottom/2px 12px,linear-gradient(var(--b) 0 0) right bottom/12px 2px,linear-gradient(var(--b) 0 0) right bottom/2px 12px,linear-gradient(90deg,var(--f1),var(--f2));background-repeat:no-repeat}
-[data-skin=hud] .btn{font-size:12px;padding:9px 14px}
-[data-skin=hud] .btn:hover,[data-skin=hud] .collect:hover:not(:disabled){--b:var(--ink);--f1:var(--accent);--f2:var(--accent);color:var(--accent-ink);filter:none}
-[data-skin=hud] .btn.ghost{--b:var(--ice);--f1:#6fd6ff26;--f2:#6fd6ff0a;border-color:#6fd6ff4d;color:var(--ice)}
-[data-skin=hud] .btn.ghost:hover{--b:var(--ink);--f1:var(--ice);--f2:var(--ice);color:#00141c}
-[data-skin=hud] .btn.ghost[aria-pressed="true"]{--b:var(--ok);--f1:#55e0a026;--f2:#55e0a00a;border-color:#55e0a066;color:var(--ok)}
-[data-skin=hud] .collect{font-size:17px;color:#ffd0c0;--f1:#ff5a2c66;--f2:#ff5a2c26;position:relative;overflow:hidden}
-[data-skin=hud] .collect:disabled{--b:var(--line);--f1:var(--panel2);--f2:var(--panel2);color:var(--muted);border-color:var(--line)}
-[data-skin=hud] .collect:not(:disabled)::after{content:"";position:absolute;inset:0 auto 0 -40%;width:30%;background:linear-gradient(90deg,#0000,#ffffff40,#0000);transform:skewX(-20deg)}
-@media (prefers-reduced-motion:no-preference){ [data-skin=hud] .collect:not(:disabled)::after{animation:fgrscan 3.2s linear infinite} }
-@keyframes fgrscan{to{left:140%}}
-[data-skin=hud] .chip{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.05em;background:transparent}
-[data-skin=hud] .chip[aria-pressed="true"]{background:#6fd6ff26;color:var(--ice);border-color:var(--ice)}
-[data-skin=hud] .tab{font-family:var(--mono);font-size:12.5px} [data-skin=hud] .tab[aria-selected="true"]{color:var(--ice);border-bottom-color:var(--ice);background:linear-gradient(180deg,#0000,#6fd6ff1f)}
-[data-skin=hud] .card{background:linear-gradient(var(--line) 0 0) left top/14px 1px,linear-gradient(var(--line) 0 0) left top/1px 14px,var(--panel);background-repeat:no-repeat;border-color:#1b212d}
-[data-skin=hud] .card:hover{border-color:var(--ice);box-shadow:0 0 0 1px #6fd6ff33}
-[data-skin=hud] .deck{border-color:#ff5a2c59}
 
 /* ---- Loadout layout (Stage D): side rail with number keys and icons, slot bay, filter column ---- */
 .shell,.main{display:flex;flex-direction:column;gap:22px;min-width:0}
@@ -341,26 +261,8 @@ body:not([data-tab="live"]) .deck{display:none}
   .tab .c{margin-left:auto}
   #plib{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}
   #pfilters{flex-direction:column;align-items:stretch;position:sticky;top:12px} #pfilters select,#pfilters .chip{width:100%}
-  [data-skin=keys] .tabs{padding:0;gap:10px} [data-skin=keys] .tab[aria-selected="true"]{transform:translateY(2px);border-left-color:#07090d}
-  [data-skin=strike] .tabs{padding-left:0} [data-skin=strike] .tab{margin:0}
-  [data-skin=neon] .tab{border-radius:12px}
-}
 
-/* CONSOLE (default): the cut-corner plate of the Collect all button, carried to every button */
-[data-skin=console] .btn{--c:8px;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));border:0;font:700 13px var(--display);letter-spacing:.07em;text-transform:uppercase;padding:10px 16px;box-shadow:inset 0 -3px 0 #0003}
-[data-skin=console] .btn.ghost{background:var(--panel2);box-shadow:inset 0 -3px 0 #0006,inset 3px 0 0 #4a5468}
-[data-skin=console] .btn.ghost:hover{box-shadow:inset 0 -3px 0 #0006,inset 3px 0 0 var(--accent)}
-[data-skin=console] .btn.ghost[aria-pressed="true"]{box-shadow:inset 0 -3px 0 #0006,inset 3px 0 0 var(--ok)}
-[data-skin=console] .btn.big{--c:11px}
-[data-skin=console] .btn:hover{filter:brightness(1.1)}
-[data-skin=console] .btn:active,[data-skin=console] .collect:active{transform:translateY(1px);box-shadow:none}
-[data-skin=console] .btn:focus-visible,[data-skin=console] .collect:focus-visible{outline:3px solid var(--accent-ink);outline-offset:-5px}
-[data-skin=console] .btn.ghost:focus-visible{outline-color:var(--ice)}
-[data-skin=console] .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-@media (min-width:1100px){ [data-skin=console] .tab{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:var(--panel);border-left:0}
-  [data-skin=console] .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);box-shadow:inset 0 -4px 0 #0003}
-  [data-skin=console] .tab[aria-selected="true"] .c{color:var(--accent-ink)} [data-skin=console] .tab[aria-selected="true"] .tk{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
-  [data-skin=console] .tab:focus-visible{outline-offset:-4px} }
+}
 
 /* ---- Stage D2: deals tab, rail sign-in list, statuses, saved filters ---- */
 .rail{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -449,15 +351,9 @@ html{overflow-x:clip}
 /* Light colours: the few places where a look paints its own dark surface */
 html[data-theme=light] .slot span{color:#fff} html[data-theme=light] .slot.need span{color:#ffd27a} html[data-theme=light] .slot.ok span{color:#fff}
 html[data-theme=light] body{background-image:radial-gradient(900px 420px at 85% -80px,#ff5a2c14,transparent 70%),radial-gradient(700px 380px at 0% 0%,#0a6f9c0f,transparent 70%)}
-html[data-theme=light][data-skin=strike] .btn.ghost::before{background:linear-gradient(180deg,#ffffff,#dde2eb);box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 #0000001f,inset 4px 0 0 var(--accent),0 0 0 1px #c3c9d5}
-html[data-theme=light][data-skin=strike] .btn.ghost[aria-pressed="true"]::before{box-shadow:inset 0 1px 0 #fff,inset 0 -3px 0 #0000001f,inset 4px 0 0 var(--ok),0 0 0 1px #c3c9d5}
-html[data-theme=light][data-skin=keys] .btn.ghost{border-color:#b4bccb;background:linear-gradient(180deg,#ffffff,#e2e6ee);box-shadow:0 4px 0 #b4bccb,0 7px 12px #0000001f}
-html[data-theme=light][data-skin=keys] .chip,html[data-theme=light][data-skin=keys] .tab{border-color:#b4bccb;background:linear-gradient(180deg,#ffffff,#e9ecf2);box-shadow:0 3px 0 #b4bccb}
-html[data-theme=light][data-skin=keys] .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-html[data-theme=light][data-skin=keys] .collect:disabled{box-shadow:0 7px 0 #b4bccb}
+
 html[data-theme=light] .veil{background:#1b2130b3}
-html[data-theme=light][data-skin=neon] .btn:not(.ghost){background:var(--accent);color:#fff;text-shadow:none}
-html[data-theme=light][data-skin=neon] .tab[aria-selected="true"]{color:var(--ink);text-shadow:none}
+
 html[data-theme=light] .x,html[data-theme=light] .badge{background:#ffffffeb;color:var(--ink)}
 html[data-theme=light] .x{border-color:#b4bccb}
 html[data-theme=light] .badge.hot,html[data-theme=light] .badge.wait.hot{background:var(--hot);color:#fff} html[data-theme=light] .badge.warn{background:var(--warn);color:#fff}
@@ -1161,12 +1057,12 @@ setInterval(()=>{ const el=$("s-clock"); if(!el) return; const ms=nextEnd-Date.n
   el.innerHTML=`Next to end: ${esc(nextEndTitle)} · <b>${d?d+"d ":""}${pad(h)}:${pad(m)}:${pad(s)}</b>`; },1000);
 let openedFrom=null, look={skin:"cinema",mark:"tiles"}, lookOpen=false, welcomeOn=false;
 try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string"&&typeof l.mark==="string") look={skin:l.skin,mark:l.mark,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
-/* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once; the old looks stay in the Look menu. */
+/* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once. Since 21 Dec 2026 it is the only look. */
 try{ if(!localStorage.getItem("fgr-look-v3")){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); localStorage.setItem("fgr-look-v3","1"); localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 try{ if(!localStorage.getItem("fgr-look-v2")){ if(look.skin==="strike"||look.skin==="console"){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); } localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 /* Simple view keeps Spot (live drops, all offers), Loot (your stores) and Win (your library); these sections wait in Detailed */
 const SIMPLE_OFF=["releases","deals","stats","devices","clips"];
-const SKINS=[["cinema","Cinema","Quiet, rounded panels so the game art leads. Orange only for the main action."],["console","Console","Cut-corner plates, like the Collect all button."],["strike","Strike","Slanted plates with a metal bevel, like a team shirt."],["neon","Neon","Rounded, glowing outlines that light up when you point at them."],["keys","Keycap","Chunky keys that press down, like a mechanical keyboard."],["hud","HUD","Thin lines and corner brackets, like an in-game overlay."]];
+const SKINS=[["cinema","Cinema","Quiet, rounded panels so the game art leads. Orange only for the main action."]];   /* one look since 21 Dec 2026: Console, Strike, Neon, Keycap and HUD were retired */
 const MARKS=[["catch", "Catch and play", "<path d=\"M14 31v11a8 8 0 0 0 8 8h20a8 8 0 0 0 8-8V31\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M26 13.5v21a2 2 0 0 0 3 1.7l17.5-10.5a2 2 0 0 0 0-3.4L29 11.8a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["radar", "Radar play", "<path d=\"M38.2 12.9A20 20 0 1 0 51.1 25.8\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><circle cx=\"47.5\" cy=\"16.5\" r=\"5\" fill=\"#55E0A0\"/><path d=\"M26.5 23.6v16.8a2 2 0 0 0 3 1.7l14-8.4a2 2 0 0 0 0-3.4l-14-8.4a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["tiles", "Four into one", "<g transform=\"rotate(45 32 35)\"><rect x=\"34\" y=\"20\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"17\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"34\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\" opacity=\".55\"/><rect x=\"11\" y=\"14\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#FF5A2C\"/></g>"], ["apex", "Apex", "<path d=\"M15 47l17-14 17 14\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 31l17-14 17 14\" fill=\"none\" stroke=\"#FF5A2C\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], ["bolt", "Bolt core", "<path d=\"M32 9.5l19.5 11.2v22.6L32 54.5 12.5 43.3V20.7z\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linejoin=\"round\"/><path d=\"M36 15L21.5 35H30l-2.5 14L42.5 29H34z\" fill=\"#FF5A2C\" stroke=\"#FF5A2C\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>"], ["dpad", "D-pad", "<path d=\"M26 13h12v13h13v12H38v13H26V38H13V26h13z\" fill=\"#EEF1F5\" stroke=\"#EEF1F5\" stroke-width=\"4\" stroke-linejoin=\"round\"/><rect x=\"26\" y=\"26\" width=\"12\" height=\"12\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["lock", "Target lock", "<circle cx=\"32\" cy=\"32\" r=\"16\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\"/><path d=\"M32 8v11M32 45v11M8 32h11M45 32h11\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><rect x=\"26.5\" y=\"26.5\" width=\"11\" height=\"11\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["crate", "Loot crate", "<path d=\"M32 8l19 10-19 10-19-10z\" fill=\"#FF5A2C\"/><path d=\"M12 27l17 9v19l-17-9z\" fill=\"#EEF1F5\"/><path d=\"M52 27l-17 9v19l17-9z\" fill=\"#EEF1F5\" opacity=\".6\"/>"], ["rush", "Rush", "<path d=\"M9 22h13M6 32h13M9 42h13\" stroke=\"#EEF1F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M28 16.5v31a2.5 2.5 0 0 0 3.8 2.1l25-15.5a2.5 2.5 0 0 0 0-4.2l-25-15.5a2.5 2.5 0 0 0-3.8 2.1z\" fill=\"#FF5A2C\"/>"]];
 const MTILE="<rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#11141A\" stroke=\"#3A4250\" stroke-width=\"2\"/>";
 const markSvg=m=>`<svg viewBox="0 0 64 64" aria-hidden="true">${MTILE}${m[2]}</svg>`;
@@ -1180,8 +1076,8 @@ function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookO
     <div class="row">${[["system","Same as my device"],["dark","Dark"],["light","Light"]].map(([v,t])=>`<button class="chip" data-act="theme" data-v="${v}" aria-pressed="${(look.theme==="light"||look.theme==="dark"?look.theme:"system")===v}">${t}</button>`).join("")}</div>
     <span class="lbl">How much to show</span>
     <div class="row">${[["simple","Simple: just the free games, your stores and your library"],["detailed","Detailed: everything on"]].map(([v,t])=>`<button class="chip" data-act="view" data-v="${v}" aria-pressed="${(look.view==="simple"?"simple":"detailed")===v}">${t}</button>`).join("")}</div>
-    <p>Pick how buttons, tabs and cards are shaped. Your choice is remembered on this device.</p>
-    <div class="looks">${SKINS.map(k=>`<button class="lookopt" data-act="skin" data-v="${k[0]}" aria-pressed="${look.skin===k[0]}"><b>${k[1]}</b><small>${k[2]}</small></button>`).join("")}</div>`; }
+    ${SKINS.length>1?`<p>Pick how buttons, tabs and cards are shaped. Your choice is remembered on this device.</p>
+    <div class="looks">${SKINS.map(k=>`<button class="lookopt" data-act="skin" data-v="${k[0]}" aria-pressed="${look.skin===k[0]}"><b>${k[1]}</b><small>${k[2]}</small></button>`).join("")}</div>`:""}`; }
 function renderWelcome(){ const el=$("welcome"); if(!el) return; let seen=true; try{ seen=localStorage.getItem("fgr-welcome")==="1"; }catch(e){}
   if(!seen&&!welcomeOn&&loaded){ if(Object.keys(marks.claimed).length||Object.keys(extLib).length||(mylib&&mylib.length)){ try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} } else welcomeOn=true; }
   if(!welcomeOn){ const w=signWalk(); el.hidden=!w; if(el.dataset.k!==w){ el.dataset.k=w; el.innerHTML=w; } return; }
@@ -1296,6 +1192,37 @@ function appUpdSay(u){ if(!u) return ""; const v=u.version?" "+u.version:"";
   return u.state==="checking"?"Checking GitHub for a new SpotLootWin…":u.state==="newest"?"You have the newest SpotLootWin ("+(u.current||appVer)+")":u.state==="downloading"?"Downloading SpotLootWin"+v+(u.percent?" · "+u.percent+"%":"")+"…":u.state==="ready"?"SpotLootWin"+v+" is ready: restart to use it":u.state==="error"?(u.msg||"The update check did not work"):u.state==="off"?(u.msg||""):""; }
 if(DESK){ try{ window.slwDesktop.info().then(i=>{ if(i){ appVer=i.version||""; appUpd=i.update||null; render(); } }).catch(()=>{});
   window.slwDesktop.onUpdate(u=>{ const was=appUpd&&appUpd.state; appUpd=u; if(u.state==="ready"&&was!=="ready") toast(appUpdSay(u)); render(); }); }catch(e){} }
+/* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
+   one store at a time, after reading that store's rule. Steam is always one tap. */
+let auto=null, apAsk="", apBusy=false, lootHereOn=true;
+if(DESK&&window.slwDesktop.autopilot){ try{
+  window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
+  window.slwDesktop.autopilot.onState(st=>{ const was=auto&&auto.runs&&auto.runs[0]&&auto.runs[0].at; auto=st;
+    const r=st.runs&&st.runs[0]; if(r&&r.at!==was&&r.items&&r.items.some(x=>x.r==="looted")) toast("Looted: "+r.items.filter(x=>x.r==="looted").map(x=>x.t).slice(0,3).join(", "));
+    if(r&&r.items&&r.items.some(x=>x.r==="looted")){ extAsk("library",{keys:[...new Set(r.items.map(x=>x.s))]}); } render(); });
+  window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; render(); } }).catch(()=>{});
+  window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
+  window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } });
+}catch(e){} }
+const AP_SAY={looted:["✓","Looted: in your library"],already:["✓","Already yours"],pressed:["…","Claimed; waiting for the store's list"],"needs-you":["✋","Needs you"],"signed-out":["!","Not signed in"],ended:["–","Offer over"],failed:["✕","Did not work"]};
+function apBlock(now){
+  if(!auto) return "";
+  const can=auto.can||[], never=auto.never||[], on=auto.on||{}, runs=auto.runs||[], last=runs[0], anyOn=can.some(s=>on[s]);
+  const chips=can.map(st=>`<button class="chip" data-act="ap-toggle" data-v="${esc(st)}" aria-pressed="${!!on[st]}" title="${esc((auto.rules||{})[st]||"")}">${esc(st)}: ${on[st]?"Autopilot":"One tap"}</button>`).join("")
+    +never.map(st=>`<span class="chip" title="${esc((auto.rules||{})[st]||"")}">${esc(st)}: one tap, always</span>`).join("");
+  const ask=apAsk?`<div class="banner info"><b>Switch on autopilot for ${esc(apAsk)}?</b> ${esc((auto.rules||{})[apAsk]||"")} SpotLootWin then claims new free games on ${esc(apAsk)} for you, in its own window signed in to ${esc(apAsk)}, as soon as they are spotted and once a day at 20:43. It never types a password, card or PIN, and you can switch it off here at any time.
+    <div class="row" style="margin-top:8px"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}">I understand, switch it on</button><button class="btn ghost slim" data-act="ap-cancel">Not now</button></div></div>`:"";
+  const line=x=>{ const [ic,say]=AP_SAY[x.r]||["?",x.r], o=offers.find(y=>y.id===x.id), act=x.r==="signed-out"?`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`:(x.r==="needs-you"||x.r==="failed"||x.r==="pressed")&&o&&!owned(o)&&isLive(o,now)?`<a class="btn slim" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Loot it ↗</a>`:"";
+    return `<div class="runitem${x.r==="looted"||x.r==="already"?" done":""}"><span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${x.note?" · "+esc(x.note):""}</small></span>${act?`<span class="row" style="flex:0 0 auto;gap:6px">${act}</span>`:""}</div>`; };
+  const when=r=>(r.why==="daily"?"Daily catch-up":r.why==="spotted"?"On sight":"Run by you")+", "+fmtDate(new Date(r.at).toISOString(),true);
+  const report=last?`<span class="lbl">Loot report · ${esc(when(last))}</span>`+(last.items&&last.items.length?`<div class="runlist">${last.items.map(line).join("")}</div>`:`<p class="meta">${last.off?"Autopilot is off for every store.":last.error?"The run stopped: "+esc(last.error):"Nothing new to loot."}</p>`)
+    +(runs.length>1?`<details class="rdone"${ui.aprep?" open":""}><summary data-act="ap-earlier">Earlier runs (${runs.length-1})</summary>${runs.slice(1).map(r=>`<span class="lbl">${esc(when(r))}</span>`+(r.items.length?`<div class="runlist">${r.items.map(line).join("")}</div>`:`<p class="meta">Nothing new to loot.</p>`)).join("")}</details>`:""):"";
+  return `<div class="apbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Autopilot</h3><span class="meta">${auto.running?"Looting now…":anyOn&&auto.next?"Next daily catch-up "+esc(hhmm(auto.next)):"Off: every store is one tap"}</span></div>
+    <p class="meta">Where you switch it on, SpotLootWin claims new free games for you and checks your library to confirm them. Anything only you can do, like a captcha, comes back here as “Needs you”.</p>
+    <div class="row">${chips}</div>${ask}
+    <div class="row">${anyOn?`<button class="btn slim" data-act="ap-run"${auto.running||apBusy?" disabled":""}>Loot now</button>`:""}<button class="chip" data-act="loot-here" aria-pressed="${lootHereOn}" title="Store pages open in a SpotLootWin window that is already signed in to the store">Open store pages in SpotLootWin</button></div>
+    ${report}</div>`;
+}
 async function deskUpdate(){ if(deskBusy) return; deskBusy=true; render();
   try{ const r=await window.slwDesktop.update(); if(r){ appVer=r.version||appVer; appUpd=r.update||appUpd; }
     const lists=r&&r.lists, u=appUpd||{};
@@ -1708,7 +1635,7 @@ function renderCore(){
           :op?`<button class="btn slim" data-gotit="${esc(o.id)}">Got it</button>`+lnk(o," ghost","Open again ↗")+`<button class="lnk" data-notyet="${esc(o.id)}">Not yet</button>`+naBtn(o)
           :lnk(o,"","Open "+esc(dest(o))+" ↗")+(v||signedOut(o)?"":`<button class="lnk" data-gotit="${esc(o.id)}" title="I already have this one">I have it</button>`)+naBtn(o))+`</span></div>`; };
     const canOpen=o=>!opened[o.id]&&!gotIt(o)&&!signedOut(o), extra=o=>o.trust==="third"||o.trust==="via", hereTodo=here.filter(o=>!owned(o)), main=hereTodo.filter(o=>!extra(o)), extras=hereTodo.filter(extra);
-    const openAll=(list,what)=>{ const n=list.filter(canOpen).length; return n>1?`<button class="btn ghost" style="flex:0 1 auto" data-act="run-openall" data-v="${what}">Open all ${n} in tabs ↗</button>`:""; };
+    const openAll=(list,what)=>{ const n=list.filter(canOpen).length; return n>1?`<button class="btn ghost" style="flex:0 1 auto" data-act="run-openall" data-v="${what}">${DESK&&lootHereOn?"Loot all "+n+" one by one":"Open all "+n+" in tabs"} ↗</button>`:""; };
     const everything=collectTargets(now,true), offDev=everything.filter(o=>!targets.includes(o)&&!onDevice(o)), third=everything.filter(o=>!targets.includes(o)&&o.trust==="third"&&onDevice(o)), dup=everything.filter(o=>onDevice(o)&&elsewhere[o.id]&&!marks.claimed[o.id]), naList=offers.filter(o=>mm(o.id).na&&isLive(o,now));
     const outStores=[...new Set(targets.filter(o=>!gotIt(o)&&signedOut(o)).map(o=>o.store))];
     run.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Claim run: ${nOk} of ${targets.length} confirmed${nSaid?` · ${nSaid} marked by you`:""}${nOpen?` · ${nOpen} opened, not there yet`:""}</h2><button class="btn ghost slim" data-closerun="1">Close</button></div>
@@ -1716,6 +1643,7 @@ function renderCore(){
       <p>${!APP?"These are saved to your library. Claude claims the PC games on Epic, GOG, Steam, itch.io, IndieGala, Prime and Stove in your own Chrome and marks them owned here. Open the rest yourself; soonest to expire comes first."
         :ext?"Open a game, press the store's free “Get” button, come back. The Connector checks your account and ticks it. Stores it cannot read ask you “Got it?” and show as “marked by you”."
         :"Open each store page and press its free “Get” button. Without the Connector this app cannot see your store accounts, so games you confirm show as “marked by you”. Add the Connector (Platforms tab) to have the stores confirm them."}</p>
+      ${apBlock(now)}
       ${outStores.length?`<div class="banner">You are not signed in to ${esc(outStores.join(", "))}. <button class="btn slim" data-act="ext-connect">Sign in now</button> <button class="btn ghost slim" data-act="ext-check">Check again</button></div>`:""}
       ${(()=>{ const nx=main.concat(extras,away).find(canOpen); return nx?`<div class="row"><a class="btn" style="flex:0 1 auto;padding:10px 18px;white-space:normal" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Open next: ${esc(nx.title)} ↗</a>${openAll(main,"main")}<span class="meta">Next: ${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span></div>`:targets.length&&nOpen?`<div class="banner">Every game has been opened. ${nOpen} ${nOpen===1?"is":"are"} not in your account yet: open ${nOpen===1?"it":"them"} again or mark ${nOpen===1?"it":"them"} “Not available”.</div>`:targets.length&&!outStores.length?`<div class="banner good">${nSaid?"Everything in this run is confirmed or marked by you.":"Every game in this run is confirmed in your accounts."}</div>`:""; })()}
       <div class="row"><span class="lbl">Stores in this run</span>${[...new Set(targets.map(o=>o.store))].sort().map(st=>{const p=platFor(st);return `<span class="chip" style="gap:8px">${(!APP&&p&&p.session==="in")||(APP&&ext&&extStatus[st]&&extStatus[st].state==="in")?"✓ ":""}${p?`<a href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener" style="color:inherit">${esc(st)}${APP&&ext&&extStatus[st]?(extStatus[st].state==="in"?" · signed in":extStatus[st].state==="out"?" · sign in ↗":" · not confirmed ↗"):" · sign in ↗"}</a>`:esc(st)}<button class="btn ghost slim" data-off="${esc(st)}" title="I don't use ${esc(st)}: hide it everywhere and leave it out of claim runs" style="padding:2px 8px">Not my store</button></span>`;}).join("")}</div>
@@ -2355,7 +2283,8 @@ async function appAct(a,d){
   if(a==="lib-refresh"){ libBusy=true; extAsk("library",{keys:usedStores(),force:true}); toast("Reading your games from every store. New ones appear in a minute"); render(); setTimeout(()=>{ libBusy=false; render(); },60000); return; }
   if(a==="hub"){ openHub(d.v); return; }
   if(a==="run-openall"){ const now=Date.now(), ex=o=>o.trust==="third"||o.trust==="via", list=runOrder(collectTargets(now),now).filter(o=>(o.platform==="PC"||o.platform===DEV)&&!owned(o)&&(d.v==="extras"?ex(o):!ex(o))&&!opened[o.id]&&!gotIt(o)&&!signedOut(o)&&safeUrl(o.url)!=="#");
-    let n=0; for(const o of list){ let w=null; try{ w=window.open(safeUrl(o.url),"_blank"); }catch(e){} if(w){ try{ w.opener=null; }catch(e){} opened[o.id]=true; n++; } } saveOpened();
+    let n=0; for(const o of list){ let w=null; try{ w=window.open(safeUrl(o.url),"_blank"); }catch(e){} if(w||DESK){ try{ if(w) w.opener=null; }catch(e){} opened[o.id]=true; n++; } } saveOpened();
+    if(DESK){ toast(lootHereOn?`Opened the first of ${n} in a SpotLootWin window. Press the store's Get button and close it; the next one opens`:`Opened ${n} store pages in your browser. Press each store's Get button, then come back`); render(); return; }
     toast(n===list.length?`Opened ${n} tabs. Press each store's free “Get” button, then come back`:n?`Your browser blocked ${list.length-n} of ${list.length} tabs. Click the pop-up icon in the address bar, choose “Always allow”, then press Open all again`:"Your browser blocked the tabs. Click the pop-up icon in the address bar, choose “Always allow”, then press Open all again"); render(); return; }
   if(a==="upd-now"){ updateNow(); return; }
     if(a==="sweep-now"){ sweepNow(); return; }
@@ -2365,6 +2294,14 @@ async function appAct(a,d){
     if(a==="app-restart"){ try{ window.slwDesktop.installUpdate(); }catch(e){} return; }
     if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); try{ await navigator.clipboard.writeText(t); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }
   if(a==="rdone"){ ui.rdone=!ui.rdone; render(); return; }
+  if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
+  if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
+    if((auto.on||{})[st]){ const r=await ap.set(st,false); if(r&&r.state) auto=r.state; toast("Autopilot is off for "+st+": one tap again"); render(); return; }
+    const r=await ap.set(st,true); if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+st); } else if(r&&r.error==="needs-consent"){ apAsk=st; } else toast((r&&r.error)||"Autopilot could not be switched on"); render(); return; }
+  if(a==="ap-agree"&&auto){ const r=await window.slwDesktop.autopilot.set(d.v,true,true); apAsk=""; if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+d.v+". It looks for new free games now"); window.slwDesktop.autopilot.run(); } render(); return; }
+  if(a==="ap-cancel"){ apAsk=""; render(); return; }
+  if(a==="ap-run"&&auto){ apBusy=true; render(); try{ await window.slwDesktop.autopilot.run(); }catch(e){} apBusy=false; render(); return; }
+  if(a==="loot-here"){ try{ const p=await window.slwDesktop.prefs({lootHere:!lootHereOn}); if(p) lootHereOn=p.lootHere!==false; }catch(e){} toast(lootHereOn?"Store pages open in a SpotLootWin window, signed in to the store":"Store pages open in your own browser"); render(); return; }
   if(a==="hub-close"){ closeHub(); return; }
   if(a.startsWith("obs-")){ await obsAct(a); return; }
   if(a.startsWith("clip")){ await clipAct(a,d); return; }

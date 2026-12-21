@@ -1,7 +1,7 @@
 {
   "name": "spotlootwin-desktop",
   "productName": "SpotLootWin",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "SpotLootWin for Windows: free games finder and game launcher in one window.",
   "license": "GPL-3.0-only",
   "author": "SpotLootWin",
@@ -32,6 +32,8 @@
       "main.js",
       "preload.js",
       "store-host.js",
+      "autopilot.js",
+      "claimers.js",
       "package.json"
     ],
     "extraResources": [

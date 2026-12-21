@@ -133,6 +133,52 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(errs.length === 0, `${scheme}: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
+/* The Windows app's autopilot panel, with a stand-in for desktop/preload.js: it shows in the loot run, a store asks for
+   consent before switching on, Steam has no switch, and a captcha in the report comes with a Loot it button. */
+{
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, serviceWorkers: "block", colorScheme: "dark" });
+  await ctx.route("**/*", r => {
+    const u = new URL(r.request().url());
+    if (u.host !== "localhost:8765") return r.abort();
+    if (u.pathname === "/session.json") return r.fulfill({ status: 404, body: "" });
+    const f = path.join(ROOT, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" });
+  });
+  const page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem("fgr-welcome", "1");
+    let st = { on: {}, can: ["GOG", "Epic Games"], never: ["Steam"], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", Steam: "Never." }, running: false, next: 0, runs: [] };
+    window.__ap = [];
+    window.slwDesktop = { info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({ lootHere: true }), onLootClosed() {}, onOpen() {},
+      autopilot: { state: async () => st, run: async () => ({}), onState(f) { window.__push = s => { st = s; f(s); }; },
+        set: async (s, on, agreed) => { window.__ap.push([s, on, agreed]); if (on && !agreed && !st.agreed) return { ok: false, error: "needs-consent" }; st = { ...st, agreed: true, on: { ...st.on, [s]: on } }; return { ok: true, state: st }; } } };
+    window.addEventListener("message", e => { const d = e.data; if (!d || d.fgrApp !== true) return;
+      const reply = x => setTimeout(() => window.postMessage({ fgrExt: true, ...x }, location.origin), 50);
+      if (d.ask === "status" || d.ask === "check") reply({ kind: d.ask, status: {} }); if (d.ask === "library") reply({ kind: "library", library: {} }); });
+    document.addEventListener("DOMContentLoaded", () => window.postMessage({ fgrExt: true, kind: "hello", version: "9.9.9", inApp: true }, location.origin));
+  });
+  await page.goto("http://localhost:8765/index.html");
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { ui.run = true; ui.tab = "live"; render(); });
+  await page.waitForTimeout(300);
+  check(!!(await page.$(".apbox")), "app: the autopilot panel shows in the loot run");
+  check(!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has no autopilot switch");
+  await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
+  check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
+  await page.click('[data-act="ap-agree"]'); await page.waitForTimeout(250);
+  check(/Autopilot/.test(await page.$eval('[data-act="ap-toggle"][data-v="Epic Games"]', e => e.textContent)), "app: the store shows Autopilot after consent");
+  const live = await page.evaluate(() => { const o = offers.find(x => x.kind === "game" && isLive(x, Date.now()) && !owned(x)); return o ? { id: o.id, title: o.title, store: o.store } : null; });
+  if (live) {
+    await page.evaluate(o => window.__push({ on: { "Epic Games": true }, can: ["GOG", "Epic Games"], never: ["Steam"], rules: {}, running: false, next: Date.now() + 36e5,
+      runs: [{ at: Date.now(), why: "daily", items: [{ id: o.id, t: o.title, s: o.store, r: "needs-you", note: "Epic shows a captcha" }] }] }), live);
+    await page.waitForTimeout(250);
+    check(!!(await page.$(`.apbox a[data-claim="${live.id}"]`)), "app: a game that needs you has a Loot it button in the report");
+  }
+  check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
+  await ctx.close();
+}
 await browser.close();
 if (fails.length) { console.error("FAILED:\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("browser check: all passed");
