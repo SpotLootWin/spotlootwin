@@ -270,7 +270,7 @@ function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.sh
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(bundled(), "icons", "icon-192.png")).resize({ width: 16, height: 16 }));
-  tray.setToolTip("SpotLootWin");
+  tray.setToolTip("SpotLootWin " + app.getVersion());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SpotLootWin", click: show },
     { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
