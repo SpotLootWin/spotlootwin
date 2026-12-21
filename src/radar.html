@@ -1283,7 +1283,7 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
     if(fresh.length&&before.size) toast("✓ Confirmed in your account: "+fresh.slice(0,3).map(o=>o.title).join(", ")+(fresh.length>3?" and "+(fresh.length-3)+" more":"")); }
   if(d.status){ const sk=s=>JSON.stringify(Object.keys(s||{}).sort().map(k=>[k,(s[k]||{}).state,(s[k]||{}).user||""])), same=sk(d.status)===sk(extStatus); extStatus=d.status; try{ localStorage.setItem("fgr-ext",JSON.stringify(extStatus)); }catch(x){}
     if(same&&d.kind==="status"&&!d.library) return; }   /* the Connector repeats its status often; redrawing for nothing made buttons lose clicks */
-  if(d.kind==="connect") toast(d.opened?(ext&&ext.inApp?`Opened a SpotLootWin sign-in window${d.opened>1?` for the first of ${d.opened} stores; the next one opens when you close it or finish signing in`:""}. Sign in on the store's own page once; SpotLootWin never sees your password`:`Opened ${d.opened} sign-in ${d.opened===1?"page":"pages"} in a new window. Chrome fills in your saved passwords; press “Sign in” on each`):"You are already signed in to every store you use");
+  if(d.kind==="connect") toast(d.opened&&d.chrome?`Opened ${d.opened===1?"the sign-in":"the sign-ins"} in Chrome. Chrome fills in your saved passwords as usual, and each store you sign in to there comes over to SpotLootWin by itself`:d.opened?(ext&&ext.inApp?`Opened a SpotLootWin sign-in window${d.opened>1?` for the first of ${d.opened} stores; the next one opens when you finish signing in, and closing a window stops there`:""}. Sign in on the store's own page once; SpotLootWin never sees your password`:`Opened ${d.opened} sign-in ${d.opened===1?"page":"pages"} in a new window. Chrome fills in your saved passwords; press “Sign in” on each`):"You are already signed in to every store you use");
   render(); });
 /* Automatic updates (PC helper with a folder linked to GitHub). The page asks the helper every 10 minutes; when the helper has
    fetched something new, the page reloads itself once nobody has touched it for 2 minutes, or offers a Reload button. */
@@ -1540,7 +1540,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.10";
+const EXT_WANT="0.9.11";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2400,7 +2400,7 @@ async function appAct(a,d){
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
   if(a==="welcome-show"){ welcomeOn=true; $("welcome").dataset.k=""; render(); $("welcome").scrollIntoView({block:"start"}); return; }
   if(a==="go-tab"){ ui.tab=d.v; render(); const t=$("tab-"+d.v); if(t){ t.scrollIntoView({block:"start"}); t.focus({preventScroll:true}); } return; }
-  if(a==="ext-connect"){ extAsk("connect",{keys:usedStores().filter(x=>extStatus[x]&&extStatus[x].state!=="in")}); return; }
+  if(a==="ext-connect"){ if(Date.now()-(window.slwConnectAt||0)<20000){ toast("The sign-in window is on its way"); return; } window.slwConnectAt=Date.now(); extAsk("connect",{keys:usedStores().filter(x=>extStatus[x]&&extStatus[x].state!=="in")}); toast("Opening the first sign-in window…"); return; }
   if(a==="pmore"){ ui.pmax+=240; render(); return; }
   if(a==="pall"){ ui.pmax=100000; render(); return; }
   if(a==="lmore"){ ui.lmax+=240; render(); return; }
