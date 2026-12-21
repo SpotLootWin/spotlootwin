@@ -356,6 +356,9 @@ function getUpdater() {
 function friendly(e) {
   const m = String(e && e.message || e || "");
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|net::ERR/i.test(m)) return "No connection to GitHub just now. Try again in a minute.";
+  // The newest release is still being built (its files come about 5 minutes after it is published): say so plainly.
+  const tag = (m.match(/releases\/download\/(v[\d.]+)\//) || [])[1];
+  if (/Cannot find latest|404/i.test(m) && tag) return "SpotLootWin " + tag.slice(1) + " is still being prepared on GitHub. Try Update again in a few minutes.";
   if (/404|Cannot find latest|No published versions/i.test(m)) return "GitHub has no SpotLootWin release this app can install yet.";
   return m.split("\n")[0].slice(0, 200) || "The update check did not work.";
 }
