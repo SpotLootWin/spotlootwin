@@ -87,6 +87,20 @@ const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || 
   assert.equal(r.items[0].r, "needs-you"); assert.match(r.items[0].note, /different game/);
 }
 
+/* Paused for everyone (autopilot-rules.json): no step runs, the games come back to the user, and they are tried once the pause is lifted. */
+{
+  const calls = []; let pausedNow = { "Epic Games": "Epic changed its checkout; one tap for now" };
+  const ap = createAutopilot({ file: tmp(), offers: async () => OFFERS, library: async () => ({}), readLibraries: async () => ({}), claimable: (o, n) => claimable(o, n), ownedIn,
+    paused: async () => pausedNow, steps: { "Epic Games": async () => { calls.push(1); return { r: "already" }; } }, now: () => T0 });
+  ap.set("Epic Games", true, true);
+  const r = await ap.run("manual");
+  assert.equal(calls.length, 0); assert.deepEqual(r.items.map(x => x.r), ["paused", "paused"]); assert.match(r.items[0].note, /checkout/);
+  assert.match(ap.state().paused["Epic Games"], /checkout/);
+  pausedNow = {};
+  const again = await ap.run("manual");
+  assert.equal(calls.length, 2, "tried as soon as the pause is lifted"); assert.deepEqual(ap.state().paused, {});
+}
+
 /* Already owned: not even tried. */
 {
   const { ap, calls } = rig({ "Epic Games": async () => ({ r: "pressed" }) }, { lib: { "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } } });
