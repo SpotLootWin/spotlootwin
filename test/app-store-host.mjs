@@ -164,6 +164,21 @@ assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
   assert.equal(made.filter(w => w !== appWin && w.isVisible()).length, 0, "nothing left open");
   await until(() => appPushes().some(m => m.fgr === "status" && m.status["Epic Games"] && m.status["Epic Games"].state === "in"), "Epic shown as signed in"); }
 
+// Start pressed twice opens nothing twice; closing a sign-in window yourself ends the walk: nothing pops up after it.
+{ epicIn = false; const before = made.length;
+  const signins = () => made.slice(before).filter(w => w.opts.skipTaskbar === false);
+  await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
+  await until(() => signins().length === 1 && signins()[0].webContents.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
+  await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(signins().length, 1, "Start again: no second Epic window");
+  assert.equal([...host._tabs.values()].filter(t => /epicgames|itch\.io/.test(t.url)).length, 2, "each store waits once");
+  signins()[0].close();
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(signins().length, 1, "after the user closes it, itch.io does not open by itself");
+  assert.equal(made.filter(w => w !== appWin && w.isVisible()).length, 0, "nothing left open");
+  await until(async () => !Object.keys((await host.chrome.storage.local.get("pending")).pending || {}).length, "pending sign-ins cleared"); }
+
 // The app window is "the SpotLootWin tab"; a store page with no window of ours opens in the user's own browser.
 { assert.deepEqual((await host.chrome.tabs.query({ url: ["http://localhost/*"] })).map(t => t.id), [APP_TAB]);
   await host.chrome.tabs.create({ url: "https://store.example.com/claim" }); await host.chrome.tabs.create({ url: "file:///C:/x" });

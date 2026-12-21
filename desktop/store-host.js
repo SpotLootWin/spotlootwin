@@ -160,6 +160,12 @@ function createStoreHost(o) {
   }
 
   function addTab(group, url, active) {
+    // A store's sign-in page that is already open or waiting its turn is never opened a second time (Start pressed twice,
+    // or a store's own sign-in asked for again): the one there is brought to the front instead.
+    if (group.kind === "signin" && url && url !== "about:blank") {
+      const same = [...tabs.values()].find(x => x.url === url && (windows.get(x.windowId) || {}).kind === "signin");
+      if (same) { if (same.shown && same.bw && !same.bw.isDestroyed()) { if (same.bw.isMinimized && same.bw.isMinimized()) same.bw.restore(); same.bw.show(); same.bw.focus(); } return same; }
+    }
     const t = { id: nextTab++, windowId: group.id, url: url || "about:blank", bw: null, shown: false, loading: false };
     tabs.set(t.id, t);
     if (group.kind !== "signin") {
@@ -169,12 +175,22 @@ function createStoreHost(o) {
     return t;
   }
 
+  /* "Tab closed" messages go out one after another: the Connector's listener reads and rewrites its saved list, so two
+     at once would undo each other. */
+  let removals = Promise.resolve();
+  const removed = (id, info) => { removals = removals.then(() => Promise.all(ev.removed.emit(id, info))).catch(() => {}); };
+
   function closeTab(t, byUser) {
     if (!tabs.has(t.id)) return;
     tabs.delete(t.id);
     if (!byUser && t.bw && !t.bw.isDestroyed()) { try { t.bw.destroy(); } catch (e) {} }
-    ev.removed.emit(t.id, { windowId: t.windowId, isWindowClosing: false });
+    removed(t.id, { windowId: t.windowId, isWindowClosing: false });
     const group = windows.get(t.windowId);
+    // The user closed a sign-in window: the walk stops there, and the stores still waiting do not pop up by themselves.
+    // (A window the store checks close after a finished sign-in goes on to the next store.)
+    if (group && group.kind === "signin" && byUser) {
+      for (const x of [...tabs.values()]) if (x.windowId === group.id && !x.shown) { tabs.delete(x.id); removed(x.id, { windowId: group.id, isWindowClosing: true }); }
+    }
     if (group) { if (group.kind === "signin") showNext(group); else if (![...tabs.values()].some(x => x.windowId === group.id)) { /* keep the group until it is removed */ } }
   }
 
@@ -199,6 +215,9 @@ function createStoreHost(o) {
       async create(opts = {}) {
         // focused: a window the user should see (sign-in). state "normal" without focus: Xbox's reader, which must draw.
         const kind = opts.focused === true ? "signin" : opts.state === "normal" ? "offscreen" : "hidden";
+        // One sign-in walk at a time: a second one joins the walk that is open instead of opening windows of its own.
+        const open = kind === "signin" && [...windows.values()].find(g => g.kind === "signin" && [...tabs.values()].some(x => x.windowId === g.id));
+        if (open) { const t = addTab(open, opts.url, true); return { id: open.id, focused: true, state: "normal", tabs: [tabInfo(t)] }; }
         const group = { id: nextWin++, kind, width: opts.width, height: opts.height };
         windows.set(group.id, group);
         const first = addTab(group, opts.url, true);
