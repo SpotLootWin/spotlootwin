@@ -1184,15 +1184,22 @@ function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookO
     <div class="looks">${SKINS.map(k=>`<button class="lookopt" data-act="skin" data-v="${k[0]}" aria-pressed="${look.skin===k[0]}"><b>${k[1]}</b><small>${k[2]}</small></button>`).join("")}</div>`; }
 function renderWelcome(){ const el=$("welcome"); if(!el) return; let seen=true; try{ seen=localStorage.getItem("fgr-welcome")==="1"; }catch(e){}
   if(!seen&&!welcomeOn&&loaded){ if(Object.keys(marks.claimed).length||Object.keys(extLib).length||(mylib&&mylib.length)){ try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} } else welcomeOn=true; }
-  el.hidden=!welcomeOn; if(!welcomeOn){ if(el.innerHTML) el.innerHTML=""; return; }
+  if(!welcomeOn){ const w=signWalk(); el.hidden=!w; if(el.dataset.k!==w){ el.dataset.k=w; el.innerHTML=w; } return; }
+  el.hidden=false;
   const key="w"+(APP?1:0)+(ext?1:0)+(typeof alertsOn==="function"&&alertsOn()?1:0); if(el.dataset.k===key) return; el.dataset.k=key;
   el.innerHTML=`<h2>Welcome. Three things to know</h2>
     <div class="steps">
       <div class="step"><i>1</i><b>The free games are right below</b><p>Every card shows how long the offer lasts. “Loot it” opens the store's own page, and there you press the store's Get button. This app never asks for your passwords.</p><button class="btn slim" data-act="welcome-close">Show me the games</button></div>
-      <div class="step"><i>2</i><b>Connect your stores (optional)</b><p>${ext?"The Connector is installed. It confirms that a game really reached your account and shows your whole library.":"With the Connector add-on for Chrome, the app can confirm that a game really reached your account, and show every game you own in one place."}</p><button class="btn ghost slim" data-act="go-tab" data-v="sources">Open Platforms</button></div>
+      <div class="step"><i>2</i><b>Sign in to your stores (optional)</b><p>${ext&&ext.inApp?"Sign in once per store, on the store's own page, in a SpotLootWin window. Then the app confirms each game you loot and shows every game you own in one place. Everything else works without it.":ext?"The Connector is installed. It confirms that a game really reached your account and shows your whole library.":"With the Connector add-on for Chrome, the app can confirm that a game really reached your account, and show every game you own in one place."}</p>${ext&&ext.inApp?`<button class="btn ghost slim" data-act="ext-connect">Sign in to my stores</button>`:`<button class="btn ghost slim" data-act="go-tab" data-v="sources">Open Platforms</button>`}</div>
       <div class="step"><i>3</i><b>Hear about new free games</b><p>${APP?"Switch on alerts and you get a notification with a Collect button when a new game is given away.":"New free games appear here as soon as the stores announce them."}</p>${APP?`<button class="btn ghost slim" data-act="alerts-on">Switch on alerts</button>`:""}</div>
     </div>
     <div class="row"><button class="btn ghost slim" data-act="welcome-close">Close this guide</button><span class="lbl">You can open it again at the bottom of the page</span></div>`; }
+/* Sign-in walk (app only): while some of your stores are signed out, a slim bar above the games offers to open their
+   sign-in pages one store at a time. "Not now" hides it for a week; the app works fully without signing in. */
+function signWalk(){ if(!APP||!ext||!ext.inApp||ui.tab!=="live") return "";
+  let until=0; try{ until=+localStorage.getItem("slw-walk-later")||0; }catch(e){} if(Date.now()<until) return "";
+  const mine=usedStores().filter(x=>extStatus[x]); if(!mine.length) return ""; const inn=mine.filter(x=>extStatus[x].state==="in").length; if(inn>=mine.length) return "";
+  return `<div class="row" style="justify-content:space-between;gap:12px"><div><h2 style="margin:0">Sign in to your stores: ${inn} of ${mine.length} done</h2><p style="margin:6px 0 0">Signed in, SpotLootWin can confirm every game you loot and show your whole library. Each store's own page opens in turn; you sign in once and it closes by itself. Free games, links and alerts work without this.</p></div><div class="row"><button class="btn slim" data-act="ext-connect">Start</button><button class="btn ghost slim" data-act="walk-later">Not now</button></div></div>`; }
 let pinHash=""; try{ pinHash=localStorage.getItem("fgr-pin")||""; }catch(e){}
 async function hashPin(v){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("fgr-18:"+v)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
 const checkout=o=>o.epic&&o.epic.ns&&o.epic.id?"https://www.epicgames.com/store/purchase?highlightColor=0078f2&offers=1-"+encodeURIComponent(o.epic.ns)+"-"+encodeURIComponent(o.epic.id)+"&orderId&purchaseToken&showNavigation=true":"";
@@ -1533,7 +1540,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.9";
+const EXT_WANT="0.9.10";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2389,6 +2396,7 @@ async function appAct(a,d){
   if(a==="deck-open"){ document.body.classList.toggle("deckopen"); render(); return; }
   if(a==="skin"||a==="mark"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
   if(a==="lfilters"){ const open=$("lfilters").classList.toggle("open"); $("lfbtn").setAttribute("aria-expanded",String(open)); $("lfbtn").textContent=open?"Hide filters ▴":"Filters ▾"; return; }
+  if(a==="walk-later"){ try{ localStorage.setItem("slw-walk-later",String(Date.now()+7*864e5)); }catch(e){} render(); return; }
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
   if(a==="welcome-show"){ welcomeOn=true; $("welcome").dataset.k=""; render(); $("welcome").scrollIntoView({block:"start"}); return; }
   if(a==="go-tab"){ ui.tab=d.v; render(); const t=$("tab-"+d.v); if(t){ t.scrollIntoView({block:"start"}); t.focus({preventScroll:true}); } return; }
