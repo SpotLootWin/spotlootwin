@@ -455,6 +455,9 @@ html[data-theme=light][data-skin=cinema] .chip[aria-pressed="true"]{background:#
 }
 /* HOME HUB (cinema): the featured free game full-bleed, then Jump back in and Free now with Loot all.
    The old "N games are free" panel (auto-loot and subscription settings) opens from the Free now bar. */
+/* The Windows app's version, next to the name, so it is plain which version is running */
+.appver{margin-left:10px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--muted);text-transform:none;vertical-align:middle}
+.appver.new{border-color:var(--ok);color:var(--ok)}
 #homehub{display:none}
 html[data-skin=cinema] body[data-tab=live] #homehub{display:flex;flex-direction:column;gap:30px}
 html[data-skin=cinema] body[data-tab=live]:not(.deckopen) .deck{display:none}
@@ -531,7 +534,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="wrap">
   <a class="skip" href="#tabs">Skip to the games</a>
   <header class="top">
-    <div class="brand"><span id="mark"><i></i></span>SpotLootWin</div>
+    <div class="brand"><span id="mark"><i></i></span>SpotLootWin<span class="appver" id="appver" hidden></span></div>
     <div class="row"><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
   </header>
   <div class="shell">
@@ -1569,7 +1572,11 @@ function renderHub(now){ const el=$("homehub"); if(!el) return;
     <div class="push"><button class="lnk" data-act="deck-open" aria-expanded="${document.body.classList.contains("deckopen")}">${document.body.classList.contains("deckopen")?"Hide loot settings":"Loot settings"}</button>
     <button class="hloot slim" data-act="lootall"${targets.length?"":" disabled"}>${todo.length?"Loot all "+todo.length:targets.length?"Open loot run":"Nothing to loot"}</button></div></div></div>`;
   el.innerHTML=hero+jump+bar; }
-function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} refocus(f); }
+function renderVer(){ const el=$("appver"); if(!el) return; const on=DESK&&!!appVer; el.hidden=!on; if(!on) return;
+  const ready=appUpd&&appUpd.state==="ready"&&appUpd.version&&appUpd.version!==appVer;
+  el.textContent="v"+appVer+(ready?" → v"+appUpd.version+" ready":""); el.classList.toggle("new",!!ready);
+  el.title=ready?"SpotLootWin "+appUpd.version+" is downloaded: restart to use it":"SpotLootWin version "+appVer+" is running"; }
+function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} refocus(f); }
 function renderCore(){
   if(window.FGR_APP&&Object.keys(extLib).length&&offers.length&&!render.libDone){ applyLib(); render.libDone=offers.length; } else if(render.libDone&&render.libDone!==offers.length){ applyLib(); render.libDone=offers.length; }
   refreshOwn();
