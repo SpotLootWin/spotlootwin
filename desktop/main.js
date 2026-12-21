@@ -14,6 +14,7 @@ const path = require("node:path");
 const { createStoreHost, PARTITION } = require("./store-host.js");
 const { createAutopilot } = require("./autopilot.js");
 const claimers = require("./claimers.js");
+const { createSaves } = require("./saves.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 
@@ -30,7 +31,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, autofill = null, vault = null, viaChrome = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -152,6 +153,9 @@ function appIpc() {
     if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
     return { lootHere: lootHere() };
   });
+  ipcMain.handle("saves:state", e => fromApp(e) && saves ? saves.state() : null);
+  ipcMain.handle("saves:backup", async e => fromApp(e) && saves ? saves.backup("manual") : null);
+  ipcMain.handle("saves:auto", (e, on) => fromApp(e) && saves ? saves.setAuto(on === true) : null);
   ipcMain.handle("autopilot:state", e => fromApp(e) && autopilot ? autopilot.state() : null);
   ipcMain.handle("autopilot:set", (e, store, on, agreed) => fromApp(e) && autopilot ? autopilot.set(String(store || ""), on === true, agreed === true) : null);
   ipcMain.handle("autopilot:run", async e => fromApp(e) && autopilot ? autopilot.run("manual") : null);
@@ -403,6 +407,9 @@ else {
       shownAt = Date.now();
       if (SMOKE) return smoke();
       createTray();
+      saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
+        run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
+      saves.schedule();
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       refreshLists();
       setInterval(refreshLists, 3 * 3600 * 1000);
@@ -414,6 +421,6 @@ else {
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }
