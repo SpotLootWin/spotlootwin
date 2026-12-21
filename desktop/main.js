@@ -67,8 +67,9 @@ function stopHelper() {
 /* Keep the free-games lists fresh from the project's GitHub home (public files only, no sign-in). */
 async function refreshLists() {
   let repo = "";
-  try { repo = JSON.parse(fs.readFileSync(path.join(work(), "project.json"), "utf8")).repo; } catch (e) { return; }
-  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo || "")) return;
+  try { repo = JSON.parse(fs.readFileSync(path.join(work(), "project.json"), "utf8")).repo; } catch (e) { return { ok: false, changed: 0 }; }
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo || "")) return { ok: false, changed: 0 };
+  let ok = 0, changed = 0;
   for (const name of LIVE) {
     try {
       const r = await fetch(`https://raw.githubusercontent.com/${repo}/main/${name}`, { cache: "no-store" });
@@ -77,9 +78,12 @@ async function refreshLists() {
       if (name.endsWith(".json")) JSON.parse(text);   // never replace a good list with a broken one
       else if (text.length < 20) continue;
       const target = path.join(work(), name), tmp = target + ".new";
-      fs.writeFileSync(tmp, text); fs.renameSync(tmp, target);
+      ok++;
+      if (fs.existsSync(target) && fs.readFileSync(target, "utf8") === text) continue;
+      fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); changed++;
     } catch (e) { /* offline or not public yet: keep the list we have */ }
   }
+  return { ok: ok > 0, changed };
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
@@ -97,6 +101,19 @@ async function startStores() {
   ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? stores.ask(m) : null);
   // If the store checks cannot start, the rest of the app still does; the page then shows them as not set up.
   try { await stores.start(); ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
+}
+
+/* The page's own buttons for the app itself: Update (new free-games list + new app version), Restart to update. */
+function appIpc() {
+  const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && String(e.senderFrame.url).startsWith(appUrl);
+  ipcMain.handle("app:info", e => fromApp(e) ? { version: app.getVersion(), update: updState } : null);
+  ipcMain.handle("app:update", async e => {
+    if (!fromApp(e)) return null;
+    const lists = await refreshLists();
+    const upd = await checkUpdates(false);
+    return { lists, update: upd, version: app.getVersion() };
+  });
+  ipcMain.handle("app:install-update", e => { if (fromApp(e)) installUpdate(); return null; });
 }
 
 function openOutside(url) {
@@ -132,7 +149,7 @@ function createTray() {
     { label: "Open SpotLootWin", click: show },
     { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
     { label: "Forget saved store passwords", click: forgetSignIns },
-    { label: "Check for a new version", click: () => checkUpdates(true) },
+    { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
@@ -162,14 +179,49 @@ async function forgetSignIns() {
   if (r.response === 0) vault.forgetAll();
 }
 
-function checkUpdates(asked) {
-  if (!app.isPackaged) return;
+/* App updates from GitHub Releases. The page's Update button, the tray menu and a check every 6 hours all come here.
+   The page is told each step (checking, newest, downloading, ready, error), so the button always answers. */
+let updater = null, updState = { state: "idle", version: "", current: "", percent: 0, msg: "" };
+function tellPage(channel, data) { if (win && !win.isDestroyed()) win.webContents.send(channel, data); }
+function setUpd(next) { updState = { ...updState, ...next, current: app.getVersion() }; tellPage("app:update-status", updState); return updState; }
+function getUpdater() {
+  if (updater || !app.isPackaged) return updater;
   try {
     const { autoUpdater } = require("electron-updater");
-    autoUpdater.allowPrerelease = true;
-    autoUpdater.checkForUpdatesAndNotify().catch(e => { if (asked) dialog.showMessageBox({ message: "Could not check for a new version.", detail: String(e && e.message || e).slice(0, 300) }); });
+    autoUpdater.allowPrerelease = true;            // releases are marked "pre-release" until the installer is signed
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    const log = path.join(app.getPath("userData"), "update-log.txt");
+    const write = (lvl, a) => { try { fs.appendFileSync(log, new Date().toISOString() + " " + lvl + " " + a.map(String).join(" ").slice(0, 600) + "\n"); } catch (e) {} };
+    autoUpdater.logger = { info: (...a) => write("info", a), warn: (...a) => write("warn", a), error: (...a) => write("error", a), debug: () => {} };
+    autoUpdater.on("checking-for-update", () => setUpd({ state: "checking", msg: "" }));
+    autoUpdater.on("update-not-available", () => setUpd({ state: "newest", version: app.getVersion(), msg: "" }));
+    autoUpdater.on("update-available", i => setUpd({ state: "downloading", version: i && i.version || "", percent: 0, msg: "" }));
+    autoUpdater.on("download-progress", p => setUpd({ state: "downloading", percent: Math.round(p && p.percent || 0) }));
+    autoUpdater.on("update-downloaded", i => {
+      setUpd({ state: "ready", version: i && i.version || updState.version, percent: 100, msg: "" });
+      if (tray) tray.displayBalloon({ title: "SpotLootWin " + updState.version + " is ready", content: "Restart SpotLootWin to use it, or it installs when you quit." });
+    });
+    autoUpdater.on("error", e => setUpd({ state: "error", msg: friendly(e) }));
+    updater = autoUpdater;
   } catch (e) { /* updater missing: nothing to do */ }
+  return updater;
 }
+function friendly(e) {
+  const m = String(e && e.message || e || "");
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|net::ERR/i.test(m)) return "No connection to GitHub just now. Try again in a minute.";
+  if (/404|Cannot find latest|No published versions/i.test(m)) return "GitHub has no SpotLootWin release this app can install yet.";
+  return m.split("\n")[0].slice(0, 200) || "The update check did not work.";
+}
+async function checkUpdates(asked) {
+  const u = getUpdater();
+  if (!u) return setUpd({ state: "off", msg: app.isPackaged ? "The updater is missing from this copy." : "Updates only work in the installed app." });
+  if (updState.state === "downloading" || updState.state === "ready") return updState;   // already on its way
+  try { await u.checkForUpdates(); } catch (e) { setUpd({ state: "error", msg: friendly(e) }); }
+  if (asked && tray && updState.state === "newest") tray.displayBalloon({ title: "SpotLootWin is up to date", content: "You have the newest version, " + app.getVersion() + "." });
+  return updState;
+}
+function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
 
 /* --smoke-test: start everything, load the page, check it, quit. Used by the release job on GitHub's Windows machines.
    It also checks the store checks: the page found them (the page's own "ext" record says inApp), and a hidden and an
@@ -193,12 +245,14 @@ else {
       syncFiles();
       await startHelper();
       await startStores();
+      appIpc();
       await createWindow();
       if (SMOKE) return smoke();
       createTray();
       refreshLists();
       setInterval(refreshLists, 3 * 3600 * 1000);
       setTimeout(() => checkUpdates(false), 15000);
+      setInterval(() => checkUpdates(false), 6 * 3600 * 1000);
     } catch (e) {
       console.error(String(e && e.message || e));
       if (!SMOKE) dialog.showErrorBox("SpotLootWin could not start", String(e && e.message || e));
