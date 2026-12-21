@@ -28,8 +28,8 @@ button,select,input{font-family:inherit}
 .lbl{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 
 .top{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
-.brand{font:700 15px var(--display);letter-spacing:.22em;text-transform:uppercase;display:flex;gap:10px;align-items:center}
-.brand i{width:10px;height:10px;background:var(--accent);display:block;transform:rotate(45deg)}
+.brand{font:700 21px var(--display);letter-spacing:.01em;display:flex;gap:10px;align-items:center}
+.wm .s{color:var(--ice)} .wm .l{color:var(--accent)} .wm .w{color:var(--ok)}
 .sweep{font:500 12px var(--mono);color:var(--muted);display:flex;gap:8px;align-items:center}
 .sweep b{color:var(--ink);font-weight:500}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #55e0a026}
@@ -199,7 +199,7 @@ input[type=text],input[type=url],input[type=password]{font-size:14.5px;color:var
 .card[tabindex]:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 body.locked{overflow:hidden}
 #lfrow{display:none}
-#mark{display:inline-flex;align-items:center} #mark svg{display:block;width:26px;height:26px}
+#mark,#mark2{display:inline-flex;align-items:center} #mark svg{display:block;width:32px;height:32px}
 .looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .lookopt{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;background:var(--panel2);border:1px solid var(--line);padding:12px;color:var(--ink);cursor:pointer;font:inherit}
 .lookopt[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -257,7 +257,7 @@ body:not([data-tab="live"]) .deck{display:none}
   .tab[aria-selected="true"]{border-left-color:var(--accent);background:linear-gradient(90deg,#ff5a2c33,#ff5a2c00)}
   .tab .tk{display:grid;place-items:center;width:22px;height:22px;border:1px solid #4a5468;border-radius:5px;font:700 11px var(--mono);color:var(--muted);flex:none;letter-spacing:0}
   .tab[aria-selected="true"] .tk{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-  .tab .ti{margin:0;flex:none} .tab .ti svg{width:28px;height:28px}
+  .tab .ti{margin:0;flex:none;color:var(--muted)} .tab .ti svg{width:24px;height:24px} .tab[aria-selected="true"] .ti,.tab:hover .ti{color:var(--ice)}
   .tab .c{margin-left:auto}
   #plib{display:grid;grid-template-columns:224px minmax(0,1fr);gap:18px;align-items:start}
   #pfilters{flex-direction:column;align-items:stretch;position:sticky;top:12px} #pfilters select,#pfilters .chip{width:100%}
@@ -287,7 +287,7 @@ body:not([data-tab="live"]) .deck{display:none}
 
 /* ---- Big screen: the library only, large, for a controller or the keyboard ---- */
 #tvbar{position:fixed;inset:0 0 auto 0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 28px;background:#090b10f2;border-bottom:1px solid var(--line)}
-#tvbar b{font:700 20px var(--display);letter-spacing:.14em;text-transform:uppercase} #tvbar .lbl{flex:1} #tvbar svg{width:30px;height:30px;display:block}
+#tvbar b{font:700 22px var(--display);letter-spacing:.01em} #tvbar .lbl{flex:1} #tvbar svg{width:30px;height:30px;display:block}
 body.tv .top,body.tv .rail,body.tv #askbay,body.tv #presets,body.tv #pfilters,body.tv #pcpanel,body.tv .foot,body.tv #run,body.tv #welcome,body.tv #lookpanel,body.tv #view-play>*:not(#plib){display:none!important}
 body.tv .wrap{max-width:none;padding:84px 28px 40px} body.tv .shell{display:block} body.tv #plib{display:block}
 body.tv #pgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
@@ -534,7 +534,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="wrap">
   <a class="skip" href="#tabs">Skip to the games</a>
   <header class="top">
-    <div class="brand"><span id="mark"><i></i></span>SpotLootWin<span class="appver" id="appver" hidden></span></div>
+    <div class="brand"><span id="mark"></span><span class="wm" aria-label="SpotLootWin"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></span><span class="appver" id="appver" hidden></span></div>
     <div class="row"><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
   </header>
   <div class="shell">
@@ -720,7 +720,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 
 <div class="veil" id="veil" hidden></div>
 <div class="veil" id="hubveil" hidden></div>
-<div id="tvbar" hidden><span id="mark2"></span><b>SpotLootWin</b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
+<div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="peek" id="peek" hidden></div>
 
@@ -1047,7 +1047,7 @@ function renderPresets(){ const el=$("presets"); if(!el) return; const names=Obj
     +`<form class="row" id="presetform" style="flex:1 1 260px"><input type="text" id="presetname" placeholder="Name the filters you have set now" aria-label="Name for these filters" maxlength="30" style="flex:1"><button class="btn ghost slim" type="submit">Save filters</button></form>`; }
 let nextEnd=0, nextEndTitle="";
 function f2pCount(now){ return offers.filter(o=>o.duration==="always"&&o.kind==="game"&&!isDemo(o)&&(!o.platform||o.platform==="PC")&&isLive(o,now)&&!gotIt(o)&&!elsewhere[o.id]&&!marks.off[o.store]&&!hidden(o)&&!mm(o.id).na&&!nsfw(o)).length; }
-function setTv(on){ document.body.classList.toggle("tv",on); $("tvbar").hidden=!on; if(on){ ui.tab="play"; const m=MARKS.find(x=>x[0]==="tiles"); $("mark2").innerHTML=m?markSvg(m):""; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
+function setTv(on){ document.body.classList.toggle("tv",on); $("tvbar").hidden=!on; if(on){ ui.tab="play"; $("mark2").innerHTML=BRAND_SVG; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
   else { try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} }
   render(); scrollTo(0,0); if(on){ const b=document.querySelector("#view-play .play"); if(b) b.focus(); } else { const b=$("tvbtn"); if(b) b.focus(); } }
 function spatial(dir){ const btns=[...document.querySelectorAll("#view-play .play")]; if(!btns.length) return; const cur=btns.indexOf(document.activeElement); if(cur<0){ btns[0].focus(); return; }
@@ -1058,21 +1058,19 @@ document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElemen
 setInterval(()=>{ const el=$("s-clock"); if(!el) return; const ms=nextEnd-Date.now(); if(!nextEnd||ms<=0){ if(el.textContent) el.textContent=""; return; }
   const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3), pad=n=>String(n).padStart(2,"0");
   el.innerHTML=`Next to end: ${esc(nextEndTitle)} · <b>${d?d+"d ":""}${pad(h)}:${pad(m)}:${pad(s)}</b>`; },1000);
-let openedFrom=null, look={skin:"cinema",mark:"tiles"}, lookOpen=false, welcomeOn=false;
-try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string"&&typeof l.mark==="string") look={skin:l.skin,mark:l.mark,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
+let openedFrom=null, look={skin:"cinema"}, lookOpen=false, welcomeOn=false;
+try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string") look={skin:l.skin,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
 /* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once. Since 21 Dec 2026 it is the only look. */
 try{ if(!localStorage.getItem("fgr-look-v3")){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); localStorage.setItem("fgr-look-v3","1"); localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 try{ if(!localStorage.getItem("fgr-look-v2")){ if(look.skin==="strike"||look.skin==="console"){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); } localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 /* Simple view keeps Spot (live drops, all offers), Loot (your stores) and Win (your library); these sections wait in Detailed */
 const SIMPLE_OFF=["releases","deals","stats","devices","clips"];
 const SKINS=[["cinema","Cinema","Quiet, rounded panels so the game art leads. Orange only for the main action."]];   /* one look since 21 Dec 2026: Console, Strike, Neon, Keycap and HUD were retired */
-const MARKS=[["catch", "Catch and play", "<path d=\"M14 31v11a8 8 0 0 0 8 8h20a8 8 0 0 0 8-8V31\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M26 13.5v21a2 2 0 0 0 3 1.7l17.5-10.5a2 2 0 0 0 0-3.4L29 11.8a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["radar", "Radar play", "<path d=\"M38.2 12.9A20 20 0 1 0 51.1 25.8\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5.5\" stroke-linecap=\"round\"/><circle cx=\"47.5\" cy=\"16.5\" r=\"5\" fill=\"#55E0A0\"/><path d=\"M26.5 23.6v16.8a2 2 0 0 0 3 1.7l14-8.4a2 2 0 0 0 0-3.4l-14-8.4a2 2 0 0 0-3 1.7z\" fill=\"#FF5A2C\"/>"], ["tiles", "Four into one", "<g transform=\"rotate(45 32 35)\"><rect x=\"34\" y=\"20\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"17\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\"/><rect x=\"34\" y=\"37\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#EEF1F5\" opacity=\".55\"/><rect x=\"11\" y=\"14\" width=\"13\" height=\"13\" rx=\"2.5\" fill=\"#FF5A2C\"/></g>"], ["apex", "Apex", "<path d=\"M15 47l17-14 17 14\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 31l17-14 17 14\" fill=\"none\" stroke=\"#FF5A2C\" stroke-width=\"6.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"], ["bolt", "Bolt core", "<path d=\"M32 9.5l19.5 11.2v22.6L32 54.5 12.5 43.3V20.7z\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linejoin=\"round\"/><path d=\"M36 15L21.5 35H30l-2.5 14L42.5 29H34z\" fill=\"#FF5A2C\" stroke=\"#FF5A2C\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>"], ["dpad", "D-pad", "<path d=\"M26 13h12v13h13v12H38v13H26V38H13V26h13z\" fill=\"#EEF1F5\" stroke=\"#EEF1F5\" stroke-width=\"4\" stroke-linejoin=\"round\"/><rect x=\"26\" y=\"26\" width=\"12\" height=\"12\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["lock", "Target lock", "<circle cx=\"32\" cy=\"32\" r=\"16\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"4.5\"/><path d=\"M32 8v11M32 45v11M8 32h11M45 32h11\" stroke=\"#EEF1F5\" stroke-width=\"4.5\" stroke-linecap=\"round\"/><rect x=\"26.5\" y=\"26.5\" width=\"11\" height=\"11\" rx=\"2\" transform=\"rotate(45 32 32)\" fill=\"#FF5A2C\"/>"], ["crate", "Loot crate", "<path d=\"M32 8l19 10-19 10-19-10z\" fill=\"#FF5A2C\"/><path d=\"M12 27l17 9v19l-17-9z\" fill=\"#EEF1F5\"/><path d=\"M52 27l-17 9v19l17-9z\" fill=\"#EEF1F5\" opacity=\".6\"/>"], ["rush", "Rush", "<path d=\"M9 22h13M6 32h13M9 42h13\" stroke=\"#EEF1F5\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M28 16.5v31a2.5 2.5 0 0 0 3.8 2.1l25-15.5a2.5 2.5 0 0 0 0-4.2l-25-15.5a2.5 2.5 0 0 0-3.8 2.1z\" fill=\"#FF5A2C\"/>"]];
-const MTILE="<rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#11141A\" stroke=\"#3A4250\" stroke-width=\"2\"/>";
-const markSvg=m=>`<svg viewBox="0 0 64 64" aria-hidden="true">${MTILE}${m[2]}</svg>`;
+const BRAND_SVG=`<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="26" fill="#161b26" stroke="#2c3445" stroke-width="2"/><path d="M28 44V28h16M76 28h16v16M92 76v16H76M44 92H28V76" fill="none" stroke="#6fd6ff" stroke-width="7" stroke-linecap="square"/><path d="M60 40l20 11v22L60 84 40 73V51z" fill="#ff5a2c"/><path d="M40 51l20 11 20-11M60 62v22" fill="none" stroke="#160700" stroke-width="4"/></svg>`;
 const darkMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
 const themeNow=()=>look.theme==="light"||look.theme==="dark"?look.theme:(darkMq&&!darkMq.matches?"light":"dark");
 if(darkMq&&darkMq.addEventListener) darkMq.addEventListener("change",()=>{ if(look.theme!=="light"&&look.theme!=="dark") applyLook(); });
-function applyLook(){ look.mark="tiles"; document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const m=MARKS.find(x=>x[0]===look.mark); const el=$("mark"); if(el) el.innerHTML=m?markSvg(m):"<i></i>"; }
+function applyLook(){ document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const el=$("mark"); if(el&&!el.firstChild) el.innerHTML=BRAND_SVG; }
 function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookOpen; const b=$("lookbtn"); if(b) b.setAttribute("aria-expanded",String(lookOpen)); if(!lookOpen){ if(el.innerHTML) el.innerHTML=""; return; }
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Look</h2><button class="btn ghost slim" data-act="look">Close</button></div>
     <span class="lbl">Colours</span>
@@ -2338,7 +2336,7 @@ async function appAct(a,d){
   if(a==="hubpick"){ hubPick=d.v; render(); return; }
   if(a==="lootall"){ $("collect").click(); return; }
   if(a==="deck-open"){ document.body.classList.toggle("deckopen"); render(); return; }
-  if(a==="skin"||a==="mark"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
+  if(a==="skin"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
   if(a==="lfilters"){ const open=$("lfilters").classList.toggle("open"); $("lfbtn").setAttribute("aria-expanded",String(open)); $("lfbtn").textContent=open?"Hide filters ▴":"Filters ▾"; return; }
   if(a==="walk-later"){ try{ localStorage.setItem("slw-walk-later",String(Date.now()+7*864e5)); }catch(e){} render(); return; }
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
@@ -2447,8 +2445,9 @@ async function start(){
   }catch(e){}
 }
 document.querySelectorAll("#tabs .tab").forEach(t=>{ const v=$("view-"+t.dataset.tab); t.setAttribute("aria-controls","view-"+t.dataset.tab); if(v){ v.setAttribute("role","tabpanel"); v.setAttribute("aria-labelledby",t.id); } });
-{ const TI={live:"crate",play:"catch",library:"radar",releases:"rush",deals:"bolt",sources:"lock",stats:"apex",devices:"dpad"}, CLIPMARK=["clip","Clips","<rect x=\"12\" y=\"19\" width=\"40\" height=\"26\" rx=\"5\" fill=\"none\" stroke=\"#EEF1F5\" stroke-width=\"5\"/><circle cx=\"32\" cy=\"32\" r=\"6.5\" fill=\"#FF6A1A\"/>"];
-  document.querySelectorAll("#tabs .tab").forEach((t,i)=>{ const m=t.dataset.tab==="clips"?CLIPMARK:MARKS.find(x=>x[0]===TI[t.dataset.tab]); t.insertAdjacentHTML("afterbegin",`<span class="tk" aria-hidden="true">${i+1}</span><span class="ti" aria-hidden="true">${m?markSvg(m):""}</span>`); t.setAttribute("aria-keyshortcuts",String(i+1)); }); }
+{ const RAIL={live:"M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8",library:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",releases:"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6",deals:"M3 12l9-9h8v8l-9 9zM15.5 8.5h.01",
+    sources:"M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z",stats:"M4 20V10M10 20V4M16 20v-7M22 20H2",play:"M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z",clips:"M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5",devices:"M6 9h12a4 4 0 014 4v1a3 3 0 01-5 2l-2-2H9l-2 2a3 3 0 01-5-2v-1a4 4 0 014-4zM8 12v3M6.5 13.5h3"};
+  document.querySelectorAll("#tabs .tab").forEach((t,i)=>{ const d=RAIL[t.dataset.tab]||""; t.insertAdjacentHTML("afterbegin",`<span class="tk" aria-hidden="true">${i+1}</span><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`); t.setAttribute("aria-keyshortcuts",String(i+1)); }); }
 Object.assign(ui,{dsort:"DealRating",dstore:"all",dmax:"any",daaa:false,down:true,dbig:true});
 for(const [id,k] of [["dstore","dstore"],["dsort","dsort"],["dmax","dmax"]]) $(id).addEventListener("change",e=>{ ui[k]=e.target.value; loadDeals(true); });
 document.addEventListener("submit",e=>{ if(e.target.id!=="pwform") return; e.preventDefault(); const v=Number(String($("pwtarget").value).replace(",",".").replace(/[^0-9.]/g,"")); if(!isFinite(v)||String($("pwtarget").value).trim()===""){ toast("Type a price, for example 9.99"); return; }
