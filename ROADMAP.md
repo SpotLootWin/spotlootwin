@@ -19,6 +19,7 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 |---|---|
 | Free-games list | Built by GitHub Actions every few hours from Epic, GamerPower, LootScraper, GOG, Xbox Wire and the PlayStation Blog. Fails loudly if a source goes quiet for a day |
 | Windows app | Installer from GitHub Releases, updates itself. Cinema look, Spot / Loot / Win menu, Simple and Detailed views, hover trailers |
+| Background mode | Starts with Windows straight into the tray (switch in the tray menu). Looks at the free-games list every hour and right after the PC wakes; autopilot, store checks and save backups run from there with no window open |
 | Store sign-in and libraries | Inside the app: a SpotLootWin window per store, libraries read in the background (Steam, GOG, Epic, itch.io, IndieGala, Stove and more) |
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
 | Autopilot | Epic and GOG, off until switched on. Runs when a new game is spotted and once a day at 20:43, then writes the loot report. Captchas come back as "Needs you" |
@@ -43,3 +44,6 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 - Clicking anything on Steam for you.
 - Any server or account of ours.
 - Paid keys, gambling-style "free" offers and casino apps in the free lists.
+- Downloading or updating games in the background on its own. Installs start only when you press Install.
+- A Windows service or anything that runs as administrator. SpotLootWin runs as you, in the tray.
+- Unattended AI clicking or captcha solving.
