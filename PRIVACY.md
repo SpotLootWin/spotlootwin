@@ -10,7 +10,8 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 
 - your choices in the app: games you marked, statuses, favourites, favourite genres, filters, look, price watches, stores you added, the 18+ PIN setting;
 - in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
-- if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC.
+- if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC;
+- in the SpotLootWin app for Windows, only if you turn on "Remember store passwords" in its tray menu (it is off until you do): the game-store sign-ins (user name and password) you typed into a SpotLootWin sign-in window and chose to save, so the app can fill them in on that store's own sign-in page after a Windows Hello check (PIN, fingerprint or face). Each password is encrypted by Windows for your Windows account, kept in `sign-ins.json` in the app's folder, never sent anywhere, and only ever filled into its own store's page. Turning the setting off forgets them all.
 
 You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
 
@@ -26,14 +27,14 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 
 ## What SpotLootWin never does
 
-- It never reads, stores or fills in a password. Sign-in happens on the store's own page.
+- It never sends a password anywhere, and never reads the passwords of your browser. Sign-in happens on the store's own page; the Windows app only fills in the sign-ins you chose to keep in it (see above), and never on any other site.
 - It never collects a game for you. You press the store's own button.
 - It never uploads your clips or posts for you.
 - It shows no ads and sells nothing.
 
 ## The Connector's permissions
 
-- *Cookies*: to see whether a store's sign-in cookie exists. Their contents are not sent anywhere.
+- *Cookies*: to see whether a store's sign-in cookie exists. When you press Start in the SpotLootWin app for Windows to sign in through Chrome, also to hand each store's own sign-in cookies, once you are signed in to it in Chrome, to that app on the same PC (over 127.0.0.1, with a one-time key the app made), so the app is signed in too. They are not sent anywhere else, and no password is ever read: Chrome keeps your passwords.
 - *Tabs and scripting*: to open a store page and read from it whether you are signed in and which games you own.
 - *Storage*: to keep the results on your device.
 - *Notifications and alarms*: to tell you about a new free game.
