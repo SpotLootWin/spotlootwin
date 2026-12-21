@@ -1,7 +1,7 @@
 {
   "name": "spotlootwin-desktop",
   "productName": "SpotLootWin",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "SpotLootWin for Windows: free games finder and game launcher in one window.",
   "license": "GPL-3.0-only",
   "author": "SpotLootWin",
@@ -11,7 +11,7 @@
   "scripts": {
     "prepare-files": "node copy-app.mjs",
     "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs"
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -34,7 +34,6 @@
       "store-host.js",
       "autopilot.js",
       "claimers.js",
-      "saves.js",
       "passwords.js",
       "signin-preload.js",
       "chrome-signin.js",

@@ -58,7 +58,7 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.keyboard.press("1"); await page.waitForTimeout(300);
   check(await page.$$eval("#live .card", l => l.length) > 0, `${scheme}: free games are listed`);
   await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
-  check(await page.$eval("#run", e => !e.hidden && /Claim run/.test(e.textContent)), `${scheme}: the claim run opens`);
+  check(await page.$eval("#run", e => !e.hidden && /Loot run/.test(e.textContent)), `${scheme}: the loot run opens`);
   await page.evaluate(() => { ui.run = false; render(); });
   await page.click("#live .card .cover, #live .card"); await page.waitForTimeout(500);
   check(await page.$$eval(".x", l => l.some(e => e.offsetParent)), `${scheme}: a game's details open`);
@@ -66,6 +66,10 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.keyboard.press("2"); await page.waitForTimeout(400);
   check(await page.$$eval("#pgrid .lcard", l => l.length) >= 3, `${scheme}: library games are shown`);
   check(await page.evaluate(() => playEntries().some(g => g.alts && g.alts.length)), `${scheme}: a game owned in two stores is one card`);
+  await page.evaluate(() => { ui.tab = "play"; render(); }); await page.waitForTimeout(300); await page.click("#pgrid .lcard .cover"); await page.waitForTimeout(400);
+  check(await page.evaluate(() => { const v = document.getElementById("gameveil"); return !v.hidden && /Where you own it/.test(v.textContent); }), `${scheme}: a library game opens its game page`);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  check(await page.evaluate(() => document.getElementById("gameveil").hidden), `${scheme}: Escape closes the game page`);
   // "Hidden" must mean hidden: a store switched off, a game marked "not for me" and one marked "not available" may not appear in any list.
   const leak = await page.evaluate(async () => {
     const now = Date.now(), t = collectTargets(now), a = t[0], b = t[1]; if (!a || !b) return ["no offers to test with"];
@@ -169,8 +173,9 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(/12 games backed up 2 h ago/.test(await page.$eval("#railstores", e => e.textContent).catch(() => "")), "app: the rail shows the last save backup");
   await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
   check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
-  await page.click('[data-act="ap-agree"]'); await page.waitForTimeout(250);
-  check(/Autopilot/.test(await page.$eval('[data-act="ap-toggle"][data-v="Epic Games"]', e => e.textContent)), "app: the store shows Autopilot after consent");
+  check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");
+  await page.click("#apok"); await page.waitForTimeout(150); await page.click('[data-act="ap-agree"]'); await page.waitForTimeout(250);
+  check(await page.$eval('.apseg [data-v="Epic Games"]:nth-child(2)', e => e.getAttribute("aria-pressed") === "true" && /Autopilot/.test(e.textContent)), "app: the store shows Autopilot after consent");
   const live = await page.evaluate(() => { const o = offers.find(x => x.kind === "game" && isLive(x, Date.now()) && !owned(x)); return o ? { id: o.id, title: o.title, store: o.store } : null; });
   if (live) {
     await page.evaluate(o => window.__push({ on: { "Epic Games": true }, can: ["GOG", "Epic Games"], never: ["Steam"], rules: {}, running: false, next: Date.now() + 36e5,
