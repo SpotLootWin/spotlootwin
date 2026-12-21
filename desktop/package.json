@@ -10,7 +10,7 @@
   "private": true,
   "scripts": {
     "prepare-files": "node copy-app.mjs",
-    "dist": "node copy-app.mjs && electron-builder --win nsis --publish never",
+    "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
     "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs"
   },
   "dependencies": {
@@ -60,8 +60,6 @@
       "allowToChangeInstallationDirectory": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "installerHeader": "build/installerHeader.bmp",
       "include": "build/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

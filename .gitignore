@@ -7,3 +7,4 @@ data/announce.json
 desktop/node_modules/
 desktop/app-files/
 desktop/dist/
+desktop/build/installer/

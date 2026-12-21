@@ -1,44 +1,148 @@
 <!doctype html>
-<!-- Installer artwork for SpotLootWin. render-art.mjs screenshots each element with data-out into desktop/build. -->
+<!-- Installer artwork for SpotLootWin. render-art.mjs screenshots every [data-page] card at each Windows display
+     scale and crops every [data-btn] out of it, then writes desktop/build/installer/*.bmp and slw-art.nsh.
+     Rules: each card is 640x400 and every button's left, top, width and height is a multiple of 4, so the
+     pictures line up to the pixel at 125%, 150% and 175% too. Text that changes per release stays out of here. -->
 <meta charset="utf-8">
 <style>
 @font-face { font-family: Chakra; src: url(../../fonts/chakra-petch-latin-700-normal.woff2); font-weight: 700; }
 @font-face { font-family: Chakra; src: url(../../fonts/chakra-petch-latin-600-normal.woff2); font-weight: 600; }
+@font-face { font-family: Barlow; src: url(../../fonts/barlow-latin-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: Barlow; src: url(../../fonts/barlow-latin-500-normal.woff2); font-weight: 500; }
+@font-face { font-family: Barlow; src: url(../../fonts/barlow-latin-600-normal.woff2); font-weight: 600; }
 @font-face { font-family: Mono; src: url(../../fonts/jetbrains-mono-latin-700-normal.woff2); font-weight: 700; }
-:root { --bg:#11141c; --ink:#eef1f6; --muted:#8d97aa; --ice:#6fd6ff; --loot:#ff5a2c; --win:#55e0a0; }
+:root { --bg:#0d1017; --ink:#f1f4f9; --muted:#97a1b5; --dim:#5f6a7f; --ice:#6fd6ff; --loot:#ff5a2c; --win:#55e0a0; --line:#262d3b; }
 * { box-sizing: border-box; margin: 0; }
-body { background: #333; padding: 20px; display: flex; gap: 20px; align-items: flex-start; font-family: Chakra; }
-.art { position: relative; overflow: hidden; background: var(--bg); color: var(--ink); }
-/* No fine stripes or small type: Windows shrinks this picture and fine detail turns into moiré.
-   Welcome / finish sidebar: 164x314 at 96 dpi, drawn at 2x so it stays sharp on high-DPI screens */
-.side { width: 328px; height: 628px;
-  background: radial-gradient(120% 55% at 50% 28%, #1e2c40 0%, transparent 70%), radial-gradient(100% 35% at 50% 100%, #ff5a2c26 0%, transparent 75%), linear-gradient(180deg, #151a25, #0b0d13); }
-.side .icon { position: absolute; left: 74px; top: 92px; width: 180px; height: 180px; filter: drop-shadow(0 18px 30px #000a); }
-.side .words { position: absolute; left: 0; right: 0; top: 314px; text-align: center; font-weight: 700; font-size: 54px; line-height: 1.04; letter-spacing: .5px; text-transform: uppercase; }
-.side .words span { display: block; }
-.side .words small { font-size: 26px; color: var(--muted); letter-spacing: 2px; margin-left: 8px; }
-.side .rule { position: absolute; left: 104px; right: 104px; bottom: 84px; height: 6px; border-radius: 2px;
-  background: linear-gradient(90deg, var(--ice) 0 33%, var(--loot) 33% 66%, var(--win) 66%); }
-.side .tag { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font: 700 22px Mono; line-height: 1.25; letter-spacing: 2px; color: var(--muted); }
-/* Header picture on the right of the inner pages: 150x57 at 96 dpi, drawn at 2x */
-.head { width: 300px; height: 114px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-right: 20px; }
-.head .icon { width: 70px; height: 70px; }
-.head .wm { font-weight: 700; font-size: 30px; letter-spacing: .3px; }
+body { background: #333; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; width: 1340px; font-family: Barlow; -webkit-font-smoothing: antialiased; }
+.card { position: relative; overflow: hidden; width: 640px; height: 400px; color: var(--ink);
+  background: radial-gradient(70% 90% at 104% 108%, #ff5a2c2e 0%, transparent 62%),
+              radial-gradient(55% 75% at -6% -10%, #6fd6ff1f 0%, transparent 60%),
+              linear-gradient(160deg, #121621 0%, var(--bg) 60%); }
+.card.center { text-align: center; }
 .ice { color: var(--ice); } .loot { color: var(--loot); } .win { color: var(--win); }
 svg { display: block; width: 100%; height: 100%; }
-</style>
-<template id="icon"><svg viewBox="0 0 120 120"><rect width="120" height="120" rx="26" fill="#11141c" stroke="#262d3b" stroke-width="1.5"/><path d="M28 44V28h16M76 28h16v16M92 76v16H76M44 92H28V76" fill="none" stroke="#6fd6ff" stroke-width="7" stroke-linecap="square"/><path d="M60 40l20 11v22L60 84 40 73V51z" fill="#ff5a2c"/><path d="M40 51l20 11 20-11M60 62v22" fill="none" stroke="#160700" stroke-width="4"/></svg></template>
 
-<div class="art side" data-out="installerSidebar">
-  <div class="icon" data-icon></div>
-  <div class="words"><span class="ice">Spot</span><span class="loot">Loot</span><span class="win">Win</span></div>
-  <div class="rule"></div>
-  <div class="tag">FREE GAMES<br>ONE LIBRARY</div>
+/* Brand mark, top left */
+.brand { position: absolute; left: 32px; top: 26px; display: flex; align-items: center; gap: 10px; font: 700 17px Chakra; letter-spacing: .2px; }
+.brand .icon { width: 30px; height: 30px; }
+/* Close cross, top right */
+[data-btn=close] { position: absolute; left: 600px; top: 8px; width: 32px; height: 32px; display: grid; place-items: center; }
+[data-btn=close] svg { width: 12px; height: 12px; }
+
+h1 { font: 700 34px/1.08 Chakra; letter-spacing: -.2px; }
+.lead { font-size: 15.5px; line-height: 1.5; color: var(--muted); }
+.left h1 { position: absolute; left: 32px; top: 92px; width: 330px; }
+.left .lead { position: absolute; left: 32px; top: 176px; width: 312px; }
+.center h1 { font-size: 28px; position: absolute; left: 0; right: 0; }
+.center .lead { position: absolute; left: 100px; right: 100px; }
+
+.btn { position: absolute; display: grid; place-items: center; border-radius: 10px; font: 600 16.5px Barlow; letter-spacing: .2px; }
+.btn.primary { background: linear-gradient(180deg, #ff6a3d, #f24f22); color: #fff; box-shadow: 0 8px 22px -8px #ff5a2c99, inset 0 1px 0 #ffffff33; }
+.btn.danger { background: linear-gradient(180deg, #f2555a, #d83b41); color: #fff; box-shadow: 0 8px 22px -8px #e5484d88, inset 0 1px 0 #ffffff2e; }
+.btn.ghost { background: #ffffff0a; color: var(--ink); box-shadow: inset 0 0 0 1px #313a4c; }
+.note { position: absolute; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.note b { color: var(--muted); font-weight: 500; }
+
+/* Showcase on the right of the welcome cards: three free games, the front one in the reticle */
+.show { position: absolute; left: 372px; top: 52px; width: 260px; height: 320px; }
+.game { position: absolute; width: 132px; height: 176px; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 40px -12px #000c, inset 0 0 0 1px #ffffff14; }
+.game::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, #0009); }
+.game i { position: absolute; border-radius: 50%; }
+.g1 { left: 6px; top: 46px; transform: rotate(-10deg); background: linear-gradient(150deg, #5b4bd6, #251a5c); opacity: .85; }
+.g1 i { width: 120px; height: 120px; left: -20px; top: 70px; background: #8f7dff55; }
+.g2 { left: 118px; top: 30px; transform: rotate(9deg); background: linear-gradient(150deg, #1fb6a6, #0c3a43); opacity: .9; }
+.g2 i { width: 90px; height: 90px; left: 50px; top: -10px; background: #7ff5e255; }
+.g3 { left: 62px; top: 84px; width: 140px; height: 186px; background: linear-gradient(160deg, #ff8a3c, #c2261f 55%, #4a0d1a); }
+.g3 i { width: 150px; height: 150px; left: -30px; top: 80px; background: #ffd36b40; }
+.g3 .peak { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(135deg, transparent 40%, #2a0610cc 40.5%), linear-gradient(225deg, transparent 45%, #3a0a16 45.5%); }
+.g3 .title { position: absolute; left: 12px; bottom: 12px; z-index: 2; font: 700 13px Chakra; letter-spacing: .4px; color: #fff; }
+.g3 .title small { display: block; font: 600 10.5px Barlow; color: #ffd9c9; letter-spacing: .3px; }
+.tag { position: absolute; left: 150px; top: 64px; z-index: 3; padding: 5px 10px; border-radius: 8px; transform: rotate(6deg); background: var(--win); color: #062616; font: 700 13px Mono; letter-spacing: 1px; box-shadow: 0 8px 18px -6px #000c; }
+.reticle { position: absolute; left: 44px; top: 66px; width: 176px; height: 222px; }
+.reticle b { position: absolute; width: 26px; height: 26px; border: 4px solid var(--ice); filter: drop-shadow(0 0 8px #6fd6ff88); }
+.reticle b:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.reticle b:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.reticle b:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+.reticle b:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.show.quiet { opacity: .45; filter: saturate(.55); }
+
+/* Big icon for the centred cards */
+.hero { position: absolute; left: 272px; top: 56px; width: 96px; height: 96px; }
+.hero::before { content: ""; position: absolute; inset: -40px; border-radius: 50%; background: radial-gradient(closest-side, #ff5a2c40, transparent); }
+.hero .icon { position: relative; width: 96px; height: 96px; filter: drop-shadow(0 14px 26px #000b); }
+.hero .badge { position: absolute; right: -10px; bottom: -10px; width: 36px; height: 36px; border-radius: 50%; background: var(--win); box-shadow: 0 0 0 4px var(--bg), 0 6px 16px -4px #000; display: grid; place-items: center; }
+.hero .badge svg { width: 18px; height: 18px; }
+.hero .badge.out { background: #3a4357; }
+.track { position: absolute; left: 140px; top: 276px; width: 360px; height: 6px; border-radius: 3px; background: #1c2230; }
+.motto { position: absolute; left: 0; right: 0; top: 330px; font: 700 11.5px Mono; letter-spacing: 2.5px; color: var(--dim); }
+</style>
+<template id="icon"><svg viewBox="0 0 120 120"><rect width="120" height="120" rx="26" fill="#161b26" stroke="#2c3445" stroke-width="2"/><path d="M28 44V28h16M76 28h16v16M92 76v16H76M44 92H28V76" fill="none" stroke="#6fd6ff" stroke-width="7" stroke-linecap="square"/><path d="M60 40l20 11v22L60 84 40 73V51z" fill="#ff5a2c"/><path d="M40 51l20 11 20-11M60 62v22" fill="none" stroke="#160700" stroke-width="4"/></svg></template>
+<template id="x"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#8a94a8" stroke-width="1.6" stroke-linecap="round"/></svg></template>
+<template id="check"><svg viewBox="0 0 18 18"><path d="M3.5 9.5l3.5 3.5 7.5-8" fill="none" stroke="#062616" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></template>
+<template id="minus"><svg viewBox="0 0 18 18"><path d="M4 9h10" stroke="#e7ebf2" stroke-width="2.6" stroke-linecap="round"/></svg></template>
+<template id="brand"><div class="icon" data-icon></div><span><span class="ice">Spot</span><span class="loot">Loot</span><span class="win">Win</span></span></template>
+<template id="show"><div class="game g1"><i></i></div><div class="game g2"><i></i></div>
+  <div class="game g3"><i></i><div class="peak"></div><div class="title">STARFALL RUN<small>Free to keep</small></div></div>
+  <div class="reticle"><b></b><b></b><b></b><b></b></div><div class="tag">FREE</div></template>
+
+<!-- Installer: 1 welcome -->
+<div class="card left" data-page="welcome">
+  <div class="brand" data-brand></div>
+  <div data-btn="close" data-x></div>
+  <h1>Free games,<br>spotted <span class="loot">and kept.</span></h1>
+  <p class="lead">Finds games that are free to keep, helps you add them to your store accounts, and puts every game you own in one library.</p>
+  <div class="btn primary" data-btn="install" style="left:32px;top:296px;width:168px;height:48px">Install</div>
+  <div class="note" style="left:216px;top:300px"><b>Installs just for you</b><br>About a minute, no admin rights</div>
+  <div class="show" data-show></div>
 </div>
-<div class="art head" data-out="installerHeader">
-  <div class="icon" data-icon></div>
-  <div class="wm"><span class="ice">Spot</span><span class="loot">Loot</span><span class="win">Win</span></div>
+
+<!-- Installer: 2 progress (the bar itself is drawn by Windows on top of .track) -->
+<div class="card center" data-page="progress">
+  <div class="hero"><div class="icon" data-icon></div></div>
+  <h1 style="top:184px">Installing SpotLootWin</h1>
+  <p class="lead" style="top:226px">Setting it up just for you. This takes about a minute.</p>
+  <div class="track" data-bar></div>
+  <div class="motto"><span class="ice">SPOT IT</span> &nbsp;·&nbsp; <span class="loot">LOOT IT</span> &nbsp;·&nbsp; <span class="win">WIN IT</span></div>
 </div>
+
+<!-- Installer: 3 finished -->
+<div class="card center" data-page="finish">
+  <div class="hero"><div class="icon" data-icon></div><div class="badge" data-check></div></div>
+  <h1 style="top:180px">You're all set</h1>
+  <p class="lead" style="top:222px">SpotLootWin is in your Start menu and on your desktop. Close its window and it keeps running by the clock, ready to tell you when a new game is free.</p>
+  <div class="btn primary" data-btn="open" style="left:148px;top:308px;width:208px;height:48px">Open SpotLootWin</div>
+  <div class="btn ghost" data-btn="done" style="left:368px;top:308px;width:124px;height:48px">Close</div>
+</div>
+
+<!-- Uninstaller: 1 confirm -->
+<div class="card left" data-page="unwelcome">
+  <div class="brand" data-brand></div>
+  <div data-btn="close" data-x></div>
+  <h1>Remove<br>SpotLootWin?</h1>
+  <p class="lead">This removes the app from this PC. Your library, settings and store sign-ins stay, so installing again picks up where you left off.</p>
+  <div class="btn danger" data-btn="remove" style="left:32px;top:296px;width:148px;height:48px">Remove</div>
+  <div class="btn ghost" data-btn="keep" style="left:192px;top:296px;width:136px;height:48px">Keep it</div>
+  <div class="show quiet" data-show></div>
+</div>
+
+<!-- Uninstaller: 2 progress -->
+<div class="card center" data-page="unprogress">
+  <div class="hero"><div class="icon" data-icon></div></div>
+  <h1 style="top:184px">Removing SpotLootWin</h1>
+  <p class="lead" style="top:226px">Your games, library and settings stay in your user folder.</p>
+  <div class="track" data-bar></div>
+</div>
+
+<!-- Uninstaller: 3 done -->
+<div class="card center" data-page="unfinish">
+  <div class="hero"><div class="icon" data-icon></div><div class="badge out" data-minus></div></div>
+  <h1 style="top:180px">SpotLootWin was removed</h1>
+  <p class="lead" style="top:222px">Thanks for trying it. Your library and settings are still in your user folder if you come back.</p>
+  <div class="btn ghost" data-btn="done" style="left:256px;top:308px;width:128px;height:48px">Close</div>
+</div>
+
 <script>
-for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML = document.getElementById("icon").innerHTML;
+const fill = (sel, id) => { for (const el of document.querySelectorAll(sel)) el.innerHTML = document.getElementById(id).innerHTML; };
+fill("[data-brand]", "brand"); fill("[data-show]", "show"); fill("[data-x]", "x"); fill("[data-check]", "check"); fill("[data-minus]", "minus");
+fill("[data-icon]", "icon");
 </script>
