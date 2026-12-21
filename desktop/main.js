@@ -2,21 +2,23 @@
 // It starts the PC helper (serve.ps1) hidden, shows the page in its own window, keeps the free-games list fresh,
 // sits in the tray so new-game messages keep coming, and installs new versions from GitHub Releases.
 // It also checks the store sign-ins and reads the store libraries itself, in a hidden browser of its own (store-host.js),
-// so the Chrome Connector is no longer needed for that. Nothing here reads or stores a password.
+// so the Chrome Connector is no longer needed for that. Its sign-in windows fill in the store sign-ins the app keeps,
+// taken once from Chrome's passwords or saved when typed (passwords.js), since Chrome's own filling cannot reach them.
 "use strict";
 const electron = require("electron");
-const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain } = electron;
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain, safeStorage } = electron;
 const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createStoreHost } = require("./store-host.js");
+const passwords = require("./passwords.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, autofill = null, vault = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -82,7 +84,11 @@ async function refreshLists() {
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
 async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
-    appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE });
+    appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
+    signinPreload: path.join(__dirname, "signin-preload.js") });
+  vault = passwords.createVault(path.join(app.getPath("userData"), "sign-ins.json"), passwords.electronCrypto(safeStorage));
+  autofill = passwords.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => stores.isSignIn(wc), windowOf: wc => BrowserWindow.fromWebContents(wc),
+    home: app.getPath("home"), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore" }).unref() });
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);
@@ -122,11 +128,21 @@ function createTray() {
   tray.setToolTip("SpotLootWin");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SpotLootWin", click: show },
+    { label: "Fill store sign-ins from Chrome's passwords…", click: () => autofill && autofill.importFromChrome({}) },
+    { label: "Forget saved store sign-ins", click: forgetSignIns },
     { label: "Check for a new version", click: () => checkUpdates(true) },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on("click", show);
+}
+
+async function forgetSignIns() {
+  if (!vault) return;
+  const n = vault.count();
+  if (!n) { dialog.showMessageBox({ message: "SpotLootWin has no store sign-ins saved." }).catch(() => {}); return; }
+  const r = await dialog.showMessageBox({ type: "warning", message: `Forget ${n} saved store sign-in${n === 1 ? "" : "s"}?`, detail: "For: " + vault.sites().join(", ") + ".\n\nYou stay signed in to the stores; SpotLootWin just stops filling in these passwords.", buttons: ["Forget them", "Cancel"], defaultId: 1, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+  if (r.response === 0) vault.forgetAll();
 }
 
 function checkUpdates(asked) {

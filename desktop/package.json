@@ -11,7 +11,7 @@
   "scripts": {
     "prepare-files": "node copy-app.mjs",
     "dist": "node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs"
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -32,6 +32,8 @@
       "main.js",
       "preload.js",
       "store-host.js",
+      "passwords.js",
+      "signin-preload.js",
       "package.json"
     ],
     "extraResources": [
