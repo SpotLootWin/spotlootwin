@@ -17,8 +17,11 @@ const claimers = require("./claimers.js");
 const { createSaves } = require("./saves.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
+const background = require("./background.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
+let HIDDEN = false;                                  // started by Windows at sign-in: tray only, no window
+let bg = null;                                       // "Start with Windows" (background.js)
 const STARTED = Date.now();
 let shownAt = 0;                                     // when the page had loaded: start-up time, checked by the smoke test
 // GitHub's Windows machines are slower than a gaming PC: the smoke test fails if the page takes longer than this to load.
@@ -265,7 +268,7 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE, backgroundColor: "#0b0c10",
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE && !HIDDEN, backgroundColor: "#0b0c10",
     title: "SpotLootWin", icon: path.join(bundled(), "icons", "icon-512.png"), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, "preload.js") }
   });
@@ -300,6 +303,7 @@ function createTray() {
     { label: "Forget saved store passwords", click: forgetSignIns },
     { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
     { label: "Loot now (autopilot)", click: () => { if (autopilot) autopilot.run("manual"); } },
+    { label: "Start with Windows (in the tray)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
@@ -399,6 +403,7 @@ else {
   app.setAppUserModelId("io.github.spotlootwin");   // needed for Windows notifications
   app.whenReady().then(async () => {
     try {
+      HIDDEN = !SMOKE && background.startedHidden(process.argv, app.getLoginItemSettings({ args: [background.HIDDEN_ARG] }));
       syncFiles();
       await startHelper();
       await startStores();
@@ -406,13 +411,17 @@ else {
       await createWindow();
       shownAt = Date.now();
       if (SMOKE) return smoke();
+      bg = background.createBackground({ app, packaged: app.isPackaged, file: path.join(app.getPath("userData"), "background.json") });
       createTray();
+      if (bg.firstTime && app.isPackaged) notice("SpotLootWin starts with Windows", "It waits in the tray and looks for free games in the background. To stop that, right-click its tray icon and untick Start with Windows.");
       saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
         run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
       saves.schedule();
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       refreshLists();
-      setInterval(refreshLists, 3 * 3600 * 1000);
+      setInterval(refreshLists, background.REFRESH_MS);
+      // After sleep: fresh lists, the daily catch-up if it was missed, and a new-version check.
+      background.onWake(electron.powerMonitor, () => { refreshLists(); if (autopilot) autopilot.schedule(); checkUpdates(false); });
       setTimeout(() => checkUpdates(false), 15000);
       setInterval(() => checkUpdates(false), 6 * 3600 * 1000);
     } catch (e) {
