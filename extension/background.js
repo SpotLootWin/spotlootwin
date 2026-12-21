@@ -518,7 +518,8 @@ export async function artLookup(batch = 30) {
   for (const k of Object.keys(art)) if (!art[k] && now() - (tried[k] || 0) > 7 * 864e5) delete art[k];   // the matching got better: look again for the ones not found before
   const want = [];
   for (const st of Object.keys(lib)) if (st !== "Steam" && lib[st] && Array.isArray(lib[st].games)) for (const g of lib[st].games) { const k = normT(g.t); if (k && !g.img && (g.kind || "game") === "game" && !(k in art) && !want.includes(k)) want.push(k); }
-  for (const t of (await get("artWant")) || []) { const k = normT(t); if (k && !(k in art) && !want.includes(k)) want.unshift(k); }   // games SpotLootWin found installed on the PC come first
+  const spaced = {};   // "DeltaForce" (a PC folder name) is searched again as "delta force": Steam's search needs the space
+  for (const t of (await get("artWant")) || []) { const k = normT(t); if (k && !(k in art) && !want.includes(k)) want.unshift(k); const sp = normT(String(t).replace(/([a-z])([A-Z])/g, "$1 $2")); if (k && sp !== k) spaced[k] = sp; }   // games SpotLootWin found installed on the PC come first
   let n = 0;
   for (const k of want.slice(0, batch)) {
     try {
@@ -526,6 +527,7 @@ export async function artLookup(batch = 30) {
       if (r.status === 429) break;
       const items = ((await r.json()) || {}).items || [];
       let hit = artPick(k, items);
+      if (!hit && spaced[k]) { const r3 = await fetch("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + encodeURIComponent(spaced[k])); if (r3.ok) hit = artPick(k, ((await r3.json()) || {}).items || []); }
       if (!hit && baseT(k) !== k) { const r2 = await fetch("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + encodeURIComponent(baseT(k))); if (r2.ok) hit = artPick(k, ((await r2.json()) || {}).items || []); }
       art[k] = hit ? String(hit.id) : (await gogArt(k)) || (await msArt(k)) || (await appleArt(k)) || 0; if (!art[k]) tried[k] = now(); n++;
     } catch (e) { break; }
