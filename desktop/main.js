@@ -23,7 +23,7 @@ const STARTED = Date.now();
 let shownAt = 0;                                     // when the page had loaded: start-up time, checked by the smoke test
 // GitHub's Windows machines are slower than a gaming PC: the smoke test fails if the page takes longer than this to load.
 const START_LIMIT_MS = 30000;
-const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json"];
+const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json", "autopilot-rules.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
 
@@ -228,6 +228,7 @@ async function startAutopilot() {
   const fetchIn = (u, init) => stores.fetch(u, init);
   autopilot = createAutopilot({
     file: path.join(app.getPath("userData"), "autopilot.json"),
+    paused: async () => { try { const p = JSON.parse(fs.readFileSync(path.join(work(), "autopilot-rules.json"), "utf8")).paused; return p && typeof p === "object" ? p : {}; } catch (e) { return {}; } },
     offers: async () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return []; } },
     library: async () => ((await stores.storage.local.get("library")).library) || {},
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
@@ -235,7 +236,7 @@ async function startAutopilot() {
     steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }) },
     push: s => tellPage("app:autopilot", s),
     notify: report => {
-      const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out");
+      const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");
       if (!electron.Notification || !electron.Notification.isSupported()) return;
       const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
         body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });

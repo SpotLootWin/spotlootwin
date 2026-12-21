@@ -62,8 +62,10 @@ function createAutopilot(o) {
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
   const anyOn = () => Object.keys(data.on).some(s => data.on[s]);
+  let paused = {};
+  const loadPaused = async () => { try { const p = o.paused ? await o.paused() : {}; paused = {}; for (const [k, v] of Object.entries(p || {})) if (typeof k === "string") paused[k] = String(v || "Paused by SpotLootWin for now").slice(0, 200); } catch (e) {} return paused; };
   const state = () => ({
-    on: { ...data.on }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
+    on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
     running: !!running, next: anyOn() ? nextDaily(now()) : 0, runs: data.runs.slice(0, 10),
   });
   const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
@@ -77,13 +79,18 @@ function createAutopilot(o) {
 
   async function runOnce(why) {
     const started = now();
-    const [offers, library] = await Promise.all([o.offers(), o.library()]);
+    const [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
     const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn });
     const items = [];
     const byStore = {};
     for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
     for (const [store, list] of Object.entries(byStore)) {
       if (stopped) break;
+      if (paused[store]) {
+        // Paused for everyone (autopilot-rules.json in the SpotLootWin repository): hand the games to the user, try again later.
+        for (const x of list) items.push({ ...x, r: "paused", note: paused[store] });
+        continue;
+      }
       const step = o.steps[store];
       if (store === "GOG") {
         // One claim address for GOG's giveaway: one visit covers it; the library read below says which game it was.
@@ -107,6 +114,7 @@ function createAutopilot(o) {
     let lib = library;
     if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
     for (const x of items) {
+      if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
       const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t });
       if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
       if (x.r === "already" && !mine) x.note = "The store says it is yours";
@@ -117,7 +125,7 @@ function createAutopilot(o) {
     if (items.length || why !== "spotted") { data.runs.unshift(report); data.runs = data.runs.slice(0, KEEP_RUNS); }
     if (why === "daily") data.lastDaily = dayOf(started);
     save();
-    if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || x.r === "needs-you" || x.r === "signed-out")) try { o.notify(report); } catch (e) {}
+    if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || x.r === "needs-you" || x.r === "signed-out" || x.r === "paused")) try { o.notify(report); } catch (e) {}
     return report;
   }
 
@@ -132,6 +140,7 @@ function createAutopilot(o) {
   }
 
   /* The daily catch-up, and a missed one when the PC was off at 20:43. */
+  loadPaused().then(tell, () => {});
   function schedule() {
     clearTimeout(timer);
     if (stopped) return;
