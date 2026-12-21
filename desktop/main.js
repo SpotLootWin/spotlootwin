@@ -12,6 +12,10 @@ const path = require("node:path");
 const { createStoreHost } = require("./store-host.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
+const STARTED = Date.now();
+let shownAt = 0;                                     // when the page had loaded: start-up time, checked by the smoke test
+// GitHub's Windows machines are slower than a gaming PC: the smoke test fails if the page takes longer than this to load.
+const START_LIMIT_MS = 30000;
 const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
@@ -198,7 +202,8 @@ async function smoke() {
   let s = {};
   try { s = await stores.selfTest(); } catch (e) { s = { error: String(e && e.message || e) }; }
   const read = k => s[k] && /SpotLootWin/.test(s[k].title) && !s[k].shown;
-  const ok = /SpotLootWin/.test(t.title) && t.text > 200 && t.inApp && read("hidden") && read("offscreen") && s.left === 0 && BrowserWindow.getAllWindows().filter(w => w.isVisible()).length === 0;
+  t.startMs = shownAt - STARTED;
+  const ok = t.startMs > 0 && t.startMs < START_LIMIT_MS && /SpotLootWin/.test(t.title) && t.text > 200 && t.inApp && read("hidden") && read("offscreen") && s.left === 0 && BrowserWindow.getAllWindows().filter(w => w.isVisible()).length === 0;
   console.log("smoke test: " + (ok ? "passed" : "FAILED") + " " + JSON.stringify(t) + " stores " + JSON.stringify(s) + " at " + appUrl);
   quitting = true; if (stores) stores.stop(); stopHelper(); app.exit(ok ? 0 : 1);
 }
@@ -214,6 +219,7 @@ else {
       await startStores();
       appIpc();
       await createWindow();
+      shownAt = Date.now();
       if (SMOKE) return smoke();
       createTray();
       refreshLists();
