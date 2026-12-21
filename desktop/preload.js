@@ -47,7 +47,18 @@ function exposeApp(win) {
     info: () => ipcRenderer.invoke("app:info"),
     update: () => ipcRenderer.invoke("app:update"),
     installUpdate: () => ipcRenderer.invoke("app:install-update"),
-    onUpdate: fn => { if (typeof fn === "function") ipcRenderer.on("app:update-status", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); }
+    onUpdate: fn => { if (typeof fn === "function") ipcRenderer.on("app:update-status", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
+    // Where store pages open: in a SpotLootWin window signed in to the store (default), or in the user's browser.
+    prefs: p => ipcRenderer.invoke("app:prefs", p && typeof p.lootHere === "boolean" ? { lootHere: p.lootHere } : null),
+    onLootClosed: fn => { if (typeof fn === "function") ipcRenderer.on("app:loot-closed", () => fn()); },
+    onOpen: fn => { if (typeof fn === "function") ipcRenderer.on("app:open", (e, v) => fn(String(v && v.view || ""))); },
+    // Autopilot (desktop/autopilot.js): its state and loot reports, switching it per store, and a run now.
+    autopilot: {
+      state: () => ipcRenderer.invoke("autopilot:state"),
+      set: (store, on, agreed) => ipcRenderer.invoke("autopilot:set", String(store || ""), on === true, agreed === true),
+      run: () => ipcRenderer.invoke("autopilot:run"),
+      onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:autopilot", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
+    },
   };
   if (contextBridge && process.contextIsolated) contextBridge.exposeInMainWorld("slwDesktop", api); else win.slwDesktop = api;
   return true;

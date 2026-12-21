@@ -1,0 +1,183 @@
+// Autopilot (desktop/autopilot.js) and its store steps (desktop/claimers.js), run against stand-ins.
+// What the user would notice: it is off until switched on with the store's rule agreed, never touches Steam, claims each
+// new game once, calls a game "looted" only when the store's library lists it, hands captchas and odd pages to the user,
+// and the daily catch-up runs once a day at 20:43.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const { createAutopilot, plan, nextDaily } = require("../desktop/autopilot.js");
+const claimers = require("../desktop/claimers.js");
+const { claimable, ownedIn } = await import("../extension/claims.js");
+
+const T0 = Date.parse("2026-12-21T10:00:00");
+const day = 864e5;
+const offer = (id, store, title, extra = {}) => ({ id, store, title, kind: "game", url: store === "Epic Games" ? "https://store.epicgames.com/en-US/p/" + id : "https://www.gog.com/en/game/" + id, from: new Date(T0 - day).toISOString(), to: new Date(T0 + 5 * day).toISOString(), platform: "PC", ...extra });
+const OFFERS = [offer("e1", "Epic Games", "Alpha Quest"), offer("e2", "Epic Games", "Beta Run"), offer("g1", "GOG", "Gamma Saga"), offer("s1", "Steam", "Delta Force Field", { url: "https://store.steampowered.com/app/1/" }), offer("i1", "itch.io", "Echo", { url: "https://x.itch.io/echo" })];
+const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "slw-ap-")), "autopilot.json");
+
+function rig(steps, { lib = {}, after } = {}) {
+  let library = JSON.parse(JSON.stringify(lib)), clock = T0;
+  const calls = [], pushes = [], notes = [], reads = [];
+  const wrap = Object.fromEntries(Object.entries(steps).map(([k, f]) => [k, async ctx => { calls.push([k, ctx.url]); return f(ctx); }]));
+  const ap = createAutopilot({ file: tmp(), offers: async () => OFFERS, library: async () => library,
+    readLibraries: async keys => { reads.push(keys); if (after) library = after(library, keys); return library; },
+    claimable: (o, now) => claimable(o, now), ownedIn, steps: wrap, push: s => pushes.push(s), notify: r => notes.push(r), now: () => clock });
+  return { ap, calls, pushes, notes, reads, tick: ms => { clock += ms; } };
+}
+const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || {}).games || []), { t }] } });
+
+/* Off until switched on, with the store's rule agreed first; never Steam, never a store it cannot do. */
+{
+  const { ap, calls } = rig({ "Epic Games": async () => ({ r: "pressed" }), GOG: async () => ({ r: "pressed" }) });
+  const r = await ap.run("spotted");
+  assert.equal(r.off, true); assert.equal(calls.length, 0, "off for every store at first");
+  const ask = ap.set("Epic Games", true);
+  assert.equal(ask.ok, false); assert.equal(ask.error, "needs-consent"); assert.match(ask.rule, /Epic/);
+  assert.equal(ap.set("Steam", true, true).ok, false, "Steam can never be switched on");
+  assert.equal(ap.set("itch.io", true, true).ok, false, "a store without a claim step cannot be switched on");
+  assert.equal(ap.set("Epic Games", true, true).ok, true);
+  assert.equal(ap.state().on["Epic Games"], true);
+  assert.equal(ap.set("Epic Games", false).ok, true);
+  assert.equal(ap.set("Epic Games", true).ok, true, "agreed once: switching back on needs no second consent");
+  assert.ok(ap.state().can.includes("GOG") && ap.state().never.includes("Steam"));
+}
+
+/* Looted only when the library lists it; each game once; Steam and other stores untouched. */
+{
+  const { ap, calls, notes, reads, tick } = rig(
+    { "Epic Games": async ({ url }) => ({ r: "pressed" }), GOG: async () => ({ r: "pressed" }) },
+    { after: (lib, keys) => keys.includes("Epic Games") ? add(lib, "Epic Games", "Alpha Quest") : lib });
+  ap.set("Epic Games", true, true);
+  const r = await ap.run("spotted");
+  assert.deepEqual(calls.map(c => c[0]), ["Epic Games", "Epic Games"], "only Epic, one step per game");
+  assert.ok(!calls.some(c => /steampowered|itch\.io/.test(c[1])));
+  assert.deepEqual(reads, [["Epic Games"]], "the library is read again after pressing");
+  const by = Object.fromEntries(r.items.map(x => [x.id, x]));
+  assert.equal(by.e1.r, "looted");
+  assert.equal(by.e2.r, "pressed", "pressed but not in the library yet stays unconfirmed");
+  assert.equal(notes.length, 1, "the user is told");
+  const again = await ap.run("spotted");
+  assert.equal(again.items.length, 0, "a looted game, or one just tried, is not tried again at once");
+  tick(7 * 36e5);
+  calls.length = 0;
+  const later = await ap.run("manual");
+  assert.deepEqual(later.items.map(x => x.id), [], "an unconfirmed press is not repeated within the retry time either");
+  assert.equal(ap.state().runs[0].why, "manual");
+}
+
+/* A captcha hands the game, and the rest of that store, to the user; signed out does the same. */
+{
+  const { ap, calls } = rig({ "Epic Games": async () => ({ r: "needs-you", note: "Epic shows a captcha" }) });
+  ap.set("Epic Games", true, true);
+  const r = await ap.run("daily");
+  assert.equal(calls.length, 1, "no second knock after a captcha");
+  assert.deepEqual(r.items.map(x => x.r), ["needs-you", "needs-you"]);
+  assert.match(r.items[1].note, /captcha/);
+}
+
+/* GOG: one visit to the giveaway address covers it; a GOG game that was not the giveaway goes back to the user. */
+{
+  const { ap, calls } = rig({ GOG: async () => ({ r: "pressed" }) }, { after: lib => lib });
+  ap.set("GOG", true, true);
+  const r = await ap.run("manual");
+  assert.equal(calls.length, 1);
+  assert.equal(r.items[0].r, "needs-you"); assert.match(r.items[0].note, /different game/);
+}
+
+/* Already owned: not even tried. */
+{
+  const { ap, calls } = rig({ "Epic Games": async () => ({ r: "pressed" }) }, { lib: { "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } } });
+  ap.set("Epic Games", true, true);
+  const r = await ap.run("manual");
+  assert.equal(calls.length, 0); assert.equal(r.items.length, 0);
+}
+
+/* plan(): ended, demo and old offers are left out; nextDaily is 20:43 local. */
+{
+  const offers = [offer("a", "Epic Games", "A"), offer("b", "Epic Games", "B", { to: new Date(T0 - 1).toISOString() }), offer("c", "Epic Games", "C Demo"), offer("d", "Epic Games", "D", { platform: "Android" })];
+  const p = plan({ offers, now: T0, library: {}, on: { "Epic Games": true, Steam: true }, tried: {}, claimable: (o, n) => claimable(o, n), ownedIn });
+  assert.deepEqual(p.map(x => x.id), ["a"]);
+  const n = new Date(nextDaily(T0)); assert.equal(n.getHours(), 20); assert.equal(n.getMinutes(), 43); assert.ok(n.getTime() > T0);
+  const late = Date.parse("2026-12-21T21:00:00"); assert.equal(new Date(nextDaily(late)).getDate(), 22);
+}
+
+/* The settings survive a restart, and a broken file is kept aside. */
+{
+  const file = tmp();
+  const a = createAutopilot({ file, offers: async () => [], library: async () => ({}), readLibraries: async () => ({}), claimable, ownedIn, steps: {} });
+  a.set("GOG", true, true); a.stop();
+  const b = createAutopilot({ file, offers: async () => [], library: async () => ({}), readLibraries: async () => ({}), claimable, ownedIn, steps: {} });
+  assert.equal(b.state().on.GOG, true); b.stop();
+  fs.writeFileSync(file, "{nope");
+  const c = createAutopilot({ file, offers: async () => [], library: async () => ({}), readLibraries: async () => ({}), claimable, ownedIn, steps: {} });
+  assert.deepEqual(c.state().on, {}); assert.ok(fs.existsSync(file + ".bad")); c.stop();
+}
+
+/* GOG's answers. */
+{
+  const g = claimers.gogResult;
+  assert.equal(g(200, "{}").r, "pressed");
+  assert.equal(g(200, '{"message":"Already claimed"}').r, "already");
+  assert.equal(g(200, '{"message":"Unauthorized"}').r, "signed-out");
+  assert.equal(g(401, "").r, "signed-out");
+  assert.equal(g(200, '{"message":"Giveaway has ended"}').r, "ended");
+  assert.equal(g(500, "oops").r, "failed");
+  assert.equal(g(200, "<html>").r, "needs-you");
+  const seen = [];
+  const r = await claimers.gog({ fetch: async (u, init) => { seen.push([u, init.credentials]); return { status: 200, text: async () => "{}" }; } });
+  assert.equal(r.r, "pressed"); assert.deepEqual(seen, [[claimers.GOG_CLAIM, "include"]]);
+  assert.equal((await claimers.gog({ fetch: async () => { throw new Error("offline"); } })).r, "failed");
+}
+
+/* Epic's steps against a stand-in page: the page answers what EPIC_PAGE / EPIC_CHECKOUT would read. */
+function epicPage(script) {
+  let i = 0, closed = false;
+  const clicks = [];
+  const page = {
+    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
+    frames: () => script.frames ? script.frames(i).map(f => ({ url: f.url, run: async () => f.state })) : [],
+    close: () => { closed = true; },
+  };
+  return { open: async () => page, clicks, closed: () => closed };
+}
+const base = { logged: "true", btn: "get", busy: false, age: false, cont: false, yes: false, eula: false, thanks: false, region: false };
+{
+  const p = epicPage({ main: () => ({ ...base, btn: "in library" }) });
+  assert.equal((await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "already"); assert.ok(p.closed(), "the hidden window is closed");
+}
+{
+  const p = epicPage({ main: () => ({ ...base, logged: "false" }) });
+  assert.equal((await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "signed-out");
+}
+{
+  let ordered = false;
+  const p = epicPage({ main: i => ({ ...base, btn: i === 0 ? "" : "get" }), frames: i => i > 2 ? [{ url: "https://www.epicgames.com/purchase?offers=1", state: ordered ? { thanks: true } : (ordered = true, { clicked: "order", order: true }) }] : [] });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
+  assert.equal(r.r, "pressed"); assert.deepEqual(p.clicks, ["get"], "Get pressed once, after the button loaded");
+}
+{
+  const p = epicPage({ main: () => base, frames: () => [{ url: "https://www.epicgames.com/purchase?x", state: { captcha: true } }] });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
+  assert.equal(r.r, "needs-you"); assert.match(r.note, /captcha/);
+}
+{
+  const p = epicPage({ main: () => ({ ...base, age: true }) });
+  assert.equal((await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "needs-you");
+}
+{
+  const p = epicPage({ main: () => ({ ...base, btn: "buy now" }) });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
+  assert.equal(r.r, "needs-you", "a paid button is never pressed"); assert.deepEqual(p.clicks, []);
+}
+{
+  const p = epicPage({ main: () => ({ ...base, btn: "" }) });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1, limit: 30 });
+  assert.equal(r.r, "needs-you"); assert.match(r.note, /did not finish loading/);
+}
+assert.equal((await claimers.epic({ open: async () => { throw new Error("x"); }, url: "https://evil.example/p", tick: 1 })).r, "needs-you", "only Epic store pages");
+assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
+
+console.log("autopilot: all checks passed");
