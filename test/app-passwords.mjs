@@ -173,5 +173,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.equal(F.findFields(doc, win).pw, null);
 }
 
+// passkeys: store pages may not open Windows' passkey box by themselves (EA did, as its sign-in page loaded)
+{
+  const vm = await import("node:vm");
+  const make = (mode, active) => {
+    const calls = [];
+    class CredentialsContainer { get(o) { calls.push(o); return Promise.resolve("real"); } create(o) { calls.push(o); return Promise.resolve("real"); } }
+    const ctx = { CredentialsContainer, DOMException: class extends Error { constructor(m, n) { super(m); this.name = n; } }, Promise,
+      PublicKeyCredential: { isConditionalMediationAvailable: () => Promise.resolve(true) }, navigator: { userActivation: { isActive: active } } };
+    ctx.navigator.credentials = new CredentialsContainer();
+    vm.runInNewContext("(" + String(F.guardPasskeys) + ")(" + JSON.stringify(mode) + ")", ctx);
+    return { ctx, calls };
+  };
+  const pk = { publicKey: { challenge: [1] } };
+  for (const [mode, active, want] of [["reader", true, "no"], ["signin", false, "no"], ["signin", true, "real"]]) {
+    const { ctx, calls } = make(mode, active);
+    const r = await ctx.navigator.credentials.get(pk).then(v => v, e => (assert.equal(e.name, "NotAllowedError"), "no"));
+    assert.equal(r, want, mode + (active ? " after a click" : " on its own"));
+    assert.equal(calls.length, want === "real" ? 1 : 0, "Windows is only asked when allowed");
+    assert.equal(await ctx.PublicKeyCredential.isConditionalMediationAvailable(), false);
+    assert.equal(await ctx.navigator.credentials.get({ password: true }), "real", "other credential asks are left alone");
+  }
+  const { ctx } = make("signin", true);
+  assert.equal(await ctx.navigator.credentials.get({ ...pk, mediation: "conditional" }).catch(() => "no"), "no", "no passkey offers in the email box");
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log("app sign-in filling: all checks passed");

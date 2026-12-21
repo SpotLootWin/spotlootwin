@@ -111,7 +111,9 @@ function createStoreHost(o) {
       show: false, width: signIn ? group.width || 520 : 1280, height: signIn ? group.height || 760 : 900, skipTaskbar: !signIn,
       autoHideMenuBar: true, title: "SpotLootWin: sign in", icon: o.icon,
       webPreferences: signIn ? { ...signInPrefs(), backgroundThrottling: false } : { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
-        backgroundThrottling: false, offscreen: group.kind === "offscreen" }
+        backgroundThrottling: false, offscreen: group.kind === "offscreen",
+        // the same script, which in a reader only keeps store pages from asking for a passkey (see signin-preload.js)
+        ...(o.signinPreload ? { preload: o.signinPreload, nodeIntegrationInSubFrames: true } : {}) }
     });
     const wc = bw.webContents;
     try { wc.setAudioMuted(true); } catch (e) {}
@@ -358,6 +360,8 @@ function createStoreHost(o) {
 
   /* True only for a visible sign-in window or a pop-up it opened: the only pages the saved sign-ins are filled into. */
   const isSignIn = wc => !!wc && signInContents.has(wc) && !(wc.isDestroyed && wc.isDestroyed()) && (!wc.session || wc.session === ses);
+  /* Tells signin-preload.js which kind of window it is in: "signin", or "reader" for everything else. */
+  if (o.electron.ipcMain) { try { o.electron.ipcMain.on("slw:window-kind", e => { e.returnValue = isSignIn(e.sender) ? "signin" : "reader"; }); } catch (e) {} }
 
   return { chrome, fetch: hostFetch, ask, start, stop, selfTest, pictures, isSignIn, session: ses, storage, _tabs: tabs, _windows: windows, _timers: timers };
 }
