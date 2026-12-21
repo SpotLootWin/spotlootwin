@@ -3,7 +3,7 @@
 // The page talks to it exactly as it talks to the Connector, so the page needs no second code path.
 // Only the asks the Connector accepts get through, cut to the same sizes as bridge.js does.
 "use strict";
-const { ipcRenderer } = require("electron");
+const { ipcRenderer, contextBridge } = require("electron");
 
 const ALLOWED = ["status", "check", "connect", "signedin", "forget", "library", "details", "news", "run", "art"];
 const PORTS = ["8765", "8766", "8767", "8768"];
@@ -39,5 +39,19 @@ function attach(win) {
   return true;
 }
 
-if (typeof window !== "undefined") attach(window);
-if (typeof module !== "undefined") module.exports = { clean, pushed, attach, ALLOWED };
+/* The app's own controls for the page: its version, the Update button (new free-games list + new app version),
+   and Restart to update. Only on the app's own page. */
+function exposeApp(win) {
+  if (!/^http:$/.test(win.location.protocol) || !["localhost", "127.0.0.1"].includes(win.location.hostname) || !PORTS.includes(win.location.port)) return false;
+  const api = {
+    info: () => ipcRenderer.invoke("app:info"),
+    update: () => ipcRenderer.invoke("app:update"),
+    installUpdate: () => ipcRenderer.invoke("app:install-update"),
+    onUpdate: fn => { if (typeof fn === "function") ipcRenderer.on("app:update-status", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); }
+  };
+  if (contextBridge && process.contextIsolated) contextBridge.exposeInMainWorld("slwDesktop", api); else win.slwDesktop = api;
+  return true;
+}
+
+if (typeof window !== "undefined") { attach(window); exposeApp(window); }
+if (typeof module !== "undefined") module.exports = { clean, pushed, attach, exposeApp, ALLOWED };
