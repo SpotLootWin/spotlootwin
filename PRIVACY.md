@@ -11,7 +11,7 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 - your choices in the app: games you marked, statuses, favourites, favourite genres, filters, look, price watches, stores you added, the 18+ PIN setting;
 - in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
 - if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC;
-- in the SpotLootWin app for Windows, if you choose to: your game-store sign-ins (user name and password), so the app can fill them in on the store's own sign-in page, as Chrome's password manager does in Chrome. They come either from Chrome, once, when you export Chrome's passwords to a file and pick it (the app keeps only the game-store rows and deletes the file), or from a sign-in you typed in a SpotLootWin sign-in window and chose to save. Each password is encrypted by Windows for your Windows account, kept in `sign-ins.json` in the app's folder, never sent anywhere, and only ever filled into its own store's page. "Forget saved store sign-ins" in the tray menu removes them.
+- in the SpotLootWin app for Windows, only if you turn on "Remember store passwords" in its tray menu (it is off until you do): the game-store sign-ins (user name and password) you typed into a SpotLootWin sign-in window and chose to save, so the app can fill them in on that store's own sign-in page after a Windows Hello check (PIN, fingerprint or face). Each password is encrypted by Windows for your Windows account, kept in `sign-ins.json` in the app's folder, never sent anywhere, and only ever filled into its own store's page. Turning the setting off forgets them all.
 
 You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
 
@@ -27,7 +27,7 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 
 ## What SpotLootWin never does
 
-- It never sends a password anywhere. Sign-in happens on the store's own page; the Windows app only fills in the sign-ins you chose to keep in it (see above), and never on any other site.
+- It never sends a password anywhere, and never reads the passwords of your browser. Sign-in happens on the store's own page; the Windows app only fills in the sign-ins you chose to keep in it (see above), and never on any other site.
 - It never collects a game for you. You press the store's own button.
 - It never uploads your clips or posts for you.
 - It shows no ads and sells nothing.

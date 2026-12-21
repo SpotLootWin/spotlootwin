@@ -42,7 +42,7 @@ and puts every game you own, from every store, on one screen with a Play button.
 | | |
 |---|---|
 | **Honest status** | "Confirmed" means the store said so. Anything you ticked yourself is shown as "marked by you". The app never claims a game for you; you press the store's own button. |
-| **Your passwords stay yours** | Sign-in happens on the store's own page. The Windows app can fill your store sign-ins in for you, taken once from Chrome's passwords, encrypted by Windows and never sent anywhere. The checks only ask each store "is this person signed in?" and "which games do they own?". |
+| **Your passwords stay yours** | Sign-in happens on the store's own page. If you turn it on, the Windows app remembers the store sign-ins you type in it and fills them in after a Windows Hello check, encrypted by Windows and never sent anywhere. The checks only ask each store "is this person signed in?" and "which games do they own?". |
 | **No server, no account** | It is a web page plus a small file of offers that rebuilds itself every three hours. Your library is saved on your own device. |
 | **Built for players** | Side rail with number keys, big-screen mode for a controller, five looks in light or dark, 18+ content behind a PIN. |
 | **Careful with your files** | The PC helper reads your game launchers to find installed games, and one clips folder that you create yourself. Nothing else. |

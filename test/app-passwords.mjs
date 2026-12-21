@@ -1,7 +1,8 @@
 // The Windows app's store sign-in filling (desktop/passwords.js and desktop/signin-preload.js), against stand-ins.
-// What the user would notice: Chrome's export brings in only the game-store sign-ins and is deleted afterwards, nothing
-// is kept unencrypted, a page only ever gets its own site's sign-in, only sign-in windows get one at all, the boxes are
-// filled and the store's own button is pressed once, never past a human check, and a typed sign-in is offered for saving.
+// What the user would notice: it is off until turned on and turning it off forgets everything, Windows Hello is asked
+// before a saved password is filled, nothing is kept unencrypted, a page only ever gets its own site's sign-in, only
+// sign-in windows get one at all, the boxes are filled and the store's own button is pressed once, never past a human
+// check, and a sign-in typed on a store's page is offered for saving.
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
@@ -22,84 +23,81 @@ assert.equal(P.siteOfUrl("http://www.epicgames.com/id/login"), "", "only https p
 assert.ok(P.isStoreSite("epicgames.com") && P.isStoreSite("live.com") && P.isStoreSite("amazon.co.uk"));
 assert.ok(!P.isStoreSite("mybank.com") && !P.isStoreSite("gmail.com") && !P.isStoreSite("google.com"));
 
-/* ---------- Chrome's export ---------- */
-const csv = "\uFEFFname,url,username,password,note\r\n" +
-  "www.epicgames.com,https://www.epicgames.com/id/login,player@example.org,\"ep,ic\"\"pw\",\r\n" +
-  "login.gog.com,https://login.gog.com/auth,gogger,goggpw,\"multi\nline note\"\r\n" +
-  "mybank.com,https://mybank.com/login,me,bankpw,\r\n" +
-  "accounts.google.com,https://accounts.google.com/,me@example.org,googlepw,\r\n" +
-  "store.steampowered.com,https://store.steampowered.com/login/,steamer,,\r\n" +
-  "store.steampowered.com,https://store.steampowered.com/login/,steamer2,steampw,\r\n";
-const rows = P.storeRowsFromCsv(csv);
-assert.ok(rows.ok); assert.equal(rows.total, 6);
-assert.deepEqual(rows.rows.map(r => r.site + ":" + r.username + ":" + r.password).sort(),
-  ["epicgames.com:player@example.org:ep,ic\"pw", "gog.com:gogger:goggpw", "steampowered.com:steamer2:steampw"], "only store rows with a password are kept");
-assert.equal(P.storeRowsFromCsv("a,b\n1,2").ok, false, "a file that is not Chrome's export is refused");
-
-/* ---------- the vault ---------- */
+/* ---------- the vault: off until turned on ---------- */
 const enc = { ok: true, async available() { return this.ok; }, async encrypt(t) { return Buffer.from("X" + t).toString("base64"); }, async decrypt(b) { const s = Buffer.from(b, "base64").toString(); assert.ok(s.startsWith("X")); return s.slice(1); } };
 const file = path.join(tmp, "sign-ins.json");
-const exportFile = path.join(tmp, "Chrome Passwords.csv"); fs.writeFileSync(exportFile, csv);
 const vault = P.createVault(file, enc);
-const imp = await P.importFile(vault, exportFile);
-assert.equal(imp.saved, 3); assert.deepEqual(imp.sites, ["epicgames.com", "gog.com", "steampowered.com"]);
-assert.ok(imp.removed && !fs.existsSync(exportFile), "the plain-text export is deleted after the import");
+assert.equal(vault.isOn(), false, "off by default");
+assert.equal(await vault.save("gog.com", "gogger", "goggpw"), false, "nothing is saved while it is off");
+vault.setOn(true);
+assert.ok(await vault.save("gog.com", "gogger", "goggpw"));
+assert.ok(await vault.save("steampowered.com", "steamer2", "steampw"));
+assert.equal(await vault.save("mybank.com", "me", "bankpw"), false, "only game-store sites are kept");
 const disk = fs.readFileSync(file, "utf8");
-for (const secret of ["goggpw", "steampw", "bankpw", "googlepw", "mybank"]) assert.ok(!disk.includes(secret), "nothing readable on disk: " + secret);
+for (const secret of ["goggpw", "steampw", "bankpw"]) assert.ok(!disk.includes(secret), "nothing readable on disk: " + secret);
 assert.deepEqual((await vault.forSite("gog.com")).map(l => l.password), ["goggpw"]);
-assert.deepEqual(await vault.forSite("mybank.com"), []);
 assert.equal(await vault.compare("gog.com", "GOGGER", "goggpw"), "same");
 assert.equal(await vault.compare("gog.com", "gogger", "new"), "update");
 assert.equal(await vault.compare("itch.io", "a", "b"), "new");
-assert.equal(P.createVault(file, enc).count(), 3, "kept between runs");
+assert.ok(P.createVault(file, enc).isOn() && P.createVault(file, enc).count() === 2, "kept between runs");
 enc.ok = false;
 assert.equal(await vault.save("itch.io", "a", "b"), false, "no Windows encryption: nothing is kept");
-assert.match((await vault.importRows([{ site: "itch.io", username: "a", password: "b" }])).error, /encrypt/);
 enc.ok = true;
-const bad = path.join(tmp, "not.csv"); fs.writeFileSync(bad, "hello");
-assert.match((await P.importFile(vault, bad)).error, /not a Chrome password export/);
-assert.ok(fs.existsSync(bad), "a file that is not an export is left alone");
+{ const v2 = P.createVault(path.join(tmp, "off.json"), enc); v2.setOn(true); await v2.save("gog.com", "a", "b"); v2.setOn(false);
+  assert.equal(v2.count(), 0, "turning it off forgets them"); assert.deepEqual(await v2.forSite("gog.com"), []); }
 
-/* ---------- finding Chrome and its export ---------- */
-assert.equal(P.chromePath({ ProgramFiles: "C:\\PF" }, p => /PF/.test(p)), path.join("C:\\PF", "Google", "Chrome", "Application", "chrome.exe"));
-assert.equal(P.chromePath({}, () => true), "");
-fs.mkdirSync(path.join(tmp, "Downloads"));
-fs.writeFileSync(path.join(tmp, "Downloads", "Chrome Passwords (1).csv"), csv);
-fs.writeFileSync(path.join(tmp, "Downloads", "other.csv"), csv);
-assert.deepEqual(P.findExport(tmp, Date.now() - 60000).map(f => path.basename(f)), ["Chrome Passwords (1).csv"]);
-assert.deepEqual(P.findExport(tmp, Date.now() + 60000), [], "an old export is not picked up");
+/* ---------- Windows Hello ---------- */
+assert.equal(P.helloAnswer("hello:result:Verified\r\n"), "ok");
+assert.equal(P.helloAnswer("hello:result:Canceled"), "no");
+assert.equal(P.helloAnswer("hello:unavailable:NotConfiguredForUser"), "unavailable");
+assert.equal(P.helloAnswer("hello:error"), "no");
+assert.equal(P.helloAnswer(""), "no");
+{ let got = null; const h = P.createHello(async (f, args, env) => { got = { f, args, env }; return "hello:result:Verified"; }, { SystemRoot: "C:\\Windows" });
+  assert.equal(await h("Fill for gog.com; Remove-Item x"), "ok");
+  assert.match(got.f, /powershell\.exe$/); assert.ok(got.args.includes("-EncodedCommand"));
+  assert.equal(got.env.SLW_HELLO_MESSAGE, "Fill for gog.com; Remove-Item x", "the message travels as data, not in the command");
+  assert.equal(Buffer.from(got.args.at(-1), "base64").toString("utf16le"), P.HELLO_PS);
+  assert.equal(await P.createHello(async () => { throw new Error("no powershell"); })("x"), "no"); }
 
 /* ---------- the main-process side ---------- */
 class FakeWc extends EventEmitter { constructor(id) { super(); this.id = id; } isDestroyed() { return false; } }
 const handlers = {}, ons = {}, asked = [];
 const ipcMain = { handle: (c, f) => { handlers[c] = f; }, on: (c, f) => { ons[c] = f; } };
-let answer = 0;
-const dialog = { showMessageBox: async (...a) => { asked.push(a[a.length - 1]); return { response: typeof answer === "function" ? answer(a[a.length - 1]) : answer }; }, showOpenDialog: async () => ({ canceled: true }) };
+let answer = 0, helloSays = "ok", hellos = 0;
+const dialog = { showMessageBox: async (...a) => { asked.push(a[a.length - 1]); return { response: answer }; } };
 const signin = new FakeWc(1), reader = new FakeWc(2), popup = new FakeWc(3);
 const allowed = new Set([signin, popup]);
-const af = P.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => allowed.has(wc), home: tmp });
+const af = P.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => allowed.has(wc), hello: async () => { hellos++; await new Promise(r => setTimeout(r, 5)); return helloSays; } });
 const ask = (wc, url) => handlers["signin:fill"]({ sender: wc, senderFrame: { url } });
-assert.deepEqual(await ask(signin, "https://login.gog.com/auth?x=1"), { username: "gogger", password: "goggpw" }, "a GOG frame gets the GOG sign-in");
+const [a1, a2] = await Promise.all([ask(signin, "https://login.gog.com/auth?x=1"), ask(signin, "https://www.gog.com/")]);
+assert.deepEqual(a1, { username: "gogger", password: "goggpw" }, "a GOG frame gets the GOG sign-in");
+assert.deepEqual(a2, a1); assert.equal(hellos, 1, "one Windows Hello check for the window, even when two frames ask");
 assert.equal(await ask(reader, "https://login.gog.com/auth"), null, "a hidden reader window never gets one");
 assert.equal(await ask(signin, "http://login.gog.com/auth"), null, "nor a page that is not https");
 assert.equal(await ask(signin, "https://evil-gog.com/"), null, "nor a look-alike site");
-assert.deepEqual(await ask(popup, "https://store.steampowered.com/login/"), { username: "steamer2", password: "steampw" }, "the Steam pop-up from Epic gets the Steam sign-in");
-assert.equal(asked.length, 0, "no import offer while sign-ins are saved");
+assert.equal(hellos, 1, "no Windows Hello when there is nothing to fill");
+helloSays = "no";
+assert.deepEqual(await ask(popup, "https://store.steampowered.com/login/"), { stop: true }, "Windows Hello said no: nothing is filled");
+assert.equal(await ask(popup, "https://store.steampowered.com/login/").then(r => r.stop), true);
+assert.equal(hellos, 2, "and it is not asked again and again for that window");
+helloSays = "unavailable"; const p2 = new FakeWc(7); allowed.add(p2);
+assert.deepEqual(await ask(p2, "https://store.steampowered.com/login/"), { stop: true });
+await new Promise(r => setTimeout(r, 10));
+assert.match(asked.at(-1).message, /Windows Hello PIN/, "no Windows Hello on the PC: say how to set it up, fill nothing");
+helloSays = "ok";
 
 // typed in two steps (Epic: email, then password), then the window closes: offered for saving
-answer = 0;
-ons["signin:typed"]({ sender: signin, senderFrame: { url: "https://www.epicgames.com/id/login" } }, { username: "new@example.org" });
-ons["signin:typed"]({ sender: signin, senderFrame: { url: "https://www.epicgames.com/id/login/password" } }, { password: "fresh" });
-signin.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
+answer = 0; const s1 = new FakeWc(10); allowed.add(s1);
+ons["signin:typed"]({ sender: s1, senderFrame: { url: "https://www.epicgames.com/id/login" } }, { username: "new@example.org" });
+ons["signin:typed"]({ sender: s1, senderFrame: { url: "https://www.epicgames.com/id/login/password" } }, { password: "fresh" });
+s1.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
 assert.match(asked.at(-1).message, /Save this sign-in for epicgames\.com/);
 assert.ok((await vault.forSite("epicgames.com")).some(l => l.username === "new@example.org" && l.password === "fresh"));
-// the same again: no question
 const before = asked.length;
 const s2 = new FakeWc(4); allowed.add(s2);
 ons["signin:typed"]({ sender: s2, senderFrame: { url: "https://www.epicgames.com/id/login" } }, { username: "new@example.org", password: "fresh" });
 s2.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
 assert.equal(asked.length, before, "a sign-in already saved is not asked about again");
-// "Never for this site"
 answer = 2; const s3 = new FakeWc(5); allowed.add(s3);
 ons["signin:typed"]({ sender: s3, senderFrame: { url: "https://itch.io/login" } }, { username: "i", password: "p" });
 s3.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
@@ -110,15 +108,18 @@ s4.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
 assert.equal(asked.length, n4, "never asked again for that site");
 ons["signin:typed"]({ sender: reader, senderFrame: { url: "https://itch.io/login" } }, { username: "i", password: "p" });
 assert.ok(!af._typed.has(reader.id), "a reader window cannot hand in sign-ins");
+const s5 = new FakeWc(11); allowed.add(s5);
+ons["signin:typed"]({ sender: s5, senderFrame: { url: "https://mybank.com/login" } }, { username: "i", password: "p" });
+assert.ok(!af._typed.has(s5.id), "a sign-in typed on a site that is not a store is not even held");
 
-// with nothing saved, the first sign-in page offers Chrome's passwords; "Don't ask again" sticks
-const empty = P.createVault(path.join(tmp, "empty.json"), enc);
-const h2 = {}, asked2 = [];
-P.attachAutofill({ ipcMain: { handle: (c, f) => { h2[c] = f; }, on() {} }, dialog: { showMessageBox: async o => { asked2.push(o); return { response: 2 }; } }, vault: empty, isSignIn: () => true, home: tmp });
-assert.equal(await h2["signin:fill"]({ sender: new FakeWc(9), senderFrame: { url: "https://www.gog.com/" } }), null);
-await new Promise(r => setTimeout(r, 10));
-assert.match(asked2[0].message, /Chrome's passwords/);
-assert.ok(empty.noImport());
+// switched off: nothing is filled, nothing typed is held, nothing is offered
+vault.setOn(false);
+assert.deepEqual(await ask(signin, "https://login.gog.com/auth"), { off: true });
+const s6 = new FakeWc(12); allowed.add(s6); const n6 = asked.length;
+ons["signin:typed"]({ sender: s6, senderFrame: { url: "https://www.gog.com/" } }, { username: "g", password: "p" });
+assert.ok(!af._typed.has(s6.id)); s6.emit("destroyed"); await new Promise(r => setTimeout(r, 10));
+assert.equal(asked.length, n6, "no save offer while it is off");
+assert.equal(hellos, 3);
 
 /* ---------- the page side: a stand-in page ---------- */
 function el(tag, attrs = {}, form = null) {

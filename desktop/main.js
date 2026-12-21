@@ -2,12 +2,13 @@
 // It starts the PC helper (serve.ps1) hidden, shows the page in its own window, keeps the free-games list fresh,
 // sits in the tray so new-game messages keep coming, and installs new versions from GitHub Releases.
 // It also checks the store sign-ins and reads the store libraries itself, in a hidden browser of its own (store-host.js),
-// so the Chrome Connector is no longer needed for that. Its sign-in windows fill in the store sign-ins the app keeps,
-// taken once from Chrome's passwords or saved when typed (passwords.js), since Chrome's own filling cannot reach them.
+// so the Chrome Connector is no longer needed for that. If the user turns on "Remember store passwords" (off by default),
+// its sign-in windows offer to keep the store sign-ins typed there and fill them in later after a Windows Hello check
+// (passwords.js), since Chrome's own filling cannot reach them.
 "use strict";
 const electron = require("electron");
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain, safeStorage } = electron;
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn, execFile, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createStoreHost } = require("./store-host.js");
@@ -87,8 +88,9 @@ async function startStores() {
     appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
     signinPreload: path.join(__dirname, "signin-preload.js") });
   vault = passwords.createVault(path.join(app.getPath("userData"), "sign-ins.json"), passwords.electronCrypto(safeStorage));
-  autofill = passwords.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => stores.isSignIn(wc), windowOf: wc => BrowserWindow.fromWebContents(wc),
-    home: app.getPath("home"), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore" }).unref() });
+  const hello = passwords.createHello((file, args, env) => new Promise(resolve =>
+    execFile(file, args, { env, windowsHide: true, timeout: 120000 }, (err, out) => resolve(String(out || "")))));
+  autofill = passwords.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => stores.isSignIn(wc), hello });
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);
@@ -128,8 +130,8 @@ function createTray() {
   tray.setToolTip("SpotLootWin");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SpotLootWin", click: show },
-    { label: "Fill store sign-ins from Chrome's passwords…", click: () => autofill && autofill.importFromChrome({}) },
-    { label: "Forget saved store sign-ins", click: forgetSignIns },
+    { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
+    { label: "Forget saved store passwords", click: forgetSignIns },
     { label: "Check for a new version", click: () => checkUpdates(true) },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
@@ -137,11 +139,26 @@ function createTray() {
   tray.on("click", show);
 }
 
+/* "Remember store passwords": off until the user turns it on here. Turning it off forgets every saved one. */
+async function rememberPasswords(item) {
+  if (!vault) return;
+  if (item.checked) {
+    const r = await dialog.showMessageBox({ type: "question", title: "SpotLootWin", message: "Remember store passwords?",
+      detail: "When you sign in to a store in a SpotLootWin window, SpotLootWin will offer to keep that sign-in and fill it in next time, after a Windows Hello check (PIN, fingerprint or face).\n\nPasswords stay on this PC, encrypted by Windows for your Windows account. They are never sent anywhere and only filled into the store's own page. Turning this off again forgets them all.",
+      buttons: ["Turn on", "Cancel"], defaultId: 0, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+    if (r.response === 0) vault.setOn(true); else item.checked = false;
+  } else {
+    const n = vault.count();
+    const r = n ? await dialog.showMessageBox({ type: "warning", title: "SpotLootWin", message: `Turn off and forget ${n} saved store password${n === 1 ? "" : "s"}?`, detail: "You stay signed in to the stores.", buttons: ["Turn off", "Cancel"], defaultId: 0, cancelId: 1, noLink: true }).catch(() => ({ response: 1 })) : { response: 0 };
+    if (r.response === 0) vault.setOn(false); else item.checked = true;
+  }
+}
+
 async function forgetSignIns() {
   if (!vault) return;
   const n = vault.count();
-  if (!n) { dialog.showMessageBox({ message: "SpotLootWin has no store sign-ins saved." }).catch(() => {}); return; }
-  const r = await dialog.showMessageBox({ type: "warning", message: `Forget ${n} saved store sign-in${n === 1 ? "" : "s"}?`, detail: "For: " + vault.sites().join(", ") + ".\n\nYou stay signed in to the stores; SpotLootWin just stops filling in these passwords.", buttons: ["Forget them", "Cancel"], defaultId: 1, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+  if (!n) { dialog.showMessageBox({ message: "SpotLootWin has no store passwords saved." }).catch(() => {}); return; }
+  const r = await dialog.showMessageBox({ type: "warning", message: `Forget ${n} saved store password${n === 1 ? "" : "s"}?`, detail: "For: " + vault.sites().join(", ") + ".\n\nYou stay signed in to the stores; SpotLootWin just stops filling in these passwords.", buttons: ["Forget them", "Cancel"], defaultId: 1, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
   if (r.response === 0) vault.forgetAll();
 }
 

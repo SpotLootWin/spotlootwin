@@ -1,7 +1,8 @@
 // Runs in SpotLootWin's sign-in windows (and their frames, since some stores sign in inside a frame, like GOG).
-// It does what Chrome's password manager does in Chrome: finds the store's own email and password boxes, fills in the
-// sign-in the app keeps for this site (passwords.js), and presses the store's own button once. It also tells the app
-// what was typed when the user signs in by hand, so the app can offer to keep it.
+// When the user has turned on "Remember store passwords", it does what Chrome's password manager does in Chrome: finds
+// the store's own email and password boxes, fills in the sign-in the app keeps for this site (passwords.js, after a
+// Windows Hello check), and presses the store's own button once. It also tells the app what was typed when the user
+// signs in by hand, so the app can offer to keep it. While that is off, it fills nothing and tells the app nothing.
 // The app decides which site's sign-in to give from its own record of the frame, never from what this script says.
 // It never presses a button while a human check (Cloudflare, hCaptcha, reCAPTCHA, Arkose) is on the page.
 "use strict";
@@ -86,16 +87,21 @@ function readTyped(doc, win) {
 function attach(win, ipc) {
   const doc = win.document;
   if (!/^https:$/.test(win.location.protocol)) return false;
-  const state = { login: undefined, pressed: new Set(), asking: false, lastAsk: 0, filled: false };
+  const state = { login: undefined, pressed: new Set(), asking: false, lastAsk: 0, filled: false, off: false, stop: false };
   const started = Date.now();
   const look = async () => {
     if (Date.now() - started > 5 * 60000) return stop();
+    if (state.off || state.stop) return;
     const f = findFields(doc, win); if (!f.user && !f.pw) return;
     // Ask the app at most every 3 seconds while nothing is saved yet (the user may be bringing Chrome's passwords in).
     if (state.login === undefined || (!state.login && Date.now() - state.lastAsk > 3000)) {
       if (state.asking) return;
       state.asking = true; state.lastAsk = Date.now();
-      try { state.login = await ipc.invoke("signin:fill") || null; } catch (e) { state.login = null; } finally { state.asking = false; }
+      let r = null;
+      try { r = await ipc.invoke("signin:fill") || null; } catch (e) {} finally { state.asking = false; }
+      if (r && r.off) { state.off = true; return; }          // "Remember store passwords" is off
+      if (r && r.stop) { state.stop = true; return; }        // Windows Hello said no: leave this page to the user
+      state.login = r;
     }
     fillOnce(doc, win, state);
   };
@@ -107,7 +113,7 @@ function attach(win, ipc) {
   const start = () => { mo.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["type", "style", "class", "hidden"] }); soon(); };
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 
-  const tell = () => { const t = readTyped(doc, win); if (t.username || t.password) ipc.send("signin:typed", t); };
+  const tell = () => { if (state.off) return; const t = readTyped(doc, win); if (t.username || t.password) ipc.send("signin:typed", t); };
   doc.addEventListener("submit", tell, true);
   doc.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest("button, input[type=submit]"); if (b) tell(); }, true);
   doc.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") tell(); }, true);
