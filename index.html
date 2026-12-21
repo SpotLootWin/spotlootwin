@@ -1636,7 +1636,7 @@ function renderCore(){
   if(bo) ba.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Did you get ${esc(bo.title)}?</h2><div class="row"><button class="btn slim" data-act="got-yes">Yes, it is mine</button><button class="btn ghost slim" data-act="got-no">Not yet</button></div></div><p>“Yes” marks it as claimed. “Not yet” keeps it on your list as still to claim.</p>`;
   document.body.dataset.tab=ui.tab;
   for(const t of ["live","play","library","releases","deals","sources","stats","devices","clips"]){ $("view-"+t).hidden=ui.tab!==t; $("tab-"+t).setAttribute("aria-selected",ui.tab===t); }
-  $("c-live").textContent=loaded?live.length:""; $("c-library").textContent=loaded?offers.length:""; $("c-releases").textContent=relAll().length||""; renderPlay(now);
+  $("c-live").textContent=loaded?games.length:"";   /* same number as the headline: full games free for a limited time, not the always-free collection */ $("c-library").textContent=loaded?offers.length:""; $("c-releases").textContent=relAll().length||""; renderPlay(now);
 
   const kindOf=o=>o.kind==="game"&&isDemo(o)?"demo":o.kind;      /* demos, prologues and teasers get their own shelf */
   /* "Everything" is everything a player wants: no demos and no tools for game makers (each has its own button); extras for games you do not have stay under In-game loot. */
