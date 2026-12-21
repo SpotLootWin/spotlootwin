@@ -2400,7 +2400,7 @@ async function appAct(a,d){
   if(a==="welcome-close"){ welcomeOn=false; try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} render(); $("tabs").scrollIntoView({block:"start"}); const t=$("tab-"+ui.tab); if(t) t.focus({preventScroll:true}); return; }
   if(a==="welcome-show"){ welcomeOn=true; $("welcome").dataset.k=""; render(); $("welcome").scrollIntoView({block:"start"}); return; }
   if(a==="go-tab"){ ui.tab=d.v; render(); const t=$("tab-"+d.v); if(t){ t.scrollIntoView({block:"start"}); t.focus({preventScroll:true}); } return; }
-  if(a==="ext-connect"){ extAsk("connect",{keys:usedStores().filter(x=>extStatus[x]&&extStatus[x].state!=="in")}); return; }
+  if(a==="ext-connect"){ if(Date.now()-(window.slwConnectAt||0)<20000){ toast("The sign-in window is on its way"); return; } window.slwConnectAt=Date.now(); extAsk("connect",{keys:usedStores().filter(x=>extStatus[x]&&extStatus[x].state!=="in")}); toast("Opening the first sign-in window…"); return; }
   if(a==="pmore"){ ui.pmax+=240; render(); return; }
   if(a==="pall"){ ui.pmax=100000; render(); return; }
   if(a==="lmore"){ ui.lmax+=240; render(); return; }

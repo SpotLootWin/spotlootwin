@@ -115,7 +115,11 @@ async function runChecks(keys, opts) {
 // Connect: open the sign-in pages of the stores that are not signed in yet, one window, one tab each.
 // Before opening we note the cookie names already there; once the tab leaves the sign-in page we compare.
 async function connect(keys) {
-  const status = await checkAll(keys), todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
+  // The last saved check decides which stores to open, so the first sign-in page opens at once (a fresh check of every
+  // store first took up to a minute, and a Start pressed again meanwhile opened a second set of windows).
+  const saved = (await get("status")) || {};
+  const status = keys.some(k => !saved[k]) ? await checkAll(keys.filter(k => !saved[k])).then(st => ({ ...saved, ...st })) : saved;
+  const todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
   if (!todo.length) return { opened: 0 };
   const pending = (await get("pending")) || {};
   let win = null;

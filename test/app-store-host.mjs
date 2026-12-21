@@ -165,7 +165,7 @@ assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
   await until(() => appPushes().some(m => m.fgr === "status" && m.status["Epic Games"] && m.status["Epic Games"].state === "in"), "Epic shown as signed in"); }
 
 // Start pressed twice opens nothing twice; closing a sign-in window yourself ends the walk: nothing pops up after it.
-{ epicIn = false; const before = made.length;
+{ epicIn = false; await host.ask({ fgr: "check", keys: ["Epic Games"] }); const before = made.length;
   const signins = () => made.slice(before).filter(w => w.opts.skipTaskbar === false);
   await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
   await until(() => signins().length === 1 && signins()[0].webContents.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
