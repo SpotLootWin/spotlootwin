@@ -191,6 +191,20 @@ for (const scheme of ["dark", "light", "phone"]) {
     await page.waitForTimeout(250);
     check(!!(await page.$(`.apbox a[data-claim="${live.id}"]`)), "app: a game that needs you has a Loot it button in the report");
   }
+  // "I don't use this store" from the side list: gone from the list, from "Sign in to all" and from the loot run, and its autopilot is switched off.
+  const drop = await page.evaluate(async () => {
+    const keep = extStatus, keepAuto = auto, asked = [], hear = e => { if (e.data && e.data.fgrApp === true) asked.push([e.data.ask, e.data.keys]); }; window.addEventListener("message", hear); window.__ap.length = 0;
+    extStatus = { "Amazon Prime": { state: "out", how: "" }, Stove: { state: "out", how: "" }, "Epic Games": { state: "out", how: "" }, Xbox: { state: "out", how: "" }, "Microsoft Store": { state: "out", how: "same account as Xbox" } };
+    auto = { ...auto, on: { "Epic Games": true } }; const now = Date.now(); marks.subs["Needs Prime"] = true; render();
+    const inRun = () => ["Amazon Prime", "Epic Games"].map(s => collectTargets(now).filter(o => o.store === s).length), before = inRun();
+    for (const n of ["Amazon Prime", "Epic Games", "Xbox"]) document.querySelector(`#railstores [data-act="store-drop"][data-v^="${n}"]`).click();   // read before the stand-in Connector answers with its own, empty status
+    const rows = [...document.querySelectorAll("#railstores .srow .sttl")].map(e => e.firstChild.textContent), after = inRun(), foot = document.querySelector("#railstores").textContent;
+    window.slwConnectAt = 0; appAct("ext-connect", {}); await new Promise(r => setTimeout(r, 600)); const connect = asked.filter(a => a[0] === "connect").pop()[1], ap = [...window.__ap], shown = [...document.querySelectorAll("#live [data-open]")].filter(e => { const o = offers.find(x => x.id === e.dataset.open); return o && marks.off[o.store]; }).length;
+    window.removeEventListener("message", hear); for (const p of platforms) for (const s of p.stores || []) delete marks.off[s]; delete marks.subs["Needs Prime"]; saveMarks(); extStatus = keep; auto = keepAuto; window.__ap.length = 0; render(); return { rows, before, after, foot, connect, ap, shown }; });
+  check(drop.rows.join() === "Stove" && drop.connect.join() === "Stove", "app: a store you don't use leaves the side list and Sign in to all (" + drop.rows.join() + " / " + drop.connect.join() + ")");
+  check(drop.after.every(n => n === 0) && drop.shown === 0, "app: a store you don't use leaves the loot run and the lists (" + drop.before + " to " + drop.after + ")");
+  check(/4 hidden/.test(drop.foot), "app: the side list says how many stores are hidden");
+  check(JSON.stringify(drop.ap) === '[["Epic Games",false,null]]' || JSON.stringify(drop.ap) === '[["Epic Games",false]]', "app: hiding a store switches its autopilot off (" + JSON.stringify(drop.ap) + ")");
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
