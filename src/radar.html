@@ -155,6 +155,10 @@ input[type=search]{flex:1 1 240px}
 .stamp b{font:700 44px/1 var(--display);letter-spacing:.14em}.stamp span{font:600 14px var(--body);color:#c9f5df;max-width:40ch;text-align:center}
 @media (prefers-reduced-motion:no-preference){ .stamp{animation:stampin .32s cubic-bezier(.2,1.6,.4,1) both, stampout .4s ease-in 2.2s both} }
 @keyframes stampin{from{transform:translate(-50%,-50%) rotate(-8deg) scale(1.8);opacity:0}} @keyframes stampout{to{opacity:0}}
+.recapm{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:90px;align-items:end}
+.recapm span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.recapm i{display:block;width:55%;min-height:2px;border-radius:4px 4px 0 0;background:var(--ice,#6fd6ff)}
+.recapm small{font:600 11px var(--mono);color:var(--muted)}
 .apbox{display:grid;gap:10px;padding:12px 14px;margin:6px 0 4px;border:1px solid var(--line);border-radius:12px}
 
 .rel{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel)}
@@ -1675,6 +1679,40 @@ function healthHtml(now){ checkHealth(); const rows=healthRows(now), badN=rows.f
   return `<div class="run"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Is everything working? ${badN?`<span class="tag need">${badN} to look at</span>`:`<span class="tag ok">All good</span>`}</h2><button class="btn ghost slim" data-act="health-copy">Copy report</button></div>
     ${rows.map(r=>`<div class="cmprow wide"><span><i class="recdot ${r.ok?"on":""}" style="${r.ok?"":"background:var(--warn)"}"></i> <b>${esc(r.what)}</b></span><span>${esc(r.say)}${r.todo?`<br><span class="meta">${esc(r.todo)}</span>`:""}</span><span></span></div>`).join("")}
     <p class="foot" style="margin:8px 0 0">“Copy report” copies these lines, with no names, game titles or accounts, so you can paste them when you ask for help.</p></div>`; }
+/* "Your year of free games": a recap of the free games looted this year (store-confirmed, or marked by you), their
+   normal price, by store and by month, with a copyable line and a picture to share. In the first week of January it
+   shows the year that just ended. */
+function recapYear(now){ const d=new Date(now); return d.getMonth()===0&&d.getDate()<=7?d.getFullYear()-1:d.getFullYear(); }
+function recapData(now){
+  const y=String(recapYear(now)), seen={}, games=[];
+  const add=(id,t,s,p,c,at,how)=>{ if(!t||seen[id]) return; const yr=String(at||"").slice(0,4); if(yr!==y) return; seen[id]=1; games.push({id,t,s,p:Number(p)||0,c:c||"€",at:String(at),how}); };
+  for(const o of offers) if(o.kind==="game"&&owned(o)) add(o.id,o.title,o.store,o.price,o.cur,(marks.claimed[o.id]&&marks.claimed[o.id].at?new Date(marks.claimed[o.id].at).toISOString():o.from)||"","store");
+  for(const [id,m] of Object.entries(marks.claimed||{})) if(m&&m.at) add(id,m.t,m.s,m.p,m.c,new Date(m.at).toISOString(),"you");
+  const byStore={}, byMonth=Array(12).fill(0);
+  for(const g of games){ byStore[g.s]=(byStore[g.s]||0)+1; const mo=Number(g.at.slice(5,7))-1; if(mo>=0&&mo<12) byMonth[mo]++; }
+  const top=[...games].sort((a,b)=>b.p-a.p).filter(g=>g.p>0).slice(0,3);
+  return { y, games, n:games.length, value:money(games.map(g=>[g.c,g.p])), byStore:Object.entries(byStore).sort((a,b)=>b[1]-a[1]), byMonth, top, best:byMonth.indexOf(Math.max(...byMonth)) };
+}
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function recapLine(r){ return `My ${r.y} on SpotLootWin: ${r.n} free ${r.n===1?"game":"games"} looted, worth ${r.value}`+(r.byStore.length?" ("+r.byStore.slice(0,4).map(([s,n])=>s+" "+n).join(", ")+")":"")+(r.top[0]?". Best find: "+r.top[0].t:"")+". Spot it, Loot it, Win it!"; }
+function recapHtml(now){ const r=recapData(now); if(!r.n) return "";
+  const max=Math.max(1,...r.byMonth);
+  return `<div class="run recap"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Your ${esc(r.y)} haul</h2><span class="row" style="gap:6px"><button class="btn slim" data-act="recap-copy">Copy</button><button class="btn ghost slim" data-act="recap-png">Save picture</button></span></div>
+    <div class="statgrid">${[[r.n,"free games looted"],[esc(r.value),"their normal price"],[esc((r.byStore[0]||["–"])[0]),"where you looted most"],[esc(r.byMonth[r.best]?MONTHS[r.best]:"–"),"your best month"]].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="recapm" aria-label="Free games looted per month">${r.byMonth.map((v,i)=>`<span title="${MONTHS[i]}: ${v}"><i style="height:${Math.round(v/max*100)}%"></i><small>${MONTHS[i][0]}</small></span>`).join("")}</div>
+    ${r.top.length?`<p class="foot" style="margin:0">Most valuable: ${r.top.map(g=>`<b>${esc(g.t)}</b> (${esc(g.c)}${Math.round(g.p)})`).join(" · ")}</p>`:""}</div>`; }
+function recapPng(now){ const r=recapData(now), W=1200, H=630, cv=document.createElement("canvas"); cv.width=W; cv.height=H; const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,"#090b10"); g.addColorStop(1,"#141a26"); x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.fillStyle="#6fd6ff"; x.font="600 30px Barlow, sans-serif"; x.fillText("SPOT IT, LOOT IT, WIN IT!",64,88);
+  x.fillStyle="#eef1f6"; x.font="700 64px Barlow, sans-serif"; x.fillText("My "+r.y+" haul",64,170);
+  x.fillStyle="#ff5a2c"; x.font="700 120px Barlow, sans-serif"; x.fillText(String(r.n),64,320); const nw=x.measureText(String(r.n)).width;
+  x.fillStyle="#eef1f6"; x.font="500 36px Barlow, sans-serif"; x.fillText("free "+(r.n===1?"game":"games")+" looted",64+nw+20,316);
+  x.fillStyle="#55e0a0"; x.font="700 56px Barlow, sans-serif"; x.fillText(r.value,64,410); x.fillStyle="#8d97aa"; x.font="500 28px Barlow, sans-serif"; x.fillText("their normal price",64,452);
+  const st=r.byStore.slice(0,5), mx=Math.max(1,...st.map(s=>s[1]));
+  st.forEach(([s,n],i)=>{ const yy=230+i*62; x.fillStyle="#8d97aa"; x.font="500 26px Barlow, sans-serif"; x.fillText(s,700,yy); x.fillStyle="#262d3b"; x.fillRect(700,yy+12,420,16); x.fillStyle="#6fd6ff"; x.fillRect(700,yy+12,Math.max(8,420*n/mx),16); x.fillStyle="#eef1f6"; x.textAlign="right"; x.fillText(String(n),1120,yy); x.textAlign="left"; });
+  if(r.top[0]){ x.fillStyle="#8d97aa"; x.font="500 26px Barlow, sans-serif"; x.fillText("Best find: "+r.top[0].t.slice(0,60),64,560); }
+  x.fillStyle="#566074"; x.font="500 22px Barlow, sans-serif"; x.fillText("SpotLootWin · free and open source",64,600);
+  return cv; }
 function renderStats(now){
   const libs=Object.entries(extLib||{}).filter(([,L])=>L&&Array.isArray(L.games)), libTotal=libs.reduce((n,[,L])=>n+L.games.length,0);
   const verified=offers.filter(o=>owned(o)&&o.kind==="game"), said=offers.filter(o=>!owned(o)&&gotIt(o)&&o.kind==="game");
@@ -1684,7 +1722,7 @@ function renderStats(now){
   const byYear={}; for(const [st,L] of libs) for(const g of L.games){ const y=String(g.at||"").slice(0,4); if(/^\d{4}$/.test(y)) byYear[y]=(byYear[y]||0)+1; }
   const byStoreFree={}; verified.forEach(o=>{ byStoreFree[o.store]=(byStoreFree[o.store]||0)+1; });
   const card=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
-  $("stats").innerHTML=healthHtml(now)+`
+  $("stats").innerHTML=recapHtml(now)+healthHtml(now)+`
     <div class="statgrid">
       ${card(libTotal?libTotal.toLocaleString():"–","Games in your store libraries")}
       ${card(verified.length,"Free games verified in your accounts")}
@@ -2489,6 +2527,8 @@ async function appAct(a,d){
     if(a==="upd-reload"){ location.reload(); return; }
     if(a==="desk-update"){ deskUpdate(); return; }
     if(a==="app-restart"){ try{ window.slwDesktop.installUpdate(); }catch(e){} return; }
+    if(a==="recap-copy"){ try{ await navigator.clipboard.writeText(recapLine(recapData(Date.now()))); toast("Copied. Paste it anywhere"); }catch(e){ toast("Could not copy here"); } return; }
+    if(a==="recap-png"){ const cv=recapPng(Date.now()); cv.toBlob(b=>{ if(!b) return; const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download="spotlootwin-"+recapYear(Date.now())+"-haul.png"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); },"image/png"); toast("Saving your picture"); return; }
     if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); try{ await navigator.clipboard.writeText(t); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }
   if(a==="rdone"){ ui.rdone=!ui.rdone; render(); return; }
   if(a==="saves-now"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=Object.assign({},savesSt,{running:true}); renderRail(); const r=await window.slwDesktop.saves.backup(); if(r&&r.ok) toast("Saves of "+r.last.games+" games backed up. Restore them in Ludusavi"); else if(r&&r.error==="not-found") toast("Ludusavi is not on this PC"); else toast("The backup did not finish. Open Ludusavi to see why"); savesSt=await window.slwDesktop.saves.state(); renderRail(); return; }
