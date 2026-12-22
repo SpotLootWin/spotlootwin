@@ -1585,7 +1585,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.11";
+const EXT_WANT="0.9.12";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2458,7 +2458,7 @@ async function appAct(a,d){
   if(a==="mystore-del"){ myStores.splice(+d.v,1); saveMyStores(); render(); return; }
   if(a==="deal-big"){ ui.dbig=!ui.dbig; loadDeals(true); if(deals.cmp) renderDeals(); return; }
   if(a==="deal-aaa"||a==="deal-own"){ const k=a==="deal-aaa"?"daaa":"down"; ui[k]=!ui[k]; if(k==="daaa") loadDeals(true); else renderDeals(); return; }
-  if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in in a small window. Sign in there; this page updates by itself"); return; }
+  if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in…"); return; }
   if(a==="preset"){ const p=presets[d.v]; if(p){ for(const k of PKEYS) if(typeof p[k]==="string") ui[k]=p[k]; $("pq").value=ui.pq||""; ui.pmax=120; saveUi(); render(); } return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
