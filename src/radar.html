@@ -1667,9 +1667,12 @@ async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return
   if(location.hostname==="localhost"){ try{ const s=await (await fetch("session.json",{cache:"no-store"})).json(); health.helper={ok:true,cur:s.clips===2}; }catch(e){ health.helper={ok:false}; } } else health.helper=null;
   try{ const r=await fetch("links.json",{cache:"force-cache"}); if(r.ok){ const m=(await r.text()).slice(0,200).match(/"at":"([^"]+)"/); health.links=m?m[1]:""; } }catch(e){}
   health.busy=false; health.at=Date.now(); if(ui.tab==="stats") render(); }
+/* The free-games list is rebuilt every 3 hours. After 8 hours without a new one, GitHub has skipped runs and new
+   giveaways may be missing: say so where the games are, not only on the health panel. */
+const QUIET=8*36e5;
 function healthRows(now){ const rows=[], add=(ok,what,say,todo)=>rows.push({ok,what,say,todo:todo||""}), age=t=>t?ago(t):"never";
   const up=status&&status.updatedAt?Date.parse(status.updatedAt):0, local=location.hostname==="localhost";
-  add(up&&now-up<36*36e5,"Free games list",up?"Updated "+age(status.updatedAt):"No list loaded",up&&now-up<36*36e5?"":local?"Set up automatic updates (below) so the list stays new by itself.":"The list should refresh every few hours. If it stays old, the project's refresh job has stopped.");
+  add(up&&now-up<QUIET,"Free games list",up?"Updated "+age(status.updatedAt)+(now-up>=QUIET?" (it should be every 3 hours)":""):"No list loaded",up&&now-up<QUIET?"":local?"Set up automatic updates (below) so the list stays new by itself.":"The list should refresh every few hours. If it stays old, the project's refresh job has stopped.");
   if(local){ const us=updSay(); add(!!upd&&!us,"Automatic updates",!upd?"Checking…":us?us[0].toUpperCase()+us.slice(1):"On · last checked "+(upd.at?ago(new Date(upd.at).toISOString()):"just now")+(updNew?" · a new version is waiting for a reload":""),us?"Updates come from GitHub through the PC helper. Set-up is once: double-click 'Set up automatic updates' in the SpotLootWin folder and sign in to GitHub in the browser page that opens. Then reload SpotLootWin Connector once in chrome://extensions.":""); }
   const bad=status&&status.sources?Object.entries(status.sources).filter(([,v])=>v&&v.ok===false).map(([k])=>k):[];
   if(status&&status.sources) add(!bad.length,"Sources of free games",bad.length?bad.length+" did not answer: "+bad.join(", "):Object.keys(status.sources).length+" sources answered",bad.length?"Usually this fixes itself at the next refresh. Offers from the other sources are still shown.":"");
@@ -1823,13 +1826,14 @@ function renderCore(){
   $("s-saved").textContent=money([...Object.keys(marks.claimed).filter(id=>(marks.meta[id]||{}).got).map(id=>marks.claimed[id]).map(m=>[m.c||"€",Number(m.p)||0]),...offers.filter(o=>owned(o)&&!marks.claimed[o.id]).map(o=>[o.cur||"€",Number(o.price)||0])]);
   const need=offers.filter(o=>["needs-signin","needs-you"].includes(cst(o))&&isLive(o,now));
   const byClaude=offers.filter(o=>cst(o)==="claimed").sort((a,b)=>String(claims[b.id].at||"").localeCompare(String(claims[a.id].at||""))).slice(0,10);
-  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length);
-  ib.innerHTML=(need.length?`<div class="run warn"><div class="row" style="justify-content:space-between"><h2>Needs you: ${need.length} ${need.length===1?"game is":"games are"} waiting</h2><button class="btn slim" data-retryall="1">Try all again</button></div>
+  const quietFor=loaded&&status&&status.updatedAt?now-Date.parse(status.updatedAt):0, quiet=quietFor>=QUIET;
+  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length||quiet);
+  ib.innerHTML=(quiet?`<div class="banner quiet" role="status"><b>The free-games list has not refreshed for ${quietFor<48*36e5?Math.round(quietFor/36e5)+" hours":Math.round(quietFor/864e5)+" days"}.</b> It normally refreshes every 3 hours, so new giveaways may be missing. <button class="btn slim" data-act="quiet-refresh"${deskBusy?" disabled":""}>${DESK?"Get the newest list":"Reload"}</button></div>`:"")+(need.length?`<div class="run warn"><div class="row" style="justify-content:space-between"><h2>Needs you: ${need.length} ${need.length===1?"game is":"games are"} waiting</h2><button class="btn slim" data-retryall="1">Try all again</button></div>
       <p>Claude could not finish these. Sign in to the store in Chrome, or deal with what it asks for, then try again.</p>
       <div class="runlist">${need.map(o=>{ const p=platFor(o.store); return `<div class="runitem"><span>${esc(o.title)}<small>${esc(claims[o.id].note||(cst(o)==="needs-signin"?"Not signed in to "+o.store+".":"The store asked for you in person."))}</small></span>${p?`<a class="btn ghost slim" href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener">${esc(o.store)} ↗</a>`:""}</div>`; }).join("")}</div></div>`:"")
     +(byClaude.length?`<div class="row"><span class="lbl">Collected for you by Claude</span>${byClaude.map(o=>`<button class="chip" data-open="${esc(o.id)}">✓ ${esc(o.title)}</button>`).join("")}</div>`:"");
   $("s-lib").textContent=loaded?offers.length:"–";
-  const stale=!status||!status.updatedAt||now-Date.parse(status.updatedAt)>36*36e5;
+  const stale=!status||!status.updatedAt||now-Date.parse(status.updatedAt)>QUIET;
   $("sweep").innerHTML=`<span class="dot${stale?" stale":""}"></span>`+(status&&status.updatedAt?`Last sweep <b>${esc(ago(status.updatedAt))}</b>`:loaded?"No sweep recorded":"Connecting…")
     +(DESK?(deskBusy?` · <span class="meta">Checking GitHub…</span>`:appUpd&&appUpd.state==="ready"?` <button class="lnk" data-act="app-restart" title="Restart SpotLootWin to finish the update">Restart to update</button>`:appUpd&&appUpd.state==="downloading"?` · <span class="meta">${esc(appUpdSay(appUpd))}</span>`:` <button class="lnk" data-act="desk-update" title="Get the newest free-games list and the newest SpotLootWin version">Update</button>`)
       :location.hostname==="localhost"?(sweepBusy()?` · <span class="meta">${esc(sweepSay())}</span>`:` <button class="lnk" data-act="sweep-now" title="Ask GitHub to search for free games now, then bring the new list to this PC">Update</button>`):"");
@@ -2559,6 +2563,7 @@ async function appAct(a,d){
     if(a==="upd-reload"){ location.reload(); return; }
     if(a==="desk-update"){ deskUpdate(); return; }
     if(a==="app-restart"){ try{ window.slwDesktop.installUpdate(); }catch(e){} return; }
+    if(a==="quiet-refresh"){ if(DESK) deskUpdate(); else location.reload(); return; }
     if(a==="recap-copy"){ try{ await navigator.clipboard.writeText(recapLine(recapData(Date.now()))); toast("Copied. Paste it anywhere"); }catch(e){ toast("Could not copy here"); } return; }
     if(a==="recap-png"){ const cv=recapPng(Date.now()); cv.toBlob(b=>{ if(!b) return; const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download="spotlootwin-"+recapYear(Date.now())+"-haul.png"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); },"image/png"); toast("Saving your picture"); return; }
     if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); try{ await navigator.clipboard.writeText(t); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }

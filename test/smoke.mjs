@@ -217,6 +217,8 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(drop.after.every(n => n === 0) && drop.shown === 0, "app: a store you don't use leaves the loot run and the lists (" + drop.before + " to " + drop.after + ")");
   check(/4 hidden/.test(drop.foot), "app: the side list says how many stores are hidden");
   check(JSON.stringify(drop.ap) === '[["Epic Games",false,null]]' || JSON.stringify(drop.ap) === '[["Epic Games",false]]', "app: hiding a store switches its autopilot off (" + JSON.stringify(drop.ap) + ")");
+  const quiet = await page.evaluate(() => { const was = status.updatedAt; status.updatedAt = new Date(Date.now() - 10 * 36e5).toISOString(); ui.tab = "live"; render(); const t = (document.querySelector("#inbox .banner.quiet") || {}).textContent || ""; status.updatedAt = was; render(); return { t, gone: !document.querySelector("#inbox .banner.quiet") }; });
+  check(/10 hours/.test(quiet.t) && quiet.gone, `app: an old free-games list is flagged on the free games, and the flag goes with a new list (${JSON.stringify(quiet).slice(0, 120)})`);
   const recap = await page.evaluate(() => { marks.claimed["t-recap"] = { t: "Recap Quest", s: "GOG", p: 20, c: "€", at: Date.now() }; ui.tab = "stats"; render(); const r = recapData(Date.now()); return { card: !!document.querySelector("#stats .recap"), line: recapLine(r), png: recapPng(Date.now()).width }; });
   check(recap.card && /Recap Quest/.test(recap.line) && recap.png === 1200, `app: the year recap shows, copies and draws (${JSON.stringify(recap).slice(0, 160)})`);
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
