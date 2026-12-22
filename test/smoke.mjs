@@ -59,6 +59,10 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(await page.$$eval("#live .card", l => l.length) > 0, `${scheme}: free games are listed`);
   await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
   check(await page.$eval("#run", e => !e.hidden && /Loot run/.test(e.textContent)), `${scheme}: the loot run opens`);
+  { const t1 = await page.$eval(".onetap h3", e => e.textContent).catch(() => "");
+    check(!!t1, `${scheme}: the one-tap queue shows a game`);
+    if (await page.$('[data-act="ot-skip"]')) { await page.click('[data-act="ot-skip"]'); await page.waitForTimeout(200);
+      check(await page.$eval(".onetap h3", e => e.textContent) !== t1, `${scheme}: Skip moves the one-tap queue on`); } }
   await page.evaluate(() => { ui.run = false; render(); });
   await page.click("#live .card .cover, #live .card"); await page.waitForTimeout(500);
   check(await page.$$eval(".x", l => l.some(e => e.offsetParent)), `${scheme}: a game's details open`);
