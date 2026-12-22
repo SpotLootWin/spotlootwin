@@ -171,6 +171,14 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(!!(await page.$(".apbox")), "app: the autopilot panel shows in the loot run");
   check(!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has no autopilot switch");
   check(/12 games backed up 2 h ago/.test(await page.$eval("#railstores", e => e.textContent).catch(() => "")), "app: the rail shows the last save backup");
+  // The side list: stores to sign in to come first, stores sharing one account are one row, a store whose check failed says so.
+  const rail = await page.evaluate(() => {
+    const keep = extStatus; extStatus = { Steam: { state: "in", how: "" }, Xbox: { state: "unknown", how: "store did not answer (503)" }, "Microsoft Store": { state: "unknown", how: "same account as Xbox" }, Stove: { state: "out", how: "" } };
+    renderRail(); const rows = [...document.querySelectorAll("#railstores .srow")].map(e => ({ name: e.querySelector(".sttl").firstChild.textContent, text: e.textContent, btn: !!e.querySelector('[data-act="ext-signin"]') }));
+    const all = !!document.querySelector('#railstores [data-act="ext-connect"]'); extStatus = keep; renderRail(); return { rows, all }; });
+  check(rail.rows.map(r => r.name).join() === "Stove,Xbox,Steam", "app: the side list puts stores to sign in to first (" + rail.rows.map(r => r.name).join() + ")");
+  check(rail.all && rail.rows.length === 3 && rail.rows[0].btn && rail.rows[1].btn && !rail.rows[2].btn, "app: only stores that are not signed in have a Sign in button");
+  check(/With Microsoft Store/.test((rail.rows[1] || {}).text) && /Could not check/.test((rail.rows[1] || {}).text), "app: Xbox and Microsoft Store share one row");
   await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
   check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
   check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");
