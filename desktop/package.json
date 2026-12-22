@@ -35,6 +35,7 @@
       "autopilot.js",
       "background.js",
       "release-times.js",
+      "digest.js",
       "claimers.js",
       "saves.js",
       "passwords.js",

@@ -238,4 +238,16 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   assert.equal(slow.r, "needs-you"); assert.equal(slow.ordered, false);
 }
 
+/* Pause for 24 h from the tray: no runs on their own (spotted or daily) until then; Loot now still runs; resume clears it. */
+{
+  const { ap, calls, tick } = rig({ "Epic Games": async () => ({ r: "pressed" }), GOG: async () => ({ r: "pressed" }) });
+  ap.set("Epic Games", true, true);
+  const st = ap.pauseFor(24 * 36e5); assert.equal(st.pauseUntil, T0 + 24 * 36e5);
+  const r = await ap.run("spotted"); assert.equal(r.paused, true); assert.equal(calls.length, 0, "paused: nothing runs on its own");
+  await ap.run("manual"); assert.ok(calls.length > 0, "Loot now still runs while paused");
+  tick(25 * 36e5); assert.equal(ap.state().pauseUntil, 0, "the pause ends by itself");
+  ap.pauseFor(36e5); assert.ok(ap.state().pauseUntil > 0); ap.pauseFor(0); assert.equal(ap.state().pauseUntil, 0, "resume");
+  ap.stop();
+}
+
 console.log("autopilot: all checks passed");

@@ -19,6 +19,7 @@ const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
 const { createReleaseWatch } = require("./release-times.js");
+const digest = require("./digest.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 let HIDDEN = false;                                  // started by Windows at sign-in: tray only, no window
@@ -264,7 +265,7 @@ async function startAutopilot() {
     claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
     steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
-    push: s => tellPage("app:autopilot", s),
+    push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {
       const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");
       if (!electron.Notification || !electron.Notification.isSupported()) return;
@@ -325,17 +326,50 @@ function createTray() {
   for (const [scaleFactor, px] of [[1, 16], [1.5, 24], [2, 32]]) trayIcon.addRepresentation({ scaleFactor, buffer: big.resize({ width: px, height: px, quality: "best" }).toPNG() });
   tray = new Tray(trayIcon.isEmpty() ? big.resize({ width: 16, height: 16 }) : trayIcon);
   tray.setToolTip("SpotLootWin " + app.getVersion());
+  trayMenu();
+  tray.on("click", show);
+}
+
+/* The tray menu, from the design's "Lite" board: what SpotLootWin is doing first, then the few things you do from
+   the tray, then settings. Rebuilt whenever autopilot reports, so the status line stays true. */
+function trayMenu() {
+  if (!tray) return;
+  const st = autopilot ? autopilot.state() : null, on = st ? Object.keys(st.on).filter(k => st.on[k]) : [];
+  const hhmm = t => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const last = st && st.runs && st.runs[0], need = last ? last.items.filter(x => ["needs-you", "signed-out", "paused"].includes(x.r)).length : 0;
+  const status = !on.length ? "Watching for free games" : st.pauseUntil ? "Autopilot paused until " + new Date(st.pauseUntil).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })
+    : "Watching · loots on sight" + (st.daily ? " · catch-up " + hhmm(st.daily) : "");
+  const openRun = () => { show(); tellPage("app:open", { view: "run" }); };
+  tray.setToolTip("SpotLootWin " + app.getVersion() + "\n" + status);
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Open SpotLootWin", click: show },
-    { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
-    { label: "Forget saved store passwords", click: forgetSignIns },
-    { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
-    { label: "Loot now (autopilot)", click: () => { if (autopilot) autopilot.run("manual"); } },
-    { label: "Start with Windows (in the tray)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
+    { label: "SpotLootWin", enabled: false },
+    { label: status, enabled: false },
+    ...(need ? [{ label: need + (need === 1 ? " game needs" : " games need") + " one tap · Open", click: openRun }] : []),
     { type: "separator" },
+    { label: "Open SpotLootWin", click: show },
+    ...(on.length ? [{ label: "Loot now", click: () => { if (autopilot) autopilot.run("manual"); } }] : [{ label: "Free games now", click: openRun }]),
+    { label: "This week's summary", click: () => weeklySummary(true) },
+    ...(on.length ? [st.pauseUntil ? { label: "Resume autopilot", click: () => autopilot.pauseFor(0) } : { label: "Pause autopilot for 24 h", click: () => autopilot.pauseFor(24 * 36e5) }] : []),
+    { type: "separator" },
+    { label: "Settings", submenu: [
+      { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
+      { label: "Forget saved store passwords", click: forgetSignIns },
+      { label: "Start with Windows (in the tray)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
+      { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
+    ] },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
-  tray.on("click", show);
+}
+
+/* The Sunday summary (digest.js): a notification on Sunday evening, or from the tray at any time. */
+function weeklySummary(asked) {
+  const mark = path.join(app.getPath("userData"), "digest.json"), now = Date.now();
+  let lastAt = 0; try { lastAt = JSON.parse(fs.readFileSync(mark, "utf8")).at || 0; } catch (e) {}
+  if (!asked && !digest.due(now, lastAt)) return;
+  let offers = []; try { offers = JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) {}
+  const runs = autopilot ? autopilot._data().runs : [], t = digest.text(digest.summary({ offers, runs, now }));
+  if (!asked) try { fs.writeFileSync(mark, JSON.stringify({ at: now })); } catch (e) {}
+  notice(t.title, t.body, () => tellPage("app:open", { view: "run" }));
 }
 
 /* "Remember store passwords": off until the user turns it on here. Turning it off forgets every saved one. */
@@ -446,6 +480,9 @@ else {
         run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
       saves.schedule();
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
+      trayMenu();
+      // Sunday summary: looked for twice an hour, and two minutes after start for a PC that was off on Sunday.
+      { const t1 = setTimeout(() => weeklySummary(false), 2 * 60000), t2 = setInterval(() => weeklySummary(false), 30 * 60000); if (t1.unref) t1.unref(); if (t2.unref) t2.unref(); }
       refreshLists();
       setInterval(refreshLists, background.REFRESH_MS);
       // And at the moments new free games come out, in US time (release-times.js).

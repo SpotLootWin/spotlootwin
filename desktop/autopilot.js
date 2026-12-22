@@ -48,7 +48,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
  */
 function createAutopilot(o) {
   const now = o.now || Date.now;
-  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDailyAt: 0 };
+  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDailyAt: 0, pauseUntil: 0 };
   try { data = { ...data, ...JSON.parse(fs.readFileSync(o.file, "utf8")) }; } catch (e) { if (fs.existsSync(o.file)) try { fs.copyFileSync(o.file, o.file + ".bad"); } catch (x) {} }
   for (const s of NEVER) delete data.on[s];
   // Older settings kept the day as text: take the moment from the reports, or start counting from now.
@@ -62,7 +62,7 @@ function createAutopilot(o) {
   const loadPaused = async () => { try { const p = o.paused ? await o.paused() : {}; paused = {}; for (const [k, v] of Object.entries(p || {})) if (typeof k === "string") paused[k] = String(v || "Paused by SpotLootWin for now").slice(0, 200); } catch (e) {} return paused; };
   const state = () => ({
     on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
-    running: !!running, next: anyOn() ? nextDaily(now()) : 0, daily: nextDaily(now()), times: storeTimes(now()), runs: data.runs.slice(0, 10),
+    running: !!running, pauseUntil: data.pauseUntil > now() ? data.pauseUntil : 0, next: anyOn() ? nextDaily(now()) : 0, daily: nextDaily(now()), times: storeTimes(now()), runs: data.runs.slice(0, 10),
   });
   const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
 
@@ -72,6 +72,10 @@ function createAutopilot(o) {
     if (on) { if (!anyOn()) data.lastDailyAt = Math.max(data.lastDailyAt, now()); data.on[store] = true; if (agreed === true) data.agreed[store] = now(); } else delete data.on[store];
     save(); tell(); return { ok: true, state: state() };
   }
+
+  /* "Pause autopilot for 24 h" in the tray: no runs on their own until then. Loot now still runs. 0 resumes. */
+  function pauseFor(ms) { data.pauseUntil = ms > 0 ? now() + Math.min(ms, 7 * 864e5) : 0; save(); tell(); return state(); }
+  const pausedNow = () => data.pauseUntil > now();
 
   async function runOnce(why) {
     const started = now();
@@ -139,6 +143,7 @@ function createAutopilot(o) {
   function run(why = "manual") {
     if (stopped) return Promise.resolve(null);
     if (!anyOn()) return Promise.resolve({ at: now(), why, items: [], off: true });
+    if (why !== "manual" && pausedNow()) return Promise.resolve({ at: now(), why, items: [], paused: true });
     if (running) return running;
     running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); });
     tell();
@@ -156,11 +161,11 @@ function createAutopilot(o) {
     timer = setTimeout(() => { if (due(now())) run("daily").finally(schedule); else schedule(); }, wait);
     if (timer.unref) timer.unref();
   }
-  function due(t) { return anyOn() && data.lastDailyAt < lastDailyBefore(t); }
+  function due(t) { return anyOn() && !pausedNow() && data.lastDailyAt < lastDailyBefore(t); }
 
   function stop() { stopped = true; clearTimeout(timer); save(); }
 
-  return { state, set, run, schedule, stop, _data: () => data };
+  return { state, set, run, schedule, stop, pauseFor, _data: () => data };
 }
 
 module.exports = { createAutopilot, plan, RETRY_AFTER };
