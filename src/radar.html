@@ -147,6 +147,18 @@ input[type=search]{flex:1 1 240px}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 @media (max-width:700px){ .kbtn kbd{display:none} }
+#pside{display:none}
+@media (min-width:1100px){
+  #pside{display:flex;flex-direction:column;gap:2px}
+  #shelfrow,#presets,#pstore,#pgroup{display:none!important}
+}
+.pside-h{margin:14px 0 6px;font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}.pside-h:first-child{margin-top:0}
+.pside-i{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--ink2,var(--ink));padding:7px 10px;border-radius:8px;text-align:left;font:500 14px var(--body);cursor:pointer}
+.pside-i span:first-child{min-width:0;overflow-wrap:anywhere}.pside-i .c{margin-left:auto;font:500 12px var(--mono);color:var(--muted)}
+.pside-i:hover{background:var(--panel2)}.pside-i[aria-pressed="true"]{background:var(--panel2);color:var(--ice);box-shadow:inset 3px 0 0 var(--ice)}
+.pside-row{display:flex;align-items:center}.pside-row .pside-i{flex:1}.pside-x{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 8px;font-size:16px}
+.pside-form input{width:100%;margin-top:4px;padding:7px 10px;font:500 13px var(--body);border:1px dashed var(--line);background:none;border-radius:8px}
+.pside-p{margin:2px 10px 4px;font-size:12.5px}.pside-chips{display:flex;flex-wrap:wrap;gap:6px}.pside-chips .chip{width:auto!important}
 #kveil{position:fixed;inset:0;z-index:55;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}#kveil[hidden]{display:none}
 .kbox{width:min(640px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 80px #000a;overflow:hidden}
 #kq{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font:500 18px var(--body);background:transparent;color:inherit}#kq:focus{outline:none}
@@ -702,6 +714,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
     <div class="row" id="presets"></div>
     <div id="plib">
     <div class="row" id="pfilters">
+      <div id="pside"></div>
       <select id="pstore" aria-label="Store"></select>
       <select id="pshow" aria-label="Show"><option value="all">Everything</option><option value="installed">Installed on this PC</option><option value="st-backlog">Status: Backlog</option><option value="st-paused">Status: Paused</option><option value="st-done">Status: Finished</option><option value="st-dropped">Status: Dropped</option><option value="notinst">Not installed</option><option value="playing">Playing now</option><option value="fav">Favourites</option><option value="played">Played from here</option><option value="unplayed">Not played yet</option><option value="free">Collected free here</option><option value="noart">Missing a picture</option></select>
       <select id="pgenre" aria-label="Genre"></select>
@@ -2376,6 +2389,19 @@ function renderPlay(now){
   all.forEach(g=>fo(g).tags.forEach(t=>{ gc[t]=(gc[t]||0)+1; })); const genres=Object.entries(gc).filter(([,n])=>n>=(all.length>150?3:1)).sort((a,b)=>b[1]-a[1]).slice(0,40).sort((a,b)=>a[0].localeCompare(b[0]));
   if(ui.pgenre!=="all"&&!gc[ui.pgenre]) ui.pgenre="all";
   $("pgenre").innerHTML=`<option value="all">All genres</option>`+genres.map(([t,n])=>`<option value="${esc(t)}">${esc(t)} (${n})</option>`).join(""); $("pgenre").value=ui.pgenre; $("pgenre").hidden=!genres.length; $("pmode").value=ui.pmode; $("pmode").hidden=!genres.length; $("pgroup").value=ui.pgroup; $("pgroup").hidden=!genres.length;
+  { /* Library sidebar (board 2): shelves, smart shelves (saved filters), stores and game size, each with a count. */
+    const on=(p)=>PKEYS.every(k=>String(ui[k]||"")===String(p[k]||"")), pn=Object.keys(presets).sort();
+    const grp=[["AAA","AAA"],["AA","AA"],["Indie","Indie"],["Retro","Retro"]].map(([v,t])=>[v,t,all.filter(g=>fo(g).group===v).length]).filter(x=>x[2]);
+    const btn=(attrs,label,n,pressed)=>`<button class="pside-i" ${attrs} aria-pressed="${pressed}"><span>${esc(label)}</span>${n===""?"":`<span class="c">${n}</span>`}</button>`;
+    const h=`<div class="pside-h">Shelves</div>`
+      +[["all","All games",all.length],["@playing","Playing now",all.filter(playing).length],...names.map(n=>[n,n,all.filter(g=>onShelf(g,n)).length])].map(([v,t,n])=>btn(`data-shelf="${esc(v)}"`,t,n,ui.shelf===v)).join("")
+      +`<div class="pside-h">Smart shelves</div>`
+      +(pn.length?pn.map(n=>`<div class="pside-row">${btn(`data-act="preset" data-v="${esc(n)}"`,n,"",on(presets[n]))}<button class="pside-x" data-act="delpreset" data-v="${esc(n)}" aria-label="Delete smart shelf ${esc(n)}">×</button></div>`).join(""):`<p class="meta pside-p">Set the filters, then save them here. The shelf keeps itself up to date.</p>`)
+      +`<form id="psideform" class="pside-form"><input type="text" id="psidename" placeholder="+ New shelf from these filters" aria-label="Name for a smart shelf from the filters you have set now" maxlength="30"></form>`
+      +(stores.length>1?`<div class="pside-h">Stores</div>`+btn(`data-act="pside-store" data-v="all"`,"Every store",all.length,ui.pstore==="all")+stores.map(st=>btn(`data-act="pside-store" data-v="${esc(st)}"`,st,all.filter(g=>inStore(g,st)).length,ui.pstore===st)).join(""):"")
+      +(grp.length?`<div class="pside-h">Size</div><div class="pside-chips">`+[["all","Any",""],...grp].map(([v,t,n])=>`<button class="chip" data-act="pside-group" data-v="${v}" aria-pressed="${ui.pgroup===v}">${t}${n?`<span class="c">${n}</span>`:""}</button>`).join("")+`</div>`:"")
+      +`<div class="pside-h">More filters</div>`;
+    const ps=$("pside"); if(ps&&document.activeElement!==$("psidename")&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   $("pnext").innerHTML=`<div class="row" style="justify-content:space-between"><h2>What to play next</h2>${ui.next?`<div class="row"><button class="btn ghost slim" data-act="next-shuffle">Shuffle</button><button class="btn ghost slim" data-act="next-close">Close</button></div>`:""}</div>
     <div class="row">${NEXT.map(([v,t])=>`<button class="chip" data-next="${v}" aria-pressed="${ui.next===v}">${t}</button>`).join("")}</div>`
     +(ui.next?(pk=>pk.length?`<div class="grid">${pk.map(x=>lcard(x.g,now)).join("")}</div><p class="foot" style="margin:6px 0 0">${pk.map(x=>`<b>${esc(x.g.t)}</b>: ${esc([x.why,whyOf(x.g,x.f)].filter(Boolean).join(" · ")||"from your library")}`).join(" &nbsp;·&nbsp; ")}</p>`:`<div class="banner">${ui.next==="foryou"&&!tasteProfile().any?"Choose your favourite genres below, or mark a few games as favourite, and SpotLootWin suggests games for you":"Nothing in your library fits that yet"}${Object.keys(extLib).length?"":". Add the Connector (Platforms tab) so your store libraries and their genres are known"}.</div>`)(pickNext(ui.next,ui.nseed,ui.next==="foryou"?6:3)):"")
@@ -2603,6 +2629,8 @@ async function appAct(a,d){
   if(a==="store-drop"){ const l=d.v.split("|"); setStoresOff([...new Set(l.flatMap(x=>[x,...((platFor(x)||{}).stores||[])]))],true); toast(l.join(" and ")+(l.length>1?" are":" is")+" hidden everywhere except your library. Press Show in the side list to undo"); render(); return; }
   if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in…"); return; }
   if(a==="preset"){ const p=presets[d.v]; if(p){ for(const k of PKEYS) if(typeof p[k]==="string") ui[k]=p[k]; $("pq").value=ui.pq||""; ui.pmax=120; saveUi(); render(); } return; }
+  if(a==="pside-store"){ ui.pstore=d.v; ui.pmax=120; saveUi(); render(); return; }
+  if(a==="pside-group"){ ui.pgroup=d.v; ui.pmax=120; saveUi(); render(); return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
   if(a==="hubpick"){ hubPick=d.v; render(); return; }
@@ -2728,7 +2756,7 @@ setTimeout(()=>checkWatches(false),20000); setTimeout(()=>checkFollows(false),26
 if(location.hash==="#releases") ui.tab="releases";
 setTimeout(loadAutoRel,3000);
 $("dealform").addEventListener("submit",e=>{ e.preventDefault(); const q=$("dealq").value.trim(); if(q) findGame(q); });
-document.addEventListener("submit",e=>{ if(e.target.id!=="presetform") return; e.preventDefault(); const n=$("presetname").value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} $("presetname").value=""; $("presetname").blur(); toast("Filters saved as “"+n+"”"); render(); });
+document.addEventListener("submit",e=>{ if(e.target.id!=="presetform"&&e.target.id!=="psideform") return; e.preventDefault(); const inp=e.target.id==="psideform"?$("psidename"):$("presetname"), n=inp.value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} inp.value=""; inp.blur(); toast("Filters saved as “"+n+"”"); render(); });
 document.addEventListener("input",e=>{ if(e.target&&e.target.id==="csize"){ covers.size=+e.target.value; $("pgrid").style.setProperty("--cw",covers.size+"px"); } });
 document.addEventListener("change",e=>{ if(e.target&&e.target.id==="csize"){ saveCovers(); return; } const t=e.target.closest&&e.target.closest("[data-status]"); if(!t) return; const m=marks.meta[t.dataset.status]=marks.meta[t.dataset.status]||{}; if(t.value) m.st=t.value; else delete m.st; saveMarks(); render(); });
 $("hubveil").addEventListener("click",e=>{ if(e.target===$("hubveil")) closeHub(); });
