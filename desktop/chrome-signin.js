@@ -10,9 +10,10 @@
 //  4. the app checks the token and that every cookie belongs to that store's sites, puts them in its own browser
 //     session, and checks the store again.
 // Chrome is the one sign-in path: the app never opens its own sign-in windows by itself next to it. A store that did
-// not come over (for example Xbox, whose Microsoft sign-in is on a site the Connector may not read), or every store
-// when Chrome has no Connector (nothing heard in 30 seconds), is reported (tell) and remembered (missed), so the next
-// Start the user presses opens that store in the app's own window instead.
+// not come over yet is reported (tell), and pressing Sign in again opens Chrome again. Only when Chrome has no
+// Connector (nothing heard in 30 seconds) are the stores remembered (missed), so the next Start opens them in the
+// app's own window instead. When Chrome saw a store signed in but the app's own check can't tell (a human check in
+// front of the page), Chrome's word is taken (vouch), and the app's store pages use Chrome's browser name (userAgent).
 // Nothing here is a password: Chrome keeps the passwords; only the stores' sign-in cookies move, on this PC only.
 "use strict";
 const fs = require("node:fs");
@@ -60,14 +61,14 @@ function toElectron(c, sites) {
  */
 function createChromeSignIn(o) {
   let server = null, port = 0, job = null, timer = null;
-  const missed = new Set();                               // stores Chrome could not hand over: the next Start uses the app's window
+  const missed = new Set();                               // stores asked for while Chrome had no Connector: the next Start uses the app's window
   const now = () => Date.now();
 
   function end(left) {
     clearTimeout(timer); timer = null;
     const was = job; job = null;
     try { fs.unlinkSync(o.jobFile); } catch (e) {}
-    if (was && left && left.length) { for (const k of left) missed.add(k); tell({ kind: "chrome", step: "left", keys: left }); }
+    if (was && left && left.length) tell({ kind: "chrome", step: "left", keys: left });   // Chrome stays the way in: pressing Sign in again opens Chrome again
   }
 
   async function listen() {
@@ -99,8 +100,14 @@ function createChromeSignIn(o) {
       const sites = o.sites(key); let set = 0;
       for (const c of body.cookies.slice(0, 400)) { const e = toElectron(c, sites); if (!e) continue; try { await o.session.cookies.set(e); set++; } catch (x) {} }
       job.done.add(key);
-      const ok = set > 0 && await o.check(key).catch(() => false);
-      if (ok) missed.delete(key); else missed.add(key);
+      // Chrome's own browser name, so a store's human check (Cloudflare) accepts the handed-over pass in the app too
+      const ua = String(body.ua || "");
+      if (set > 0 && o.userAgent && /^Mozilla\/5\.0 \([^()]{1,120}\) AppleWebKit\/[\d.]+ \(KHTML, like Gecko\) Chrome\/[\d.]+ (Mobile )?Safari\/[\d.]+$/.test(ua) && ua.length < 300) { try { o.userAgent(ua); } catch (x) {} }
+      const state = set > 0 ? await o.check(key).catch(() => "unknown") : "none";
+      // Chrome saw this store signed in and the app could not tell either way (its human check kept the page shut): take Chrome's word.
+      let ok = state === "in" || state === true;
+      if (!ok && body.state === "in" && (state === "unknown" || state === false) && o.vouch) ok = await o.vouch(key).then(() => true, () => false);
+      if (ok) missed.delete(key);
       tell({ kind: "chrome", step: ok ? "in" : "not-in", key });
       if (job && job.keys.every(k => job.done.has(k))) end([]);
       return answer(res, 200, { ok, set });

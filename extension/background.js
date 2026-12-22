@@ -107,7 +107,10 @@ export async function check(s, run = {}) {
       if ((r.status === 403 || r.status === 503 || r.status === 429) && (r.headers.get("cf-mitigated") || /cloudflare/i.test(r.headers.get("server") || ""))) {
         // the frequent quick checks keep the last answer instead of opening a window each time
         const last = ((await get("status")) || {})[s.key];
-        return run.quick && last && last.state !== "unknown" ? { state: last.state, how: last.how } : await pageInTab(s, run);
+        if (run.quick && last && last.state !== "unknown") return { state: last.state, how: last.how };
+        const t = await pageInTab(s, run);
+        // the human check kept the page shut: an earlier "signed in" (often confirmed in Chrome, which passes it) still stands
+        return t.state === "unknown" && last && last.state === "in" ? { ...last, how: last.how || t.how } : t;
       }
       if (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400) || r.status === 401 || r.status === 403) return { state: "out", how: "the store sent its account page to sign-in" };
       if (!r.ok) return { state: "unknown", how: "store did not answer (" + r.status + ")" };
@@ -196,7 +199,7 @@ chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("p
    (never from the page or the web); only the app's ports on this PC; only that store's own cookies; nothing else. */
 // The sites whose cookies make up each store's sign-in (only sites this Connector may read).
 const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com"], "PlayStation": ["playstation.com"],
-  "Xbox": ["xbox.com"], "Microsoft Store": ["xbox.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
+  "Xbox": ["xbox.com", "live.com"], "Microsoft Store": ["xbox.com", "live.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
 export const handoffSites = key => HANDOFF_SITES[key] || (byKey(key) ? byKey(key).domains : []);
 export async function handoffCookies(key) {
   const out = new Map();
@@ -231,7 +234,7 @@ export async function handoff(sender, wait = 3000) {
     const left = new Set(keys);
     while (left.size && now() < job.until) {
       for (const k of [...left]) {
-        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) === "in") { left.delete(k); await send("cookies", { key: k, cookies: await handoffCookies(k) }); }
+        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) === "in") { left.delete(k); await send("cookies", { key: k, state: "in", ua: navigator.userAgent, cookies: await handoffCookies(k) }); }
       }
       if (left.size) await new Promise(r => setTimeout(r, wait));
     }
@@ -281,6 +284,11 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const pending = (await get("pending")) || {}, entry = Object.entries(pending).find(([, p]) => p.key === m.key);
       if (entry) await learnFrom(m.key, entry[1].before);
       return reply({ status: await checkAll([m.key]) });
+    }
+    if (m.fgr === "vouch" && sender.id === chrome.runtime.id && byKey(m.key)) {    // the app: Chrome confirmed this sign-in and handed it over
+      const st = (await get("status")) || {}, cur = st[m.key] || {};
+      if (cur.state !== "out") { st[m.key] = { ...cur, state: "in", at: now(), how: "confirmed in your Chrome", login: byKey(m.key).login, library: byKey(m.key).library }; await put("status", st); await broadcast(st); }
+      return reply({ status: st });
     }
     if (m.fgr === "forget") { const l = (await get("learned")) || {}; delete l[m.key]; delete l[m.key + "@"]; await put("learned", l); return reply({ status: await checkAll([m.key]) }); }
     if (!LATER.includes(m.fgr)) reply({});
