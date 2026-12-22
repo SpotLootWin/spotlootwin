@@ -1,9 +1,9 @@
 // Runs only on the SpotLootWin app page served from this PC (localhost). Passes messages between the page and
-// the Connector. The page can ask for store status, a re-check, or to open sign-in pages, and it tells the Connector which games are waiting in the claim run; nothing else.
+// the Connector. The page can ask for store status, a re-check, to open sign-in pages, or to hand sign-ins to the Windows app, and it tells the Connector which games are waiting in the claim run; nothing else.
 (function () {
   // Only the ports the SpotLootWin helper uses (serve.ps1: 8765 to 8768). Other local pages (dev servers, notebooks, saved web pages) get nothing.
   if (!["8765", "8766", "8767", "8768"].includes(location.port)) return;
-  const ALLOWED = ["status", "check", "connect", "signedin", "forget", "library", "details", "news", "run", "art"];
+  const ALLOWED = ["status", "check", "connect", "signedin", "forget", "library", "details", "news", "run", "art", "handoff"];
   const post = data => window.postMessage({ fgrExt: true, ...data }, location.origin);
   window.addEventListener("message", e => {
     if (e.source !== window || e.origin !== location.origin || !e.data || e.data.fgrApp !== true || !ALLOWED.includes(e.data.ask)) return;

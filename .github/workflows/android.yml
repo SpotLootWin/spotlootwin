@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # only for the private test-build draft below
 
 jobs:
   build:
@@ -30,6 +30,27 @@ jobs:
         run: ./gradlew --no-daemon :core:test
       - name: Build the app
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+      # A test build anyone with access can put on a phone: kept on a DRAFT release named "Android test build", which
+      # only the repository's maintainers see. A draft is never published, makes no tag, and the Windows app's
+      # updater and "Make a release" ignore it. Skipped for pull requests from forks (no write access).
+      - name: Keep the APK on the private "Android test build" draft
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          name="SpotLootWin-Android-test.apk"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.draft and .name == "Android test build")][0].id // empty')
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name=android-test -f name="Android test build" -F draft=true \
+              -f body="Test build of the SpotLootWin phone app, from the latest Android workflow run. Draft: not public." --jq .id)
+          fi
+          for old in $(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name == \"$name\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"
+          done
+          curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$apk" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$name" > /dev/null
+          echo "APK kept on draft release $id as $name (from ${GITHUB_SHA::7})"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -116,6 +116,12 @@ Turn on **Alerts → New free games**. In an installed app on Chrome, Edge or An
 checks the feed in the background and shows a notification when something new appears, when a game you follow goes free, and once on the last day of a giveaway you have not collected yet. Browsers that do not allow background checks (Safari, Firefox) flag new games when the
 app is opened; the RSS, calendar, Discord and Telegram routes cover those.
 
+**Phone alerts without an app of ours.** The free-games job can push each new game to a public [ntfy](https://ntfy.sh)
+topic. To turn it on, add a repository variable `NTFY_TOPIC` (Settings → Secrets and variables → Actions → Variables),
+6 to 64 letters, digits, `-` or `_`, for example `spotlootwin-free-games`. Then install the free ntfy app (Android or
+iPhone) and subscribe to that topic. Each new giveaway arrives as one push; tapping it opens the game. Anyone who knows
+the topic name can subscribe, which is fine for public giveaways. `NTFY_SERVER` (optional) points it at your own ntfy server.
+
 ## Credits
 
 Offer discovery ideas from [LootScraper](https://github.com/eikowagenknecht/lootscraper) (MIT) and

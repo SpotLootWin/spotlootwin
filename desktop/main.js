@@ -2,23 +2,41 @@
 // It starts the PC helper (serve.ps1) hidden, shows the page in its own window, keeps the free-games list fresh,
 // sits in the tray so new-game messages keep coming, and installs new versions from GitHub Releases.
 // It also checks the store sign-ins and reads the store libraries itself, in a hidden browser of its own (store-host.js),
-// so the Chrome Connector is no longer needed for that. Nothing here reads or stores a password.
+// so the Chrome Connector is no longer needed for that. If the user turns on "Remember store passwords" (off by default),
+// its sign-in windows offer to keep the store sign-ins typed there and fill them in later after a Windows Hello check
+// (passwords.js), since Chrome's own filling cannot reach them.
 "use strict";
 const electron = require("electron");
-const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain } = electron;
-const { spawn, execFileSync } = require("node:child_process");
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog, ipcMain, safeStorage } = electron;
+const { spawn, execFile, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const { createStoreHost, PARTITION } = require("./store-host.js");
+const { createAutopilot } = require("./autopilot.js");
+const claimers = require("./claimers.js");
+const { createSaves } = require("./saves.js");
+const passwords = require("./passwords.js");
+const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
+const background = require("./background.js");
 const os = require("node:os");
-const { createStoreHost } = require("./store-host.js");
 const { createAccount } = require("./account-sync.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
-const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json"];
+let HIDDEN = false;                                  // started by Windows at sign-in: tray only, no window
+let bg = null;                                       // "Start with Windows" (background.js)
+const STARTED = Date.now();
+let shownAt = 0;                                     // when the page had loaded: start-up time, checked by the smoke test
+// GitHub's Windows machines are slower than a gaming PC: the smoke test fails if the page takes longer than this to load.
+const START_LIMIT_MS = 30000;
+const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json", "autopilot-rules.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null;
+// Store pages where a free game is claimed. "Loot it" opens these in a SpotLootWin window that is signed in to the store
+// (the same session as the store checks), unless the user chose their own browser.
+const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
+
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -65,9 +83,16 @@ function stopHelper() {
 
 /* Keep the free-games lists fresh from the project's GitHub home (public files only, no sign-in). */
 async function refreshLists() {
+  const r = await refreshFiles();
+  // Something new on the list: autopilot looks at once (it does nothing for stores where it is off).
+  if (r.changed && autopilot) autopilot.run("spotted").catch(() => {});
+  return r;
+}
+async function refreshFiles() {
   let repo = "";
-  try { repo = JSON.parse(fs.readFileSync(path.join(work(), "project.json"), "utf8")).repo; } catch (e) { return; }
-  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo || "")) return;
+  try { repo = JSON.parse(fs.readFileSync(path.join(work(), "project.json"), "utf8")).repo; } catch (e) { return { ok: false, changed: 0 }; }
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo || "")) return { ok: false, changed: 0 };
+  let ok = 0, changed = 0;
   for (const name of LIVE) {
     try {
       const r = await fetch(`https://raw.githubusercontent.com/${repo}/main/${name}`, { cache: "no-store" });
@@ -76,9 +101,12 @@ async function refreshLists() {
       if (name.endsWith(".json")) JSON.parse(text);   // never replace a good list with a broken one
       else if (text.length < 20) continue;
       const target = path.join(work(), name), tmp = target + ".new";
-      fs.writeFileSync(tmp, text); fs.renameSync(tmp, target);
+      ok++;
+      if (fs.existsSync(target) && fs.readFileSync(target, "utf8") === text) continue;
+      fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); changed++;
     } catch (e) { /* offline or not public yet: keep the list we have */ }
   }
+  return { ok: ok > 0, changed };
 }
 
 /* Only the app's own page, in the app's own window, may ask the main process things. */
@@ -101,14 +129,166 @@ function startAccount() {
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
+/* Start in the page: the stores that are not signed in yet go to Chrome, or to the app's own windows. */
+async function connectStores(m) {
+  const status = ((await stores.ask({ fgr: "status" })) || {}).status || {};
+  const keys = (Array.isArray(m.keys) ? m.keys : []).filter(k => typeof k === "string" && !(status[k] && status[k].state === "in"));
+  if (!keys.length) return { opened: 0 };
+  // Chrome first. Only a store Chrome could not hand over before (or every store when Chrome has no Connector) opens
+  // in the app's own window, and only now that the user pressed Start again.
+  const missed = viaChrome ? viaChrome.missed() : [];
+  const inApp = viaChrome ? keys.filter(k => missed.includes(k)) : keys, inChrome = keys.filter(k => !inApp.includes(k));
+  if (inChrome.length && await viaChrome.start(inChrome).catch(() => false)) {
+    if (inApp.length) stores.ask({ ...m, keys: inApp }).catch(() => {});
+    return { opened: keys.length, chrome: true, inApp: inApp.length };
+  }
+  return stores.ask({ ...m, keys });
+}
+
 async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
-    appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE });
+    appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
+    signinPreload: path.join(__dirname, "signin-preload.js") });
+  vault = passwords.createVault(path.join(app.getPath("userData"), "sign-ins.json"), passwords.electronCrypto(safeStorage));
+  const hello = passwords.createHello((file, args, env) => new Promise(resolve =>
+    execFile(file, args, { env, windowsHide: true, timeout: 120000 }, (err, out) => resolve(String(out || "")))));
+  autofill = passwords.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => stores.isSignIn(wc), hello });
+  const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);
-  ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? stores.ask(m) : null);
+  ipcMain.handle("store-host:ask", (e, m) => ready && fromApp(e) && m && typeof m.fgr === "string" && !SMOKE ? (m.fgr === "connect" ? connectStores(m) : stores.ask(m)) : null);
   // If the store checks cannot start, the rest of the app still does; the page then shows them as not set up.
-  try { await stores.start(); ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
+  let B = null;
+  try { B = await stores.start(); storeChecks = B; ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
+  /* Sign-in goes through the user's own Chrome when it has the Connector (chrome-signin.js); otherwise the app's windows. */
+  viaChrome = createChromeSignIn({ http: require("node:http"), session: stores.session, jobFile: path.join(work(), "handoff.json"), folder: path.join(work(), "extension"),
+    appUrl: () => appUrl, chrome: () => chromePath(), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }).unref(),
+    sites: key => B && typeof B.handoffSites === "function" ? B.handoffSites(key) : [],
+    check: async key => { const r = await stores.ask({ fgr: "check", keys: [key] }); return !!(r && r.status && r.status[key] && r.status[key].state === "in"); },
+    tell: e => { if (win && !win.isDestroyed()) win.webContents.send("store-host:push", { fgr: "chrome", ...e }); } });
+}
+
+/* The page's own buttons for the app itself: Update (new free-games list + new app version), Restart to update. */
+function appIpc() {
+  const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && String(e.senderFrame.url).startsWith(appUrl);
+  ipcMain.handle("app:info", e => fromApp(e) ? { version: app.getVersion(), update: updState } : null);
+  ipcMain.handle("app:update", async e => {
+    if (!fromApp(e)) return null;
+    const lists = await refreshLists();
+    const upd = await checkUpdates(false);
+    return { lists, update: upd, version: app.getVersion() };
+  });
+  ipcMain.handle("app:install-update", e => { if (fromApp(e)) installUpdate(); return null; });
+  ipcMain.handle("app:prefs", (e, p) => {
+    if (!fromApp(e)) return null;
+    if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
+    return { lootHere: lootHere() };
+  });
+  ipcMain.handle("saves:state", e => fromApp(e) && saves ? saves.state() : null);
+  ipcMain.handle("saves:backup", async e => fromApp(e) && saves ? saves.backup("manual") : null);
+  ipcMain.handle("saves:auto", (e, on) => fromApp(e) && saves ? saves.setAuto(on === true) : null);
+  ipcMain.handle("autopilot:state", e => fromApp(e) && autopilot ? autopilot.state() : null);
+  ipcMain.handle("autopilot:set", (e, store, on, agreed) => fromApp(e) && autopilot ? autopilot.set(String(store || ""), on === true, agreed === true) : null);
+  ipcMain.handle("autopilot:run", async e => fromApp(e) && autopilot ? autopilot.run("manual") : null);
+}
+
+/* The user's choices for the Windows app itself (not the page's): where store pages open. */
+const prefsFile = () => path.join(app.getPath("userData"), "app-prefs.json");
+let prefs = null;
+function getPrefs() { if (!prefs) { try { prefs = JSON.parse(fs.readFileSync(prefsFile(), "utf8")) || {}; } catch (e) { prefs = {}; } } return prefs; }
+function setPrefs(p) { prefs = { ...getPrefs(), ...p }; try { fs.writeFileSync(prefsFile(), JSON.stringify(prefs)); } catch (e) {} return prefs; }
+const lootHere = () => getPrefs().lootHere !== false;
+
+/* One tap, inside the app: the store's page opens in a SpotLootWin window that is already signed in, you press the store's
+   own button, close the window, and the page reads that store's library to confirm it. Several games open one after
+   another: the next appears when you close the one before. The window never fills in anything. */
+const lootQueue = [];
+let lootWin = null;
+function openLoot(url) {
+  if (!lootQueue.includes(url) && !(lootWin && !lootWin.isDestroyed() && lootWin.loadingUrl === url)) lootQueue.push(url);
+  if (!lootWin || lootWin.isDestroyed()) nextLoot();
+  else { lootWin.show(); lootWin.focus(); }
+}
+function nextLoot() {
+  const url = lootQueue.shift();
+  if (!url) { lootWin = null; tellPage("app:loot-closed", {}); show(); return; }
+  const w = new BrowserWindow({ width: 1180, height: 860, show: false, autoHideMenuBar: true, title: "SpotLootWin: loot it", icon: path.join(bundled(), "icons", "icon-512.png"),
+    webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  w.setMenu(null);
+  w.loadingUrl = url;
+  const left = () => lootQueue.length ? " · " + lootQueue.length + " more after this" : "";
+  w.webContents.on("page-title-updated", (e, t) => { e.preventDefault(); w.setTitle("Loot it · " + String(t || "").slice(0, 70) + left() + " · SpotLootWin"); });
+  // The store's own sign-in pop-ups stay in the same signed-in session; launcher links go to the launcher.
+  w.webContents.setWindowOpenHandler(({ url: u }) => /^https:\/\//i.test(u) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 520, height: 760 } } : (openOutside(u), { action: "deny" }));
+  w.webContents.on("will-navigate", (e, u) => { if (!/^https?:|^about:blank$/i.test(u)) { e.preventDefault(); openOutside(u); } });
+  w.once("ready-to-show", () => { w.show(); w.focus(); });
+  w.on("closed", () => { if (lootWin === w) { lootWin = null; tellPage("app:loot-closed", { url }); nextLoot(); } });
+  lootWin = w;
+  w.loadURL(url).catch(() => {});
+}
+function openFromPage(url) {
+  if (lootHere() && STORE_PAGE.test(url)) openLoot(url); else openOutside(url);
+}
+
+/* A hidden window in the signed-in store session, for autopilot. Drawn off screen (store pages built in the browser only
+   finish when drawn), muted, no downloads; closed when the step ends. */
+function storePage(url) {
+  return new Promise((resolve, reject) => {
+    const w = new BrowserWindow({ show: false, width: 1280, height: 900, skipTaskbar: true,
+      webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: true, backgroundThrottling: false } });
+    const wc = w.webContents;
+    try { wc.setAudioMuted(true); wc.setFrameRate(4); } catch (e) {}
+    wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    wc.on("will-navigate", (e, u) => { if (!/^https:/i.test(u)) e.preventDefault(); });
+    const page = {
+      main: js => w.isDestroyed() ? Promise.reject(new Error("closed")) : wc.executeJavaScript(js, true),
+      frames: () => { try { return w.isDestroyed() ? [] : wc.mainFrame.framesInSubtree.filter(f => f !== wc.mainFrame).map(f => ({ url: f.url, run: js => f.executeJavaScript(js, true) })); } catch (e) { return []; } },
+      close: () => { if (!w.isDestroyed()) w.destroy(); },
+    };
+    // A store page that keeps loading still gets looked at after 30 seconds; the step decides what it sees.
+    let settled = false;
+    const done = ok => { if (settled) return; settled = true; clearTimeout(t); if (ok) resolve(page); else { page.close(); reject(new Error("The store page did not open")); } };
+    const t = setTimeout(() => done(!w.isDestroyed() && !!wc.getURL()), 30000);
+    wc.loadURL(url).then(() => done(true), () => done(!w.isDestroyed() && !!wc.getURL()));
+  });
+}
+
+/* Autopilot: off for every store until the user switches it on in the page. See autopilot.js. */
+async function startAutopilot() {
+  const claims = await import(require("node:url").pathToFileURL(path.join(bundled(), "extension", "claims.js")).href);
+  const fetchIn = (u, init) => stores.fetch(u, init);
+  autopilot = createAutopilot({
+    file: path.join(app.getPath("userData"), "autopilot.json"),
+    paused: async () => { try { const p = JSON.parse(fs.readFileSync(path.join(work(), "autopilot-rules.json"), "utf8")).paused; return p && typeof p === "object" ? p : {}; } catch (e) { return {}; } },
+    offers: async () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return []; } },
+    library: async () => ((await stores.storage.local.get("library")).library) || {},
+    readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
+    claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
+    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }) },
+    push: s => tellPage("app:autopilot", s),
+    notify: report => {
+      const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");
+      if (!electron.Notification || !electron.Notification.isSupported()) return;
+      const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
+        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
+      n.on("click", () => { show(); tellPage("app:open", { view: "run" }); });
+      n.show();
+    },
+  });
+  autopilot.schedule();
+}
+
+/* One look for every message the app shows on its own: a Windows notification with the sharp 512 px icon
+   (the old tray balloon stretched the 16 px tray icon). Falls back to the balloon, with the big icon, where
+   Windows notifications are off. */
+function notice(title, body, onClick) {
+  const icon = path.join(bundled(), "icons", "icon-512.png");
+  if (electron.Notification && electron.Notification.isSupported()) {
+    const n = new electron.Notification({ title, body, icon, silent: true });
+    n.on("click", () => { show(); if (onClick) onClick(); });
+    n.show(); return;
+  }
+  if (tray) tray.displayBalloon({ title, content: body, icon: nativeImage.createFromPath(icon), largeIcon: true, noSound: true });
 }
 
 function openOutside(url) {
@@ -117,20 +297,23 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE, backgroundColor: "#0b0c10",
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE && !HIDDEN, backgroundColor: "#0b0c10",
     title: "SpotLootWin", icon: path.join(bundled(), "icons", "icon-512.png"), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, "preload.js") }
   });
   win.setMenu(null);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith(appUrl)) return { action: "allow" };
-    openOutside(url); return { action: "deny" };
+    openFromPage(url); return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(appUrl)) { e.preventDefault(); openOutside(url); } });
+  win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(appUrl)) { e.preventDefault(); openFromPage(url); } });
   win.on("close", e => {
     if (quitting || SMOKE) return;
     e.preventDefault(); win.hide();
-    if (tray && !toldTray) { toldTray = true; tray.displayBalloon({ title: "SpotLootWin is still running", content: "It stays here to tell you about new free games. Right-click this icon to quit." }); }
+    // Said once ever, not every time the window closes.
+    const mark = path.join(app.getPath("userData"), "tray-hint-shown");
+    if (tray && !toldTray && !fs.existsSync(mark)) { toldTray = true; try { fs.writeFileSync(mark, new Date().toISOString()); } catch (x) {}
+      notice("SpotLootWin keeps watching for free games", "It's in the tray by the clock. Click its icon to open it, or right-click it to quit."); }
   });
   return win.loadURL(appUrl);
 }
@@ -138,25 +321,93 @@ function createWindow() {
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(path.join(bundled(), "icons", "icon-192.png")).resize({ width: 16, height: 16 }));
-  tray.setToolTip("SpotLootWin");
+  // Sharp at every screen scale: 16 px plus 24 and 32 px versions that Windows picks on high-DPI screens.
+  const big = nativeImage.createFromPath(path.join(bundled(), "icons", "icon-192.png")), trayIcon = nativeImage.createEmpty();
+  for (const [scaleFactor, px] of [[1, 16], [1.5, 24], [2, 32]]) trayIcon.addRepresentation({ scaleFactor, buffer: big.resize({ width: px, height: px, quality: "best" }).toPNG() });
+  tray = new Tray(trayIcon.isEmpty() ? big.resize({ width: 16, height: 16 }) : trayIcon);
+  tray.setToolTip("SpotLootWin " + app.getVersion());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open SpotLootWin", click: show },
-    { label: "Check for a new version", click: () => checkUpdates(true) },
+    { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
+    { label: "Forget saved store passwords", click: forgetSignIns },
+    { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
+    { label: "Loot now (autopilot)", click: () => { if (autopilot) autopilot.run("manual"); } },
+    { label: "Start with Windows (in the tray)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
     { type: "separator" },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
   tray.on("click", show);
 }
 
-function checkUpdates(asked) {
-  if (!app.isPackaged) return;
+/* "Remember store passwords": off until the user turns it on here. Turning it off forgets every saved one. */
+async function rememberPasswords(item) {
+  if (!vault) return;
+  if (item.checked) {
+    const r = await dialog.showMessageBox({ type: "question", title: "SpotLootWin", message: "Remember store passwords?",
+      detail: "When you sign in to a store in a SpotLootWin window, SpotLootWin will offer to keep that sign-in and fill it in next time, after a Windows Hello check (PIN, fingerprint or face).\n\nPasswords stay on this PC, encrypted by Windows for your Windows account. They are never sent anywhere and only filled into the store's own page. Turning this off again forgets them all.",
+      buttons: ["Turn on", "Cancel"], defaultId: 0, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+    if (r.response === 0) vault.setOn(true); else item.checked = false;
+  } else {
+    const n = vault.count();
+    const r = n ? await dialog.showMessageBox({ type: "warning", title: "SpotLootWin", message: `Turn off and forget ${n} saved store password${n === 1 ? "" : "s"}?`, detail: "You stay signed in to the stores.", buttons: ["Turn off", "Cancel"], defaultId: 0, cancelId: 1, noLink: true }).catch(() => ({ response: 1 })) : { response: 0 };
+    if (r.response === 0) vault.setOn(false); else item.checked = true;
+  }
+}
+
+async function forgetSignIns() {
+  if (!vault) return;
+  const n = vault.count();
+  if (!n) { dialog.showMessageBox({ message: "SpotLootWin has no store passwords saved." }).catch(() => {}); return; }
+  const r = await dialog.showMessageBox({ type: "warning", message: `Forget ${n} saved store password${n === 1 ? "" : "s"}?`, detail: "For: " + vault.sites().join(", ") + ".\n\nYou stay signed in to the stores; SpotLootWin just stops filling in these passwords.", buttons: ["Forget them", "Cancel"], defaultId: 1, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+  if (r.response === 0) vault.forgetAll();
+}
+
+/* App updates from GitHub Releases. The page's Update button, the tray menu and a check every 6 hours all come here.
+   The page is told each step (checking, newest, downloading, ready, error), so the button always answers. */
+let updater = null, updState = { state: "idle", version: "", current: "", percent: 0, msg: "" };
+function tellPage(channel, data) { if (win && !win.isDestroyed()) win.webContents.send(channel, data); }
+function setUpd(next) { updState = { ...updState, ...next, current: app.getVersion() }; tellPage("app:update-status", updState); return updState; }
+function getUpdater() {
+  if (updater || !app.isPackaged) return updater;
   try {
     const { autoUpdater } = require("electron-updater");
-    autoUpdater.allowPrerelease = true;
-    autoUpdater.checkForUpdatesAndNotify().catch(e => { if (asked) dialog.showMessageBox({ message: "Could not check for a new version.", detail: String(e && e.message || e).slice(0, 300) }); });
+    autoUpdater.allowPrerelease = true;            // releases are marked "pre-release" until the installer is signed
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    const log = path.join(app.getPath("userData"), "update-log.txt");
+    const write = (lvl, a) => { try { fs.appendFileSync(log, new Date().toISOString() + " " + lvl + " " + a.map(String).join(" ").slice(0, 600) + "\n"); } catch (e) {} };
+    autoUpdater.logger = { info: (...a) => write("info", a), warn: (...a) => write("warn", a), error: (...a) => write("error", a), debug: () => {} };
+    autoUpdater.on("checking-for-update", () => setUpd({ state: "checking", msg: "" }));
+    autoUpdater.on("update-not-available", () => setUpd({ state: "newest", version: app.getVersion(), msg: "" }));
+    autoUpdater.on("update-available", i => setUpd({ state: "downloading", version: i && i.version || "", percent: 0, msg: "" }));
+    autoUpdater.on("download-progress", p => setUpd({ state: "downloading", percent: Math.round(p && p.percent || 0) }));
+    autoUpdater.on("update-downloaded", i => {
+      setUpd({ state: "ready", version: i && i.version || updState.version, percent: 100, msg: "" });
+      notice("SpotLootWin " + updState.version + " is ready", "Restart SpotLootWin to use it, or it installs by itself when you quit.");
+    });
+    autoUpdater.on("error", e => setUpd({ state: "error", msg: friendly(e) }));
+    updater = autoUpdater;
   } catch (e) { /* updater missing: nothing to do */ }
+  return updater;
 }
+function friendly(e) {
+  const m = String(e && e.message || e || "");
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|net::ERR/i.test(m)) return "No connection to GitHub just now. Try again in a minute.";
+  // The newest release is still being built (its files come about 5 minutes after it is published): say so plainly.
+  const tag = (m.match(/releases\/download\/(v[\d.]+)\//) || [])[1];
+  if (/Cannot find latest|404/i.test(m) && tag) return "SpotLootWin " + tag.slice(1) + " is still being prepared on GitHub. Try Update again in a few minutes.";
+  if (/404|Cannot find latest|No published versions/i.test(m)) return "GitHub has no SpotLootWin release this app can install yet.";
+  return m.split("\n")[0].slice(0, 200) || "The update check did not work.";
+}
+async function checkUpdates(asked) {
+  const u = getUpdater();
+  if (!u) return setUpd({ state: "off", msg: app.isPackaged ? "The updater is missing from this copy." : "Updates only work in the installed app." });
+  if (updState.state === "downloading" || updState.state === "ready") return updState;   // already on its way
+  try { await u.checkForUpdates(); } catch (e) { setUpd({ state: "error", msg: friendly(e) }); }
+  if (asked && updState.state === "newest") notice("SpotLootWin is up to date", "You have the newest version, " + app.getVersion() + ".");
+  return updState;
+}
+function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (autopilot) autopilot.stop(); if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
 
 /* --smoke-test: start everything, load the page, check it, quit. Used by the release job on GitHub's Windows machines.
    It also checks the store checks: the page found them (the page's own "ext" record says inApp), and a hidden and an
@@ -166,8 +417,12 @@ async function smoke() {
   let s = {};
   try { s = await stores.selfTest(); } catch (e) { s = { error: String(e && e.message || e) }; }
   const read = k => s[k] && /SpotLootWin/.test(s[k].title) && !s[k].shown;
-  const ok = /SpotLootWin/.test(t.title) && t.text > 200 && t.inApp && read("hidden") && read("offscreen") && s.left === 0 && BrowserWindow.getAllWindows().filter(w => w.isVisible()).length === 0;
-  console.log("smoke test: " + (ok ? "passed" : "FAILED") + " " + JSON.stringify(t) + " stores " + JSON.stringify(s) + " at " + appUrl);
+  // Autopilot loads (its store steps and the claim rules from the Connector), and is off for every store on a new install.
+  let ap = null;
+  try { await startAutopilot(); const st = autopilot.state(); ap = { can: st.can, on: Object.keys(st.on).length }; autopilot.stop(); } catch (e) { ap = { error: String(e && e.message || e) }; }
+  t.startMs = shownAt - STARTED;
+  const ok = t.startMs > 0 && t.startMs < START_LIMIT_MS && /SpotLootWin/.test(t.title) && t.text > 200 && t.inApp && read("hidden") && read("offscreen") && s.left === 0 && !!ap && Array.isArray(ap.can) && ap.can.length > 0 && ap.on === 0 && BrowserWindow.getAllWindows().filter(w => w.isVisible()).length === 0;
+  console.log("smoke test: " + (ok ? "passed" : "FAILED") + " " + JSON.stringify(t) + " stores " + JSON.stringify(s) + " autopilot " + JSON.stringify(ap) + " at " + appUrl);
   quitting = true; if (stores) stores.stop(); stopHelper(); app.exit(ok ? 0 : 1);
 }
 
@@ -177,22 +432,34 @@ else {
   app.setAppUserModelId("io.github.spotlootwin");   // needed for Windows notifications
   app.whenReady().then(async () => {
     try {
+      HIDDEN = !SMOKE && background.startedHidden(process.argv, app.getLoginItemSettings({ args: [background.HIDDEN_ARG] }));
       syncFiles();
       await startHelper();
       await startStores();
       startAccount();
+      appIpc();
       await createWindow();
+      shownAt = Date.now();
       if (SMOKE) return smoke();
+      bg = background.createBackground({ app, packaged: app.isPackaged, file: path.join(app.getPath("userData"), "background.json") });
       createTray();
+      if (bg.firstTime && app.isPackaged) notice("SpotLootWin starts with Windows", "It waits in the tray and looks for free games in the background. To stop that, right-click its tray icon and untick Start with Windows.");
+      saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
+        run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
+      saves.schedule();
+      await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       refreshLists();
-      setInterval(refreshLists, 3 * 3600 * 1000);
+      setInterval(refreshLists, background.REFRESH_MS);
+      // After sleep: fresh lists, the daily catch-up if it was missed, and a new-version check.
+      background.onWake(electron.powerMonitor, () => { refreshLists(); if (autopilot) autopilot.schedule(); checkUpdates(false); });
       setTimeout(() => checkUpdates(false), 15000);
+      setInterval(() => checkUpdates(false), 6 * 3600 * 1000);
     } catch (e) {
       console.error(String(e && e.message || e));
       if (!SMOKE) dialog.showErrorBox("SpotLootWin could not start", String(e && e.message || e));
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }

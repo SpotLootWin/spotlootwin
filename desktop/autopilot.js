@@ -1,0 +1,160 @@
+// Autopilot: SpotLootWin claims new free games for you on the stores where you switched it on, in the app's own
+// signed-in browser, and writes a loot report. It is off for every store until you switch it on, one store at a time,
+// after reading that store's rule. Steam is never claimed for you.
+//
+// When it runs (decided 17 Dec 2026): as soon as a new free game is spotted (each time the free-games list comes in with
+// something new), plus one daily catch-up at 20:43 that takes anything missed and writes the report. A run can also be
+// started by hand.
+//
+// Every claim is checked against the store's own library afterwards: a game shows as "looted" only when the store lists
+// it. Anything only a person should do (a captcha, an age check) is handed to you as "needs you", with a Loot it button.
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const { CLAIMERS, NEVER, RULES } = require("./claimers.js");
+
+const DAILY = { h: 20, m: 43 };
+const KEEP_RUNS = 30;
+const RETRY_AFTER = { pressed: 20 * 36e5, failed: 6 * 36e5, "needs-you": 20 * 36e5, "signed-out": 6 * 36e5, ended: 7 * 864e5 };   // a game is tried again after this long
+const DONE = new Set(["looted", "already"]);
+
+/* A free game this PC can loot on its own: the same rule as the claim run (extension/claims.js), applied by the caller. */
+function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
+  const out = [];
+  for (const o of Array.isArray(offers) ? offers : []) {
+    if (!o || !on[o.store] || !CLAIMERS[o.store] || NEVER.includes(o.store)) continue;
+    if (!claimable(o, now)) continue;
+    if (ownedIn(library, o)) continue;
+    const t = tried[String(o.id)];
+    if (t && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < RETRY_AFTER[t.r]))) continue;
+    out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || "") });
+  }
+  return out;
+}
+
+/* The next daily catch-up after a moment, in the PC's own time. */
+function nextDaily(now, at = DAILY) {
+  const d = new Date(now); d.setHours(at.h, at.m, 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+const dayOf = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+
+/**
+ * @param {object} o
+ * @param {string} o.file                  where settings, tries and reports are kept
+ * @param {() => Promise<object[]>} o.offers   the free-games list
+ * @param {() => Promise<object>} o.library    the store libraries as last read
+ * @param {(stores: string[]) => Promise<object>} o.readLibraries   read these stores' libraries again, now
+ * @param {(o: object) => boolean} o.claimable
+ * @param {(lib: object, x: object) => boolean} o.ownedIn
+ * @param {object} o.steps                 { store: (ctx) => Promise<{r, note}> } (claimers.js, given fetch/open by the app)
+ * @param {(state: object) => void} [o.push]   tell the page
+ * @param {(report: object) => void} [o.notify]  tell the user (tray message)
+ * @param {() => number} [o.now]
+ */
+function createAutopilot(o) {
+  const now = o.now || Date.now;
+  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDaily: "" };
+  try { data = { ...data, ...JSON.parse(fs.readFileSync(o.file, "utf8")) }; } catch (e) { if (fs.existsSync(o.file)) try { fs.copyFileSync(o.file, o.file + ".bad"); } catch (x) {} }
+  for (const s of NEVER) delete data.on[s];
+  let running = null, timer = null, stopped = false;
+
+  const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
+  const anyOn = () => Object.keys(data.on).some(s => data.on[s]);
+  let paused = {};
+  const loadPaused = async () => { try { const p = o.paused ? await o.paused() : {}; paused = {}; for (const [k, v] of Object.entries(p || {})) if (typeof k === "string") paused[k] = String(v || "Paused by SpotLootWin for now").slice(0, 200); } catch (e) {} return paused; };
+  const state = () => ({
+    on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
+    running: !!running, next: anyOn() ? nextDaily(now()) : 0, runs: data.runs.slice(0, 10),
+  });
+  const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
+
+  function set(store, on, agreed) {
+    if (typeof store !== "string" || !CLAIMERS[store] || NEVER.includes(store)) return { ok: false, error: "Autopilot is not available for " + store };
+    if (on && agreed !== true && !data.agreed[store]) return { ok: false, error: "needs-consent", rule: RULES[store] };
+    if (on) { data.on[store] = true; if (agreed === true) data.agreed[store] = now(); } else delete data.on[store];
+    save(); tell(); return { ok: true, state: state() };
+  }
+
+  async function runOnce(why) {
+    const started = now();
+    const [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
+    const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn });
+    const items = [];
+    const byStore = {};
+    for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
+    for (const [store, list] of Object.entries(byStore)) {
+      if (stopped) break;
+      if (paused[store]) {
+        // Paused for everyone (autopilot-rules.json in the SpotLootWin repository): hand the games to the user, try again later.
+        for (const x of list) items.push({ ...x, r: "paused", note: paused[store] });
+        continue;
+      }
+      const step = o.steps[store];
+      if (store === "GOG") {
+        // One claim address for GOG's giveaway: one visit covers it; the library read below says which game it was.
+        const res = await step({ url: list[0].u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        for (const x of list) items.push({ ...x, r: res.r, note: res.note || "" });
+        continue;
+      }
+      for (const x of list) {
+        if (stopped) break;
+        const res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        items.push({ ...x, r: res.r, note: res.note || "" });
+        if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
+          // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
+          for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
+          break;
+        }
+      }
+    }
+    // The stores have the last word: read the libraries where something was pressed, and only then call it looted.
+    const check = [...new Set(items.filter(x => x.r === "pressed" || x.r === "already").map(x => x.s))];
+    let lib = library;
+    if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
+    for (const x of items) {
+      if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
+      const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t });
+      if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
+      if (x.r === "already" && !mine) x.note = "The store says it is yours";
+      data.tried[x.id] = { r: x.r, at: started };
+    }
+    for (const id of Object.keys(data.tried)) if (started - data.tried[id].at > 60 * 864e5) delete data.tried[id];
+    const report = { at: started, why, items };
+    if (items.length || why !== "spotted") { data.runs.unshift(report); data.runs = data.runs.slice(0, KEEP_RUNS); }
+    if (why === "daily") data.lastDaily = dayOf(started);
+    save();
+    if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || x.r === "needs-you" || x.r === "signed-out" || x.r === "paused")) try { o.notify(report); } catch (e) {}
+    return report;
+  }
+
+  /* One run at a time; a second ask while one runs waits for it and gets its report. */
+  function run(why = "manual") {
+    if (stopped) return Promise.resolve(null);
+    if (!anyOn()) return Promise.resolve({ at: now(), why, items: [], off: true });
+    if (running) return running;
+    running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); });
+    tell();
+    return running;
+  }
+
+  /* The daily catch-up, and a missed one when the PC was off at 20:43. */
+  loadPaused().then(tell, () => {});
+  function schedule() {
+    clearTimeout(timer);
+    if (stopped) return;
+    const t = now();
+    // Waits are capped, so a PC that slept or changed its clock looks again within the hour.
+    const wait = due(t) ? 2 * 60000 : Math.min(36e5, Math.max(30000, nextDaily(t) - t));
+    timer = setTimeout(() => { if (due(now())) run("daily").finally(schedule); else schedule(); }, wait);
+    if (timer.unref) timer.unref();
+  }
+  function due(t) { const today = new Date(t); today.setHours(DAILY.h, DAILY.m, 0, 0); return anyOn() && t >= today.getTime() && data.lastDaily !== dayOf(t); }
+
+  function stop() { stopped = true; clearTimeout(timer); save(); }
+
+  return { state, set, run, schedule, stop, _data: () => data };
+}
+
+module.exports = { createAutopilot, plan, nextDaily, DAILY, RETRY_AFTER };

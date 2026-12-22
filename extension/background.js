@@ -42,6 +42,27 @@ async function cookieNames(domains) {
   return all.filter(c => !c.expirationDate || c.expirationDate * 1000 > now());
 }
 
+/* A "page" store behind a human check: open its account page in the minimized window and look at what it settles on. */
+export async function pageInTab(s, run) {
+  if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+  const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.page, active: false });
+  try {
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const t = await chrome.tabs.get(tab.id).catch(() => null); if (!t) break;
+      const url = t.url || "";
+      if (!/^https:/.test(url) || t.status !== "complete") continue;
+      if (LOGINISH.test(new URL(url).pathname)) return { state: "out", how: "the store sent its account page to sign-in" };
+      let html = "";
+      try { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => [document.title, document.documentElement ? document.documentElement.outerHTML.slice(0, 400000) : ""] }); const [title, h] = (r && r.result) || []; if (/just a moment|attention required|checking your browser/i.test(title || "")) continue; html = h || ""; } catch (e) { continue; }
+      if (!html) continue;
+      if (s.check.outIf && new RegExp(s.check.outIf, "i").test(html)) return { state: "out", how: "the store showed its sign-in form" };
+      return { state: "in", how: "the store opened your account page" };
+    }
+    return { state: "unknown", how: "the store's human check did not let its page open in time" };
+  } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
+}
+
 async function tabCheck(s, run) {
   if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
   const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.tab, active: false });
@@ -81,6 +102,13 @@ export async function check(s, run = {}) {
     if (s.check.tab) return await tabCheck(s, run);
     if (s.check.page) {
       const r = await fetch(s.check.page, { credentials: "include", redirect: "manual", cache: "no-store" });
+      // A human check in front of the store (Cloudflare answers a script's ask with 403 or 503) says nothing about the
+      // sign-in: read the page in a minimized window instead, where the browser passes the check as it does for you.
+      if ((r.status === 403 || r.status === 503 || r.status === 429) && (r.headers.get("cf-mitigated") || /cloudflare/i.test(r.headers.get("server") || ""))) {
+        // the frequent quick checks keep the last answer instead of opening a window each time
+        const last = ((await get("status")) || {})[s.key];
+        return run.quick && last && last.state !== "unknown" ? { state: last.state, how: last.how } : await pageInTab(s, run);
+      }
       if (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400) || r.status === 401 || r.status === 403) return { state: "out", how: "the store sent its account page to sign-in" };
       if (!r.ok) return { state: "unknown", how: "store did not answer (" + r.status + ")" };
       if (s.check.outIf && new RegExp(s.check.outIf, "i").test(await r.text())) return { state: "out", how: "the store showed its sign-in form" };
@@ -99,7 +127,7 @@ export function checkAll(keys, opts = {}) { const job = queue.then(() => runChec
 async function runChecks(keys, opts) {
   const status = (await get("status")) || {}, mine = await get("mine"), last = (await get("lastTabRun")) || 0;
   const quick = opts.quick && now() - last < 6 * 36e5;                               // the windowed checks run on request, or at most every 6 hours
-  const run = {};
+  const run = { quick: !!opts.quick };
   try {
     for (const s of STORES) {
       if (keys ? !keys.includes(s.key) : (mine && !mine.includes(s.key))) continue;
@@ -115,7 +143,11 @@ async function runChecks(keys, opts) {
 // Connect: open the sign-in pages of the stores that are not signed in yet, one window, one tab each.
 // Before opening we note the cookie names already there; once the tab leaves the sign-in page we compare.
 async function connect(keys) {
-  const status = await checkAll(keys), todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
+  // The last saved check decides which stores to open, so the first sign-in page opens at once (a fresh check of every
+  // store first took up to a minute, and a Start pressed again meanwhile opened a second set of windows).
+  const saved = (await get("status")) || {};
+  const status = keys.some(k => !saved[k]) ? await checkAll(keys.filter(k => !saved[k])).then(st => ({ ...saved, ...st })) : saved;
+  const todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
   if (!todo.length) return { opened: 0 };
   const pending = (await get("pending")) || {};
   let win = null;
@@ -155,6 +187,65 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 });
 chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("pending")) || {}; if (pending[tabId]) { delete pending[tabId]; await put("pending", pending); } });
 
+/* ---------- Signing in through Chrome for the SpotLootWin app for Windows ----------
+   The app's own sign-in windows cannot use Chrome's saved passwords. So when the app asks, its Start opens the
+   SpotLootWin page in this Chrome (handoff.html); the page asks for "handoff"; the Connector signs in here as usual
+   (connect: Chrome fills in the password, or the store already knows you), and as each store shows the account it
+   gives that store's sign-in cookies to the app on this PC, which keeps them in its own browser.
+   Where and what: the app's address comes from handoff.json, which the app writes next to the page in its own folder
+   (never from the page or the web); only the app's ports on this PC; only that store's own cookies; nothing else. */
+// The sites whose cookies make up each store's sign-in (only sites this Connector may read).
+const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com"], "PlayStation": ["playstation.com"],
+  "Xbox": ["xbox.com"], "Microsoft Store": ["xbox.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
+export const handoffSites = key => HANDOFF_SITES[key] || (byKey(key) ? byKey(key).domains : []);
+export async function handoffCookies(key) {
+  const out = new Map();
+  for (const d of handoffSites(key)) for (const c of await chrome.cookies.getAll({ domain: d })) {
+    if (c.partitionKey || (c.expirationDate && c.expirationDate * 1000 < now())) continue;
+    out.set(c.name + "|" + c.domain + "|" + c.path, { name: c.name, value: c.value, domain: c.domain, hostOnly: !!c.hostOnly, path: c.path || "/", secure: !!c.secure, httpOnly: !!c.httpOnly, sameSite: c.sameSite || "unspecified", session: !!c.session, expirationDate: c.expirationDate });
+  }
+  return [...out.values()].slice(0, 400);
+}
+const handoffRuns = new Set();
+export async function handoff(sender, wait = 3000) {
+  let origin = ""; try { const u = new URL(sender.tab.url); if ((u.hostname === "localhost" || u.hostname === "127.0.0.1") && ["8765", "8766", "8767", "8768"].includes(u.port)) origin = u.origin; } catch (e) {}
+  if (!origin) return { ok: false, why: "not the SpotLootWin page" };
+  const job = await fetch(origin + "/handoff.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!job || !/^\d{2,5}$/.test(String(job.port)) || !/^[A-Za-z0-9_-]{32,128}$/.test(String(job.token)) || !(job.until > now()) || !Array.isArray(job.keys)) return { ok: false, why: "the app is not asking for a sign-in" };
+  if (handoffRuns.has(job.token)) return { ok: true, already: true };
+  handoffRuns.add(job.token);
+  const keys = job.keys.filter(k => byKey(k)), base = "http://127.0.0.1:" + job.port + "/";
+  const send = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-slw-token": job.token }, body: JSON.stringify(body) }).then(r => r.ok ? r.json().catch(() => ({})) : null).catch(() => null);
+  (async () => {
+    await send("hello", { version: chrome.runtime.getManifest().version, keys });
+    // Stores with a quick check are asked directly (not behind other checks that may be running); the ones that need a
+    // page opened go by the Connector's saved checks, which its sign-in tabs update.
+    const windowed = k => { const s = byKey(k); return !!(s.check.tab || (s.check.same && byKey(s.check.same).check.tab)); };
+    const state = async k => windowed(k) ? (((await get("status")) || {})[k] || {}).state : (await check(byKey(k))).state;
+    const first = {};
+    for (const k of keys) first[k] = await state(k);
+    const saved = (await get("status")) || {};
+    for (const k of keys) if (!windowed(k) && first[k]) saved[k] = { ...(saved[k] || {}), state: first[k], at: now(), login: byKey(k).login, library: byKey(k).library };
+    await put("status", saved);
+    connect(keys.filter(k => first[k] !== "in")).catch(() => {});   // opens this Chrome's sign-in pages for the stores not signed in here
+    const left = new Set(keys);
+    while (left.size && now() < job.until) {
+      for (const k of [...left]) {
+        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) === "in") { left.delete(k); await send("cookies", { key: k, cookies: await handoffCookies(k) }); }
+      }
+      if (left.size) await new Promise(r => setTimeout(r, wait));
+    }
+    await send("done", { left: [...left] });
+    handoffRuns.delete(job.token);
+  })();
+  return { ok: true, keys };
+}
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (!m || m.fgr !== "handoff") return;
+  handoff(sender).then(reply, () => reply({ ok: false }));
+  return true;
+});
+
 // A sign-in or sign-out anywhere in Chrome updates the app within seconds.
 let timer = null;
 chrome.cookies.onChanged.addListener(({ cookie }) => {
@@ -179,7 +270,7 @@ async function broadcast(status, force) {
   for (const t of tabs) chrome.tabs.sendMessage(t.id, { fgr: "status", status }).catch(() => {});
 }
 
-const LATER = ["library", "details", "news", "run", "art", "popup", "openapp", "openrun", "alerts"];   // answered by the listeners further down
+const LATER = ["library", "details", "news", "run", "art", "popup", "openapp", "openrun", "alerts", "handoff"];   // answered by the listeners further down
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   (async () => {
     if (m.keys && (m.fgr === "status" || m.fgr === "check")) await put("mine", m.keys);          // the stores the user uses, as set in the app
@@ -518,7 +609,8 @@ export async function artLookup(batch = 30) {
   for (const k of Object.keys(art)) if (!art[k] && now() - (tried[k] || 0) > 7 * 864e5) delete art[k];   // the matching got better: look again for the ones not found before
   const want = [];
   for (const st of Object.keys(lib)) if (st !== "Steam" && lib[st] && Array.isArray(lib[st].games)) for (const g of lib[st].games) { const k = normT(g.t); if (k && !g.img && (g.kind || "game") === "game" && !(k in art) && !want.includes(k)) want.push(k); }
-  for (const t of (await get("artWant")) || []) { const k = normT(t); if (k && !(k in art) && !want.includes(k)) want.unshift(k); }   // games SpotLootWin found installed on the PC come first
+  const spaced = {};   // "DeltaForce" (a PC folder name) is searched again as "delta force": Steam's search needs the space
+  for (const t of (await get("artWant")) || []) { const k = normT(t); if (k && !(k in art) && !want.includes(k)) want.unshift(k); const sp = normT(String(t).replace(/([a-z])([A-Z])/g, "$1 $2")); if (k && sp !== k) spaced[k] = sp; }   // games SpotLootWin found installed on the PC come first
   let n = 0;
   for (const k of want.slice(0, batch)) {
     try {
@@ -526,6 +618,7 @@ export async function artLookup(batch = 30) {
       if (r.status === 429) break;
       const items = ((await r.json()) || {}).items || [];
       let hit = artPick(k, items);
+      if (!hit && spaced[k]) { const r3 = await fetch("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + encodeURIComponent(spaced[k])); if (r3.ok) hit = artPick(k, ((await r3.json()) || {}).items || []); }
       if (!hit && baseT(k) !== k) { const r2 = await fetch("https://store.steampowered.com/api/storesearch/?l=english&cc=US&term=" + encodeURIComponent(baseT(k))); if (r2.ok) hit = artPick(k, ((await r2.json()) || {}).items || []); }
       art[k] = hit ? String(hit.id) : (await gogArt(k)) || (await msArt(k)) || (await appleArt(k)) || 0; if (!art[k]) tried[k] = now(); n++;
     } catch (e) { break; }

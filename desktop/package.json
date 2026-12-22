@@ -1,7 +1,7 @@
 {
   "name": "spotlootwin-desktop",
   "productName": "SpotLootWin",
-  "version": "0.1.2",
+  "version": "0.1.10",
   "description": "SpotLootWin for Windows: free games finder and game launcher in one window.",
   "license": "GPL-3.0-only",
   "author": "SpotLootWin",
@@ -10,8 +10,8 @@
   "private": true,
   "scripts": {
     "prepare-files": "node copy-app.mjs",
-    "dist": "node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-account.mjs"
+    "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-background.mjs && node ../test/app-account.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -32,6 +32,13 @@
       "main.js",
       "preload.js",
       "store-host.js",
+      "autopilot.js",
+      "background.js",
+      "claimers.js",
+      "saves.js",
+      "passwords.js",
+      "signin-preload.js",
+      "chrome-signin.js",
       "account-sync.js",
       "google-oauth.json",
       "package.json"
@@ -62,8 +69,6 @@
       "allowToChangeInstallationDirectory": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "installerHeader": "build/installerHeader.bmp",
       "include": "build/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

@@ -181,4 +181,13 @@ assert.ok(feed.offers.every(o => ["official", "via", "third"].includes(o.trust))
 { const { buildLinks } = await import("../scripts/build-links.mjs");
   const g = buildLinks({ r: [["620", "Portal"], ["620", "Other"], ["x1", "Bad"], ["70", "bad name!"]], h: [["620", "7231"], ["70", "abc"]], d: [["70", "half-life"]], w: [["620", "https://example.com/portal"], ["70", "http://insecure.example"], ["80", "https://ok.example/\"><script>"]] });
   assert.deepEqual(g, { "620": { r: "Portal", h: "7231", w: "https://example.com/portal" }, "70": { d: "half-life" } }, "community links: first valid value wins, bad ids and values dropped"); }
+{ const { ntfyMessages } = await import("../scripts/build-feed.mjs");
+  const list = [{ id: "epic-1", title: "Alpha", store: "Epic Games", to: "2026-12-25T16:00:00Z", url: "https://store.epicgames.com/p/alpha" }, { id: "x", title: "Beta", store: "GOG", url: "javascript:alert(1)" }];
+  assert.deepEqual(ntfyMessages(list, { topic: "" }), [], "ntfy: no topic, no pushes");
+  assert.deepEqual(ntfyMessages(list, { topic: "bad topic!" }), [], "ntfy: a topic with spaces or symbols is refused");
+  const m = ntfyMessages(list, { topic: "slw-free-games" });
+  assert.equal(m.length, 2); assert.equal(m[0].title, "Free on Epic Games: Alpha"); assert.match(m[0].message, /until 25 Dec 2026 16:00 UTC/); assert.equal(m[0].click, "https://store.epicgames.com/p/alpha");
+  assert.ok(!("click" in m[1]), "ntfy: only https links are tappable"); assert.match(m[1].message, /No end date/);
+  assert.equal(ntfyMessages(list, { topic: "slw-free-games", site: "https://x.example/" })[0].click, "https://x.example/#g-epic-1", "ntfy: opens the game in SpotLootWin when the site is known");
+  assert.equal(ntfyMessages(Array.from({ length: 30 }, (_, i) => ({ id: "g" + i, title: "G" + i, store: "GOG" })), { topic: "slw-free-games" }).length, 10, "ntfy: at most ten pushes a run"); }
 console.log("all tests passed\n" + log.trim());

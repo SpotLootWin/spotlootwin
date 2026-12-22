@@ -1,0 +1,4 @@
+{
+  "note": "Autopilot pause switch. A store listed under paused is not claimed by autopilot in any SpotLootWin app until it is removed again (the app fetches this file every few hours). Use it when a store changes its pages or starts blocking claims. The text is shown to the user.",
+  "paused": {}
+}
