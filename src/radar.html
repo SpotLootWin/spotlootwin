@@ -1630,7 +1630,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.13";
+const EXT_WANT="0.9.14";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

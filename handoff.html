@@ -24,7 +24,7 @@
 // to the stores here, where Chrome fills in the saved passwords, and to hand each sign-in to the app on this PC.
 // The Connector reads what the app asked for from handoff.json itself; this page only starts it and shows progress.
 (function () {
-  const WANT = "0.9.11";
+  const WANT = "0.9.14";
   const $ = id => document.getElementById(id);
   const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   let heard = false;
@@ -36,11 +36,15 @@
   async function folder() { try { const j = await fetch("handoff.json", { cache: "no-store" }).then(r => r.json()); return String(j.folder || ""); } catch (e) { return ""; } }
   async function needConnector(old) {
     const f = await folder();
-    steps(old ? "Update the SpotLootWin Connector" : "Add the SpotLootWin Connector to Chrome",
+    if (old) steps("Reload the SpotLootWin Connector", "SpotLootWin was updated, and Chrome is still running the Connector's old version. It takes two clicks:",
+      [["Open ", "chrome://extensions", " in this Chrome."], "On the SpotLootWin Connector card, press the round reload arrow.",
+        ["If the card shows a folder other than ", f || "extension (inside the SpotLootWin app folder)", ", press Remove, then Load unpacked and choose that folder."],
+        "Then press Sign in in SpotLootWin again."]);
+    else steps("Add the SpotLootWin Connector to Chrome",
       "SpotLootWin uses its own sign-in windows this time. To sign in through Chrome next time:",
       [["Open ", "chrome://extensions", " in this Chrome."], "Switch on Developer mode (top right).",
-        old ? "Press Remove on the old SpotLootWin Connector." : "", ["Press Load unpacked and choose the folder ", f || "extension (inside the SpotLootWin app folder)", "."],
-        "Then press Start in SpotLootWin again."].filter(Boolean));
+        ["Press Load unpacked and choose the folder ", f || "extension (inside the SpotLootWin app folder)", "."],
+        "Then press Start in SpotLootWin again."]);
   }
   window.addEventListener("message", e => {
     if (e.source !== window || e.origin !== location.origin || !e.data || e.data.fgrExt !== true) return;
@@ -51,7 +55,13 @@
       window.postMessage({ fgrApp: true, ask: "handoff" }, location.origin);
     }
     if (d.kind === "handoff") {
-      if (d.ok) steps("Sign in here, in Chrome", "Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes. You can close this tab.", []);
+      if (d.ok) {
+        const names = a => (a || []).join(", "), opened = Number(d.opened) || 0, inChrome = d.inChrome || [], waiting = d.waiting || [];
+        if (opened) steps("Sign in here, in Chrome", "Opened " + (opened === 1 ? "the sign-in page" : opened + " sign-in pages") + (waiting.length ? " for " + names(waiting) : "") + ". Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes." + (inChrome.length ? " Already signed in here, and handed over now: " + names(inChrome) + "." : ""), []);
+        else if (inChrome.length && !waiting.length) steps("Already signed in here", "This Chrome is already signed in to " + names(inChrome) + ", so there is nothing to type: SpotLootWin takes it over now, and the app shows each store as signed in within a minute. If a store does not come over, its sign-in page opens here.", []);
+        else if (d.opened === undefined) steps("Sign in here, in Chrome", "Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes. You can close this tab.", []);
+        else steps("No sign-in page opened", "Chrome did not open a sign-in page" + (waiting.length ? " for " + names(waiting) : "") + ".", ["Press Sign in in SpotLootWin again.", "If this page comes back the same, open chrome://extensions, press the reload arrow on the SpotLootWin Connector, and try once more."]);
+      }
       else { $("title").textContent = "Nothing to sign in to"; $("say").textContent = "SpotLootWin is not waiting for a sign-in right now. Press Start in the app to begin."; }
     }
   });
