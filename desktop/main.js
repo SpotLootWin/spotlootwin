@@ -262,7 +262,8 @@ async function startAutopilot() {
     library: async () => ((await stores.storage.local.get("library")).library) || {},
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
     claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
-    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }) },
+    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
+      "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => tellPage("app:autopilot", s),
     notify: report => {
       const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");

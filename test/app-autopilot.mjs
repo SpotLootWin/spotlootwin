@@ -210,4 +210,32 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
 assert.equal((await claimers.epic({ open: async () => { throw new Error("x"); }, url: "https://evil.example/p", tick: 1 })).r, "needs-you", "only Epic store pages");
 assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
 
+/* Epic, several games: one checkout for all of them; if it does not open, each game on its own page. */
+{
+  const NS = "a".repeat(32), ID1 = "b".repeat(32), ID2 = "c".repeat(32);
+  const withIds = [offer("e1", "Epic Games", "Alpha Quest", { epic: { ns: NS, id: ID1 } }), offer("e2", "Epic Games", "Beta Run", { epic: { ns: NS, id: ID2 } })];
+  const mk = (batchRes) => { const calls = [];
+    const ap = createAutopilot({ file: tmp(), offers: async () => withIds, library: async () => ({}), readLibraries: async () => ({ "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } }),
+      claimable: (o, n) => claimable(o, n), ownedIn, now: () => T0,
+      steps: { "Epic Games": async ({ url }) => { calls.push(["one", url]); return { r: "pressed" }; }, "Epic Games:batch": async ({ items }) => { calls.push(["batch", items.map(x => x.id)]); return batchRes; } } });
+    ap.set("Epic Games", true, true); return { ap, calls }; };
+  { const { ap, calls } = mk({ r: "pressed", ordered: true }); const r = await ap.run("manual");
+    assert.deepEqual(calls, [["batch", ["e1", "e2"]]], "one checkout for both"); assert.deepEqual(r.items.map(x => x.r), ["looted", "looted"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic's checkout did not open", ordered: false }); const r = await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch", "one", "one"], "falls back to one page per game"); assert.deepEqual(r.items.map(x => x.r), ["looted", "looted"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic shows a captcha", ordered: false }); const r = await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch"], "no second knock after a captcha"); assert.deepEqual(r.items.map(x => x.r), ["needs-you", "needs-you"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic's checkout showed an error", ordered: true }); await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch"], "an order was placed: no second order, the library decides"); }
+  assert.equal(claimers.epicCheckoutUrl(withIds.map(o => ({ epic: o.epic }))), `https://store.epicgames.com/purchase?offers=1-${NS}-${ID1}&offers=1-${NS}-${ID2}&showNavigation=true`);
+  assert.equal(claimers.epicCheckoutUrl([{ epic: { ns: "x", id: "y" } }]), "", "only real Epic ids");
+  const page = (states, frames = []) => { let i = 0; return { open: async () => ({ main: async () => states[Math.min(i++, states.length - 1)], frames: () => frames, close() {} }) }; };
+  const items = withIds.map(o => ({ epic: o.epic }));
+  assert.deepEqual(await claimers.epicBatch({ ...page([{ order: true, clicked: "order" }, { thanks: true }]), items, tick: 1 }), { r: "pressed", ordered: true });
+  assert.equal((await claimers.epicBatch({ ...page([{ login: true }]), items, tick: 1 })).r, "signed-out");
+  assert.equal((await claimers.epicBatch({ ...page([{ captcha: true }]), items, tick: 1 })).note, "Epic shows a captcha");
+  const slow = await claimers.epicBatch({ ...page([{}]), items, tick: 1, limit: 20 });
+  assert.equal(slow.r, "needs-you"); assert.equal(slow.ordered, false);
+}
+
 console.log("autopilot: all checks passed");
