@@ -14,6 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { slug, strip, clip, iso, https, parseEpic, EPIC_URL } from "./epic.mjs";
+export { slug, parseEpic };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -26,7 +28,6 @@ const REPO = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "p
 const UA = "FreeGamesRadar/1.0 (+https://github.com/" + REPO + "; open-source free games tracker)";
 
 /* ---------- text helpers (title matching follows LootScraper's approach, MIT) ---------- */
-export const slug = t => String(t).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "x";
 export const ctitle = t => String(t).replace(/ - /g, ": ").replace(/ (Game of the Year|Definitive|Deluxe|Collectors|Complete|Standard) Edition.*$/i, "")
   .replace(/ \((Mobile|\d{4}|Steam key|\d+ games)\)$/i, "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/ +/g, " ").trim();
 function lev(a, b) { let p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c.push(Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1] ? 1 : 0))); p = c; } return p[b.length]; }
@@ -39,10 +40,6 @@ export function matchScore(search, result) {
   if (sc < 0.85) { const w = r.split(" "), n = s.split(" ").length; sc = Math.max(sc, ratio(s, w.slice(0, n).join(" ")), ratio(s, w.slice(-n).join(" "))) - 0.01; }
   return Math.max(sc, 0);
 }
-const strip = h => String(h || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-const clip = (t, n) => { t = strip(t); if (t.length <= n) return t; const c = t.slice(0, n); const dot = c.lastIndexOf(". "); return dot > n * 0.5 ? c.slice(0, dot + 1) : c.replace(/\s+\S*$/, "") + "…"; };
-const iso = d => { const t = typeof d === "number" ? d : Date.parse(d); return Number.isFinite(t) ? new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z") : ""; };
-const https = u => (/^https:\/\//i.test(u || "") ? u : "");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function getJson(name, url, headers = {}) {
@@ -272,39 +269,6 @@ export function crossPop(offers) {
   return offers;
 }
 export const STORE_LISTS = ["Microsoft Store free games", "Xbox free-to-play page", "PlayStation Store free games"];
-
-/* ---------- source: Epic Games Store weekly giveaways (the store's own public promotions file) ---------- */
-export function parseEpic(json, now = NOW) {
-  const els = json?.data?.Catalog?.searchStore?.elements || [], offers = [], upcoming = [];
-  for (const e of els) {
-    const groups = g => (g || []).flatMap(x => x.promotionalOffers || []);
-    const free = p => p?.discountSetting?.discountPercentage === 0;          // 0 means "pay 0%"; anything else is a sale
-    const cur = groups(e.promotions?.promotionalOffers).find(p => free(p) && Date.parse(p.startDate) <= now && Date.parse(p.endDate) > now);
-    const next = groups(e.promotions?.upcomingPromotionalOffers).find(p => free(p) && Date.parse(p.startDate) > now);
-    if (!cur && !next) continue;
-    const tp = e.price?.totalPrice || {};
-    if (cur && tp.discountPrice !== 0) continue;
-    const attr = k => (e.customAttributes || []).find(a => a.key === k)?.value || "";
-    const page = [...(e.catalogNs?.mappings || []), ...(e.offerMappings || [])].find(m => m.pageSlug && (!m.pageType || m.pageType === "productHome"))?.pageSlug
-      || (e.productSlug && e.productSlug !== "[]" ? e.productSlug.replace(/\/home$/, "") : "");
-    const img = t => https((e.keyImages || []).find(k => k.type === t)?.url);
-    const wide = img("OfferImageWide") || img("DieselStoreFrontWide") || img("featuredMedia") || img("Thumbnail");
-    const dec = tp.currencyInfo?.decimals ?? 2, price = tp.originalPrice ? tp.originalPrice / 10 ** dec : 0;
-    const sym = (tp.fmtPrice?.originalPrice || "").replace(/[\d.,\s]/g, "") || (tp.currencyCode === "EUR" ? "€" : "$");
-    const p = cur || next;
-    const o = {
-      id: "epic-" + slug(e.title), title: e.title, store: "Epic Games", platform: "PC",
-      kind: e.offerType === "ADD_ON" || e.offerType === "DLC" ? "loot" : "game",
-      url: page ? "https://store.epicgames.com/en-US/p/" + page : "https://store.epicgames.com/en-US/free-games",
-      from: iso(p.startDate), to: iso(p.endDate), price, cur: sym, desc: clip(e.description, 260), via: "Epic Games",
-      epic: { ns: e.namespace, id: e.id }, developer: attr("developerName"), publisher: attr("publisherName") || e.seller?.name || "",
-    };
-    if (wide) o.img = o.imgL = wide;
-    for (const k of Object.keys(o)) if (o[k] === "" || o[k] === 0) delete o[k];
-    (cur ? offers : upcoming).push(o);
-  }
-  return { offers, upcoming };
-}
 
 /* ---------- source: GamerPower public API (giveaways, loot, betas across many stores) ---------- */
 const GP_STORES = [[/indiegala/i, "IndieGala", "indiegala"], [/stove/i, "Stove", "stove"], [/prime gaming|amazon/i, "Amazon Prime", "amazon"], [/fanatical/i, "Fanatical", "fanatical"],
@@ -660,7 +624,7 @@ async function main() {
   const sources = {}, found = [], soon = []; let upcoming = null;
   const add = list => { for (const o of list) if (!found.some(f => f.id === o.id) && !soon.some(f => f.id === o.id)) (Date.parse(o.from) > NOW ? soon : found).push(o); return list.length; };   // announced but not started yet: "coming"
   const run = async (name, fn) => { try { const n = await fn(); sources[name] = { ok: true, n }; } catch (e) { sources[name] = { ok: false, error: String(e.message || e).slice(0, 140) }; console.warn(name + " failed:", e.message || e); } };
-  await run("Epic Games", async () => { const r = parseEpic(await getJson("epic", "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=US&allowCountries=US"));
+  await run("Epic Games", async () => { const r = parseEpic(await getJson("epic", EPIC_URL), NOW);
     if (!r.offers.length && !r.upcoming.length) throw new Error("no promotions in the reply"); found.push(...r.offers); upcoming = r.upcoming; return r.offers.length + r.upcoming.length; });
   await run("GamerPower", async () => { const raw = await getJson("gamerpower", "https://www.gamerpower.com/api/giveaways");
     if (!Array.isArray(raw)) throw new Error("the reply was not a list of giveaways");

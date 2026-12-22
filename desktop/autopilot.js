@@ -3,8 +3,8 @@
 // after reading that store's rule. Steam is never claimed for you.
 //
 // When it runs (decided 17 Dec 2026): as soon as a new free game is spotted (each time the free-games list comes in with
-// something new), plus one daily catch-up at 20:43 that takes anything missed and writes the report. A run can also be
-// started by hand.
+// something new), plus one daily catch-up that takes anything missed and writes the report. The catch-up follows US Pacific
+// time, after the US stores have changed their free games for the day (release-times.js). A run can also be started by hand.
 //
 // Every claim is checked against the store's own library afterwards: a game shows as "looted" only when the store lists
 // it. Anything only a person should do (a captcha, an age check) is handed to you as "needs you", with a Loot it button.
@@ -12,8 +12,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { CLAIMERS, NEVER, RULES } = require("./claimers.js");
+const { nextDaily, lastDailyBefore, storeTimes } = require("./release-times.js");
 
-const DAILY = { h: 20, m: 43 };
 const KEEP_RUNS = 30;
 const RETRY_AFTER = { pressed: 20 * 36e5, failed: 6 * 36e5, "needs-you": 20 * 36e5, "signed-out": 6 * 36e5, ended: 7 * 864e5 };   // a game is tried again after this long
 const DONE = new Set(["looted", "already"]);
@@ -32,14 +32,6 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
   return out;
 }
 
-/* The next daily catch-up after a moment, in the PC's own time. */
-function nextDaily(now, at = DAILY) {
-  const d = new Date(now); d.setHours(at.h, at.m, 0, 0);
-  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
-  return d.getTime();
-}
-const dayOf = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
-
 /**
  * @param {object} o
  * @param {string} o.file                  where settings, tries and reports are kept
@@ -55,9 +47,12 @@ const dayOf = t => { const d = new Date(t); return d.getFullYear() + "-" + (d.ge
  */
 function createAutopilot(o) {
   const now = o.now || Date.now;
-  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDaily: "" };
+  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDailyAt: 0 };
   try { data = { ...data, ...JSON.parse(fs.readFileSync(o.file, "utf8")) }; } catch (e) { if (fs.existsSync(o.file)) try { fs.copyFileSync(o.file, o.file + ".bad"); } catch (x) {} }
   for (const s of NEVER) delete data.on[s];
+  // Older settings kept the day as text: take the moment from the reports, or start counting from now.
+  if (!data.lastDailyAt) { const d = data.runs.find(r => r.why === "daily"); data.lastDailyAt = d ? d.at : now(); }
+  delete data.lastDaily;
   let running = null, timer = null, stopped = false;
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
@@ -66,14 +61,14 @@ function createAutopilot(o) {
   const loadPaused = async () => { try { const p = o.paused ? await o.paused() : {}; paused = {}; for (const [k, v] of Object.entries(p || {})) if (typeof k === "string") paused[k] = String(v || "Paused by SpotLootWin for now").slice(0, 200); } catch (e) {} return paused; };
   const state = () => ({
     on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
-    running: !!running, next: anyOn() ? nextDaily(now()) : 0, runs: data.runs.slice(0, 10),
+    running: !!running, next: anyOn() ? nextDaily(now()) : 0, daily: nextDaily(now()), times: storeTimes(now()), runs: data.runs.slice(0, 10),
   });
   const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
 
   function set(store, on, agreed) {
     if (typeof store !== "string" || !CLAIMERS[store] || NEVER.includes(store)) return { ok: false, error: "Autopilot is not available for " + store };
     if (on && agreed !== true && !data.agreed[store]) return { ok: false, error: "needs-consent", rule: RULES[store] };
-    if (on) { data.on[store] = true; if (agreed === true) data.agreed[store] = now(); } else delete data.on[store];
+    if (on) { if (!anyOn()) data.lastDailyAt = Math.max(data.lastDailyAt, now()); data.on[store] = true; if (agreed === true) data.agreed[store] = now(); } else delete data.on[store];
     save(); tell(); return { ok: true, state: state() };
   }
 
@@ -123,7 +118,7 @@ function createAutopilot(o) {
     for (const id of Object.keys(data.tried)) if (started - data.tried[id].at > 60 * 864e5) delete data.tried[id];
     const report = { at: started, why, items };
     if (items.length || why !== "spotted") { data.runs.unshift(report); data.runs = data.runs.slice(0, KEEP_RUNS); }
-    if (why === "daily") data.lastDaily = dayOf(started);
+    if (why === "daily") data.lastDailyAt = started;
     save();
     if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || x.r === "needs-you" || x.r === "signed-out" || x.r === "paused")) try { o.notify(report); } catch (e) {}
     return report;
@@ -139,7 +134,7 @@ function createAutopilot(o) {
     return running;
   }
 
-  /* The daily catch-up, and a missed one when the PC was off at 20:43. */
+  /* The daily catch-up, and a missed one when the PC was off at that time. */
   loadPaused().then(tell, () => {});
   function schedule() {
     clearTimeout(timer);
@@ -150,11 +145,11 @@ function createAutopilot(o) {
     timer = setTimeout(() => { if (due(now())) run("daily").finally(schedule); else schedule(); }, wait);
     if (timer.unref) timer.unref();
   }
-  function due(t) { const today = new Date(t); today.setHours(DAILY.h, DAILY.m, 0, 0); return anyOn() && t >= today.getTime() && data.lastDaily !== dayOf(t); }
+  function due(t) { return anyOn() && data.lastDailyAt < lastDailyBefore(t); }
 
   function stop() { stopped = true; clearTimeout(timer); save(); }
 
   return { state, set, run, schedule, stop, _data: () => data };
 }
 
-module.exports = { createAutopilot, plan, nextDaily, DAILY, RETRY_AFTER };
+module.exports = { createAutopilot, plan, RETRY_AFTER };
