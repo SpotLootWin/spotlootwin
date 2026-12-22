@@ -18,6 +18,7 @@ const { createSaves } = require("./saves.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
+const { createReleaseWatch } = require("./release-times.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 let HIDDEN = false;                                  // started by Windows at sign-in: tray only, no window
@@ -34,7 +35,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -86,16 +87,30 @@ async function refreshLists() {
   if (r.changed && autopilot) autopilot.run("spotted").catch(() => {});
   return r;
 }
+/* Epic's own public file, asked directly: the list on GitHub can be hours behind it. When Epic does not answer, what it
+   said last still counts, so a game found here does not vanish until the list on GitHub has it too. */
+let epicSaid = null;
+async function readEpic() {
+  const { parseEpic, withEpic, EPIC_URL } = await import(require("node:url").pathToFileURL(path.join(bundled(), "scripts", "epic.mjs")).href);
+  try {
+    const r = await fetch(EPIC_URL, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+    const json = r.ok ? await r.json() : null, got = parseEpic(json);
+    if (got.offers.length || got.upcoming.length) epicSaid = json;
+  } catch (e) { /* offline, or Epic is busy */ }
+  return epicSaid ? { over: feed => withEpic(feed, parseEpic(epicSaid)) } : null;
+}
 async function refreshFiles() {
   let repo = "";
   try { repo = JSON.parse(fs.readFileSync(path.join(work(), "project.json"), "utf8")).repo; } catch (e) { return { ok: false, changed: 0 }; }
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo || "")) return { ok: false, changed: 0 };
   let ok = 0, changed = 0;
+  const epic = await readEpic();
   for (const name of LIVE) {
     try {
       const r = await fetch(`https://raw.githubusercontent.com/${repo}/main/${name}`, { cache: "no-store" });
       if (!r.ok) continue;
-      const text = await r.text();
+      let text = await r.text();
+      if (name === "feed.json") text = epic ? JSON.stringify(epic.over(JSON.parse(text))) : text;
       if (name.endsWith(".json")) JSON.parse(text);   // never replace a good list with a broken one
       else if (text.length < 20) continue;
       const target = path.join(work(), name), tmp = target + ".new";
@@ -432,6 +447,8 @@ else {
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       refreshLists();
       setInterval(refreshLists, background.REFRESH_MS);
+      // And at the moments new free games come out, in US time (release-times.js).
+      releases = createReleaseWatch({ look: refreshLists, upcoming: () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).upcoming || []; } catch (e) { return []; } } });
       // After sleep: fresh lists, the daily catch-up if it was missed, and a new-version check.
       background.onWake(electron.powerMonitor, () => { refreshLists(); if (autopilot) autopilot.schedule(); checkUpdates(false); });
       setTimeout(() => checkUpdates(false), 15000);
@@ -442,6 +459,6 @@ else {
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (releases) releases.stop(); if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }
