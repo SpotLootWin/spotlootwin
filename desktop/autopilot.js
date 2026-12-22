@@ -27,7 +27,8 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
     if (ownedIn(library, o)) continue;
     const t = tried[String(o.id)];
     if (t && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < RETRY_AFTER[t.r]))) continue;
-    out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || "") });
+    const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
+    out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
   }
   return out;
 }
@@ -92,6 +93,16 @@ function createAutopilot(o) {
         const res = await step({ url: list[0].u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         for (const x of list) items.push({ ...x, r: res.r, note: res.note || "" });
         continue;
+      }
+      // Epic: several new games go through one checkout (fewer orders, fewer captchas). If that checkout does not open,
+      // each game is tried on its own page below; once an order was placed, the library read decides.
+      const batch = o.steps[store + ":batch"];
+      if (batch && list.length > 1 && list.every(x => x.epic)) {
+        const res = await batch({ items: list }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        if (res.ordered || ["pressed", "already", "signed-out", "ended"].includes(res.r) || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
+          for (const x of list) items.push({ ...x, r: res.r, note: res.note || "" });
+          continue;
+        }
       }
       for (const x of list) {
         if (stopped) break;
