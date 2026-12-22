@@ -6,7 +6,7 @@
 
 SpotLootWin is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Valve (Steam), Epic Games, GOG, itch.io, IndieGala, STOVE, Amazon, Ubisoft, Electronic Arts, Meta, Microsoft (Xbox), Sony (PlayStation), Nintendo, OBS, YouTube, TikTok, X, Reddit, Discord or any other company named in the app.
 
-Store and product names, logos and icons belong to their owners. They are shown only to say where a game is or where a link goes. Game titles, pictures and descriptions belong to their publishers and are loaded from the stores' own public pages.
+Store and product names, logos and icons belong to their owners. They are shown only to say where a game is or where a link goes. Game titles, pictures and descriptions belong to their publishers and are loaded from the stores' own public pages. The PlayStation and Meta marks in the side list are drawn from Simple Icons (CC0 1.0).
 
 ## No warranty, and you buy from the store
 
