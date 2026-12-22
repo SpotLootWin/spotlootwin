@@ -493,6 +493,9 @@ body.tv .lcard .ltitle{font-size:24px} body.tv .lcard .cact .btn.play{height:48p
 #pgrid.tall{grid-template-columns:repeat(auto-fill,minmax(var(--cw,190px),1fr));gap:22px 16px}
 #pgrid.tall .lcard>.cover{aspect-ratio:2/3}
 #pgrid.tall .lcard .cact{flex-wrap:wrap}
+#pgrid.tall .lcard .cact .btn.play{flex:1 1 100%}
+#pgrid.tall .lcard .cact .stsel{flex:1 1 0;min-width:0;width:auto}
+#pgrid.tall .lcard .cact .lico{flex:none} #pgrid.tall .lcard .cact .lico[data-act="hub"]{display:none}
 .lcovers{gap:8px;margin:2px 0 12px} .lcovers .seg{display:inline-flex;gap:4px}
 #csize{accent-color:var(--ice);width:140px}
 /* CINEMA (default from Dec 2026, "Loadout Cinema"): quiet rounded chrome so the game art leads. Colour has one job each:
