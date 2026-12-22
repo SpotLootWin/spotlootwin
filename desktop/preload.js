@@ -53,6 +53,9 @@ function exposeApp(win) {
     prefs: p => ipcRenderer.invoke("app:prefs", p && typeof p.lootHere === "boolean" ? { lootHere: p.lootHere } : null),
     onLootClosed: fn => { if (typeof fn === "function") ipcRenderer.on("app:loot-closed", () => fn()); },
     onOpen: fn => { if (typeof fn === "function") ipcRenderer.on("app:open", (e, v) => fn(String(v && v.view || ""))); },
+    // The app's part of "Copy report" (desktop/diagnostics.js): versions, update, autopilot and backup state, the update
+    // log's last lines, with nothing personal in it.
+    diagnostics: () => ipcRenderer.invoke("app:diagnostics"),
     // Save-game backup through Ludusavi (desktop/saves.js).
     saves: {
       state: () => ipcRenderer.invoke("saves:state"),

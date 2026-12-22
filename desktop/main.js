@@ -15,6 +15,7 @@ const { createStoreHost, PARTITION } = require("./store-host.js");
 const { createAutopilot } = require("./autopilot.js");
 const claimers = require("./claimers.js");
 const { createSaves } = require("./saves.js");
+const diagnostics = require("./diagnostics.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
@@ -181,6 +182,16 @@ function appIpc() {
     if (!fromApp(e)) return null;
     if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
     return { lootHere: lootHere() };
+  });
+  ipcMain.handle("app:diagnostics", e => {
+    if (!fromApp(e)) return null;
+    const os = require("node:os"), read = f => { try { return fs.readFileSync(f, "utf8"); } catch (x) { return ""; } };
+    let listAt = 0; try { listAt = Date.parse(JSON.parse(read(path.join(work(), "feed.json"))).status.updatedAt) || 0; } catch (x) {}
+    let user = ""; try { user = os.userInfo().username; } catch (x) {}
+    const log = read(path.join(app.getPath("userData"), "update-log.txt"));
+    return diagnostics.report({ version: app.getVersion(), packaged: app.isPackaged, platform: process.platform, release: os.release(), arch: process.arch,
+      uptimeS: process.uptime(), update: updState, autopilot: autopilot ? autopilot.state() : null, saves: saves ? saves.state() : null, listAt,
+      log: log.slice(-20000), home: os.homedir(), user });
   });
   ipcMain.handle("saves:state", e => fromApp(e) && saves ? saves.state() : null);
   ipcMain.handle("saves:backup", async e => fromApp(e) && saves ? saves.backup("manual") : null);
