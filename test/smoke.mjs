@@ -70,6 +70,9 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(await page.evaluate(() => { const v = document.getElementById("gameveil"); return !v.hidden && /Where you own it/.test(v.textContent); }), `${scheme}: a library game opens its game page`);
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check(await page.evaluate(() => document.getElementById("gameveil").hidden), `${scheme}: Escape closes the game page`);
+  const sizes = await page.evaluate(async () => { const r = document.getElementById("csize"), w = () => document.querySelector("#pgrid .lcard").getBoundingClientRect().width, out = [];
+    for (const v of [150, 260]) { r.value = v; r.dispatchEvent(new Event("input", { bubbles: true })); await new Promise(f => setTimeout(f, 50)); out.push(Math.round(w())); } return out; });
+  check(sizes[0] === 150 && sizes[1] === 260, `${scheme}: the cover size slider resizes the covers (${sizes.join(" → ")})`);
   // "Hidden" must mean hidden: a store switched off, a game marked "not for me" and one marked "not available" may not appear in any list.
   const leak = await page.evaluate(async () => {
     const now = Date.now(), t = collectTargets(now), a = t[0], b = t[1]; if (!a || !b) return ["no offers to test with"];
