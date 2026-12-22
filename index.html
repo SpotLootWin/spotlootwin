@@ -166,6 +166,15 @@ input[type=search]{flex:1 1 240px}
 .apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
 .apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
+.kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+@media (max-width:700px){ .kbtn kbd{display:none} }
+#kveil{position:fixed;inset:0;z-index:55;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}#kveil[hidden]{display:none}
+.kbox{width:min(640px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 80px #000a;overflow:hidden}
+#kq{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font:500 18px var(--body);background:transparent;color:inherit}#kq:focus{outline:none}
+#klist{max-height:52vh;overflow:auto;padding:6px}.kgrp{padding:8px 12px 4px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.kitem{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;background:none;color:inherit;padding:9px 12px;border-radius:8px;cursor:pointer;font:500 15px var(--body)}
+.kitem small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}.kitem[aria-selected="true"]{background:var(--panel2);box-shadow:inset 3px 0 0 var(--ice)}
+.khint{padding:8px 14px;border-top:1px solid var(--line)}.kempty{padding:14px 12px;color:var(--muted)}
 .onetap{display:flex;flex-direction:column;gap:8px}
 .otcard{display:grid;grid-template-columns:minmax(160px,300px) minmax(0,1fr);gap:18px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel2)}
 .otart{position:relative;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;padding:0;cursor:pointer}.otart .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -630,7 +639,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
   <a class="skip" href="#tabs">Skip to the games</a>
   <header class="top">
     <div class="brand"><span id="mark"></span><span class="wm" aria-label="SpotLootWin"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></span><span class="appver" id="appver" hidden></span></div>
-    <div class="row"><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
+    <div class="row"><button class="kbtn" data-act="kopen" aria-keyshortcuts="Control+K">Search<kbd>Ctrl K</kbd></button><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
   </header>
   <div class="shell">
   <div class="rail">
@@ -816,6 +825,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="veil" id="veil" hidden></div>
 <div class="veil" id="hubveil" hidden></div>
 <div id="gameveil" hidden></div>
+<div id="kveil" hidden><div class="kbox" role="dialog" aria-modal="true" aria-label="Search everything"><input type="search" id="kq" placeholder="Search your games, free games and sections" aria-label="Search everything" autocomplete="off" role="combobox" aria-controls="klist" aria-expanded="true"><div id="klist" role="listbox"></div><div class="khint meta">↑ ↓ to move · Enter to open · Esc to close</div></div></div>
 <div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="peek" id="peek" hidden></div>
@@ -2105,6 +2115,28 @@ document.addEventListener("keydown",e=>{
     if(i>=0&&ids.length>1){ e.preventDefault(); ui.open=ids[(i+(e.key==="ArrowRight"?1:ids.length-1))%ids.length]; renderDossier(); const c=$("dossier-close"); if(c) c.focus(); } }
   else if(e.key==="/"&&!ui.open&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){ e.preventDefault(); ui.tab="library"; render(); $("q").focus(); }
 });
+
+/* Ctrl K: one search box for your games, the free games and the app's sections. */
+let kSel=0, kRes=[];
+function kResults(q){ q=q.trim().toLowerCase(); const hit=t=>!q||String(t||"").toLowerCase().includes(q), now=Date.now(), out=[];
+  [...document.querySelectorAll("#tabs .tab")].filter(t=>getComputedStyle(t).display!=="none").forEach(t=>{ const name=[...t.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim(); if(hit(name)) out.push({g:"Sections",t:name,sub:"Go to",run:()=>{ ui.tab=t.dataset.tab; render(); }}); });
+  if(hit("loot run")||hit("loot all")) out.push({g:"Sections",t:"Loot run",sub:"Start",run:()=>{ ui.tab="live"; ui.run=true; render(); }});
+  if(!q) return out;
+  playEntries().filter(g=>hit(g.t)).slice(0,8).forEach(g=>out.push({g:"My library",t:g.t,sub:g.store||"",run:()=>{ libById.set(g.id,g); ui.tab="play"; render(); openGame(g.id); }}));
+  offers.filter(o=>hit(o.title)&&isLive(o,now)&&!hidden(o)&&!(marks.off||{})[o.store]).slice(0,8).forEach(o=>out.push({g:"Free now",t:o.title,sub:o.store+(o.to?" · "+fmtLeft(left(o,now)).toLowerCase():""),run:()=>{ ui.open=o.id; renderDossier(); }}));
+  if(out.length<4) offers.filter(o=>hit(o.title)&&!isLive(o,now)).slice(0,5).forEach(o=>out.push({g:"Earlier offers",t:o.title,sub:o.store,run:()=>{ ui.tab="library"; render(); $("q").value=o.title; $("q").dispatchEvent(new Event("input",{bubbles:true})); }}));
+  return out; }
+function kDraw(){ kRes=kResults($("kq").value); if(kSel>=kRes.length) kSel=Math.max(0,kRes.length-1); let g="";
+  $("klist").innerHTML=kRes.length?kRes.map((r,i)=>(r.g!==g?`<div class="kgrp">${esc(g=r.g)}</div>`:"")+`<button class="kitem" role="option" id="ki${i}" data-ki="${i}" aria-selected="${i===kSel}">${esc(r.t)}<small>${esc(r.sub)}</small></button>`).join(""):`<div class="kempty">Nothing found for “${esc($("kq").value)}”.</div>`;
+  $("kq").setAttribute("aria-activedescendant",kRes.length?"ki"+kSel:""); const el=$("ki"+kSel); if(el) el.scrollIntoView({block:"nearest"}); }
+function kOpen(){ kSel=0; $("kveil").hidden=false; $("kq").value=""; kDraw(); $("kq").focus(); }
+function kClose(){ $("kveil").hidden=true; }
+function kGo(i){ const r=kRes[i]; if(!r) return; kClose(); r.run(); }
+$("kq").addEventListener("input",()=>{ kSel=0; kDraw(); });
+$("kq").addEventListener("keydown",e=>{ if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(kRes.length){ kSel=(kSel+(e.key==="ArrowDown"?1:kRes.length-1))%kRes.length; kDraw(); } }
+  else if(e.key==="Enter"){ e.preventDefault(); kGo(kSel); } else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); kClose(); } });
+$("kveil").addEventListener("click",e=>{ const b=e.target.closest("[data-ki]"); if(b) kGo(+b.dataset.ki); else if(e.target.id==="kveil") kClose(); });
+document.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==="k"||e.key==="K")){ e.preventDefault(); e.stopImmediatePropagation(); $("kveil").hidden?kOpen():kClose(); } },true);
 $("askform").addEventListener("submit",async e=>{
   e.preventDefault(); const q=$("askq").value.trim(); if(!q) return; const out=$("askout");
   const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
@@ -2517,6 +2549,7 @@ async function appAct(a,d){
   if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
+  if(a==="kopen"){ kOpen(); return; }
   if(a==="ot-skip"){ otSkip.add(d.v); const left1=collectTargets(Date.now()).filter(o=>!owned(o)&&!gotIt(o)&&!opened[o.id]&&!otSkip.has(o.id)); if(!left1.length) otSkip.clear(); render(); return; }
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }
   if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
