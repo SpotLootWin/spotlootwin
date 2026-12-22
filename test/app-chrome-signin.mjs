@@ -24,12 +24,13 @@ assert.equal(chromePath({ LOCALAPPDATA: "L" }, p => p.startsWith("L")), path.joi
 
 /* a run */
 function setup(opts = {}) {
-  const set = [], launched = [], fellBack = [], told = [];
-  const signedIn = new Set(opts.signedIn || []);
+  const set = [], launched = [], fellBack = [], told = [], vouched = [], uas = [];
+  const signedIn = new Set(opts.signedIn || []), unsure = new Set(opts.unsure || []);
   const cs = createChromeSignIn({ http, session: { cookies: { set: async c => { set.push(c); } } }, jobFile: path.join(tmp, "handoff.json"), folder: "C:\\SLW\\extension",
     appUrl: () => "http://localhost:8765/", chrome: () => opts.noChrome ? "" : "C:\\chrome.exe", launch: (f, a) => launched.push([f, ...a]),
-    sites: k => SITES[k] || [], check: async k => signedIn.has(k), tell: e => told.push(e) });
-  return { cs, set, launched, fellBack, told, signedIn };
+    sites: k => SITES[k] || [], check: async k => signedIn.has(k) ? "in" : unsure.has(k) ? "unknown" : "out", tell: e => told.push(e),
+    vouch: async k => { vouched.push(k); }, userAgent: ua => uas.push(ua) });
+  return { cs, set, launched, fellBack, told, signedIn, vouched, uas };
 }
 const post = (port, what, body, headers = {}) => new Promise((resolve, reject) => {
   const data = JSON.stringify(body);
@@ -54,9 +55,23 @@ const post = (port, what, body, headers = {}) => new Promise((resolve, reject) =
   assert.equal((await post(job.port, "cookies", { key: "EA", cookies: [] }, ext)).code, 400, "a store the app did not ask for is refused");
   const steam = await post(job.port, "cookies", { key: "Steam", cookies: [{ name: "steamLoginSecure", value: "v", domain: "store.steampowered.com", hostOnly: true, path: "/", secure: true }] }, ext);
   assert.equal(steam.body.ok, false); assert.deepEqual(r.fellBack, [], "Steam still not signed in: no app window opens by itself");
-  assert.ok(r.told.some(e => e.step === "not-in" && e.key === "Steam"), "the page is told"); assert.deepEqual(r.cs.missed(), ["Steam"], "and the next Start sends Steam to the app's window");
+  assert.ok(r.told.some(e => e.step === "not-in" && e.key === "Steam"), "the page is told"); assert.deepEqual(r.cs.missed(), [], "and the next Sign in goes to Chrome again, not to an app window");
   assert.equal(fs.existsSync(path.join(tmp, "handoff.json")), false, "all stores answered: the run ends and its file is gone");
   assert.equal((await post(job.port, "hello", {}, ext)).code, 403, "an ended run takes nothing more");
+  r.cs.stop();
+}
+{
+  // IndieGala behind Cloudflare: Chrome saw it signed in, the app's own check can't tell. Chrome's word is taken,
+  // and the app's store pages get Chrome's browser name. A store the app sees signed out is not overruled.
+  const r = setup({ unsure: ["GOG"] });
+  await r.cs.start(["GOG", "Steam"]);
+  const job = JSON.parse(fs.readFileSync(path.join(tmp, "handoff.json"), "utf8")), ext = { origin: "chrome-extension://abcdefghijklmnop", "x-slw-token": job.token };
+  const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+  const gog = await post(job.port, "cookies", { key: "GOG", state: "in", ua: UA, cookies: [{ name: "cf_clearance", value: "v", domain: ".gog.com", path: "/", secure: true }] }, ext);
+  assert.equal(gog.body.ok, true); assert.deepEqual(r.vouched, ["GOG"]); assert.deepEqual(r.uas, [UA]);
+  const steam = await post(job.port, "cookies", { key: "Steam", state: "in", ua: "Evil<script>", cookies: [{ name: "steamLoginSecure", value: "v", domain: "store.steampowered.com", path: "/", secure: true }] }, ext);
+  assert.equal(steam.body.ok, false, "the app saw Steam signed out: Chrome's word does not overrule it"); assert.deepEqual(r.vouched, ["GOG"]);
+  assert.deepEqual(r.uas, [UA], "an odd browser name is ignored");
   r.cs.stop();
 }
 { const r = setup({ noChrome: true }); assert.equal(await r.cs.start(["GOG"]), false, "no Chrome: the app's own windows"); r.cs.stop(); }

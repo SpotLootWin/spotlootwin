@@ -1351,8 +1351,8 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
     if(same&&d.kind==="status"&&!d.library) return; }   /* the Connector repeats its status often; redrawing for nothing made buttons lose clicks */
   if(d.kind==="chrome"){ const ks=(d.keys||[]).join(", ");
     if(d.step==="in") toast("✓ "+d.key+" came over from Chrome: signed in");
-    else if(d.step==="not-in") toast(d.key+" did not come over from Chrome. Press Start again to sign in to it in a SpotLootWin window");
-    else if(d.step==="left"&&ks) toast("Not signed in through Chrome: "+ks+". Press Start again to sign in to "+((d.keys||[]).length>1?"them":"it")+" in a SpotLootWin window");
+    else if(d.step==="not-in") toast(d.key+" did not come over from Chrome yet. Finish signing in to it in Chrome, then press its Sign in again");
+    else if(d.step==="left"&&ks) toast("Not signed in through Chrome yet: "+ks+". Press Sign in again whenever you want to finish");
     else if(d.step==="no-connector") toast("Chrome does not have the SpotLootWin Connector yet: the page in Chrome says how to add it. Or press Start again to sign in in SpotLootWin windows");
     return; }
   if(d.kind==="connect") toast(d.opened&&d.chrome?`Opened ${d.opened===1?"the sign-in":"the sign-ins"} in Chrome. Chrome fills in your saved passwords as usual, and each store you sign in to there comes over to SpotLootWin by itself`:d.opened?(ext&&ext.inApp?`Opened a SpotLootWin sign-in window${d.opened>1?` for the first of ${d.opened} stores; the next one opens when you finish signing in, and closing a window stops there`:""}. Sign in on the store's own page once; SpotLootWin never sees your password`:`Opened ${d.opened} sign-in ${d.opened===1?"page":"pages"} in a new window. Chrome fills in your saved passwords; press “Sign in” on each`):"You are already signed in to every store you use");
@@ -1650,7 +1650,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.12";
+const EXT_WANT="0.9.13";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

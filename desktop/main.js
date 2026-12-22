@@ -128,6 +128,8 @@ async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
     appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
     signinPreload: path.join(__dirname, "signin-preload.js") });
+  // Store pages are told the browser name of the user's own Chrome once it handed a sign-in over (see chrome-signin.js)
+  if (typeof getPrefs().chromeUa === "string" && /^Mozilla\/5\.0 .{1,250} Chrome\/[\d.]+ /.test(getPrefs().chromeUa)) { try { stores.session.setUserAgent(getPrefs().chromeUa); } catch (e) {} }
   vault = passwords.createVault(path.join(app.getPath("userData"), "sign-ins.json"), passwords.electronCrypto(safeStorage));
   const hello = passwords.createHello((file, args, env) => new Promise(resolve =>
     execFile(file, args, { env, windowsHide: true, timeout: 120000 }, (err, out) => resolve(String(out || "")))));
@@ -143,7 +145,9 @@ async function startStores() {
   viaChrome = createChromeSignIn({ http: require("node:http"), session: stores.session, jobFile: path.join(work(), "handoff.json"), folder: path.join(work(), "extension"),
     appUrl: () => appUrl, chrome: () => chromePath(), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }).unref(),
     sites: key => B && typeof B.handoffSites === "function" ? B.handoffSites(key) : [],
-    check: async key => { const r = await stores.ask({ fgr: "check", keys: [key] }); return !!(r && r.status && r.status[key] && r.status[key].state === "in"); },
+    check: async key => { const r = await stores.ask({ fgr: "check", keys: [key] }); return (r && r.status && r.status[key] && r.status[key].state) || "unknown"; },
+    vouch: key => stores.ask({ fgr: "vouch", key }),
+    userAgent: ua => { if (stores.session.getUserAgent() !== ua) { stores.session.setUserAgent(ua); setPrefs({ chromeUa: ua }); } },
     tell: e => { if (win && !win.isDestroyed()) win.webContents.send("store-host:push", { fgr: "chrome", ...e }); } });
 }
 
