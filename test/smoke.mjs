@@ -197,10 +197,9 @@ for (const scheme of ["dark", "light", "phone"]) {
     extStatus = { "Amazon Prime": { state: "out", how: "" }, Stove: { state: "out", how: "" }, "Epic Games": { state: "out", how: "" }, Xbox: { state: "out", how: "" }, "Microsoft Store": { state: "out", how: "same account as Xbox" } };
     auto = { ...auto, on: { "Epic Games": true } }; const now = Date.now(); marks.subs["Needs Prime"] = true; render();
     const inRun = () => ["Amazon Prime", "Epic Games"].map(s => collectTargets(now).filter(o => o.store === s).length), before = inRun();
-    for (const n of ["Amazon Prime", "Epic Games", "Xbox"]) document.querySelector(`#railstores [data-act="store-drop"][data-v^="${n}"]`).click();
-    await new Promise(r => setTimeout(r, 100));
+    for (const n of ["Amazon Prime", "Epic Games", "Xbox"]) document.querySelector(`#railstores [data-act="store-drop"][data-v^="${n}"]`).click();   // read before the stand-in Connector answers with its own, empty status
     const rows = [...document.querySelectorAll("#railstores .srow .sttl")].map(e => e.firstChild.textContent), after = inRun(), foot = document.querySelector("#railstores").textContent;
-    window.slwConnectAt = 0; appAct("ext-connect", {}); await new Promise(r => setTimeout(r, 100)); const connect = asked.filter(a => a[0] === "connect").pop()[1], ap = [...window.__ap], shown = [...document.querySelectorAll("#live [data-open]")].filter(e => { const o = offers.find(x => x.id === e.dataset.open); return o && marks.off[o.store]; }).length;
+    window.slwConnectAt = 0; appAct("ext-connect", {}); await new Promise(r => setTimeout(r, 600)); const connect = asked.filter(a => a[0] === "connect").pop()[1], ap = [...window.__ap], shown = [...document.querySelectorAll("#live [data-open]")].filter(e => { const o = offers.find(x => x.id === e.dataset.open); return o && marks.off[o.store]; }).length;
     window.removeEventListener("message", hear); for (const p of platforms) for (const s of p.stores || []) delete marks.off[s]; delete marks.subs["Needs Prime"]; saveMarks(); extStatus = keep; auto = keepAuto; window.__ap.length = 0; render(); return { rows, before, after, foot, connect, ap, shown }; });
   check(drop.rows.join() === "Stove" && drop.connect.join() === "Stove", "app: a store you don't use leaves the side list and Sign in to all (" + drop.rows.join() + " / " + drop.connect.join() + ")");
   check(drop.after.every(n => n === 0) && drop.shown === 0, "app: a store you don't use leaves the loot run and the lists (" + drop.before + " to " + drop.after + ")");
