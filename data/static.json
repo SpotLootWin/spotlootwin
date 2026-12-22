@@ -11,7 +11,8 @@
    "stores": [
     "Alienware Arena"
    ],
-   "id": "alienware-arena"
+   "id": "alienware-arena",
+   "nocheck": "SpotLootWin can't check an Alienware Arena sign-in yet. Tick “I have an account” if you use it."
   },
   {
    "blurb": "Classic MS-DOS games playable in the browser.",
@@ -81,7 +82,8 @@
    "stores": [
     "Fanatical"
    ],
-   "id": "fanatical"
+   "id": "fanatical",
+   "nocheck": "SpotLootWin can't check a Fanatical sign-in yet. Tick “I have an account” if you use it."
   },
   {
    "blurb": "A curated catalog of free-to-play PC and browser games.",
@@ -104,7 +106,8 @@
    "stores": [
     "Game Jolt"
    ],
-   "id": "gamejolt"
+   "id": "gamejolt",
+   "nocheck": "SpotLootWin can't check a Game Jolt sign-in yet. Tick “I have an account” if you use it."
   },
   {
    "blurb": "Tracks giveaways, keys, betas and loot across stores. One of this page's data sources.",
@@ -140,7 +143,8 @@
    "stores": [
     "Google Play"
    ],
-   "id": "googleplay"
+   "id": "googleplay",
+   "nocheck": "Google Play games are claimed on an Android phone, so SpotLootWin on this PC can't see whether you're signed in. Tick “I have an account” if you use it."
   },
   {
    "blurb": "A steady stream of small indie games given away free.",
