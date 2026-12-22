@@ -42,6 +42,27 @@ async function cookieNames(domains) {
   return all.filter(c => !c.expirationDate || c.expirationDate * 1000 > now());
 }
 
+/* A "page" store behind a human check: open its account page in the minimized window and look at what it settles on. */
+export async function pageInTab(s, run) {
+  if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+  const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.page, active: false });
+  try {
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const t = await chrome.tabs.get(tab.id).catch(() => null); if (!t) break;
+      const url = t.url || "";
+      if (!/^https:/.test(url) || t.status !== "complete") continue;
+      if (LOGINISH.test(new URL(url).pathname)) return { state: "out", how: "the store sent its account page to sign-in" };
+      let html = "";
+      try { const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => [document.title, document.documentElement ? document.documentElement.outerHTML.slice(0, 400000) : ""] }); const [title, h] = (r && r.result) || []; if (/just a moment|attention required|checking your browser/i.test(title || "")) continue; html = h || ""; } catch (e) { continue; }
+      if (!html) continue;
+      if (s.check.outIf && new RegExp(s.check.outIf, "i").test(html)) return { state: "out", how: "the store showed its sign-in form" };
+      return { state: "in", how: "the store opened your account page" };
+    }
+    return { state: "unknown", how: "the store's human check did not let its page open in time" };
+  } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
+}
+
 async function tabCheck(s, run) {
   if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
   const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.tab, active: false });
@@ -81,6 +102,13 @@ export async function check(s, run = {}) {
     if (s.check.tab) return await tabCheck(s, run);
     if (s.check.page) {
       const r = await fetch(s.check.page, { credentials: "include", redirect: "manual", cache: "no-store" });
+      // A human check in front of the store (Cloudflare answers a script's ask with 403 or 503) says nothing about the
+      // sign-in: read the page in a minimized window instead, where the browser passes the check as it does for you.
+      if ((r.status === 403 || r.status === 503 || r.status === 429) && (r.headers.get("cf-mitigated") || /cloudflare/i.test(r.headers.get("server") || ""))) {
+        // the frequent quick checks keep the last answer instead of opening a window each time
+        const last = ((await get("status")) || {})[s.key];
+        return run.quick && last && last.state !== "unknown" ? { state: last.state, how: last.how } : await pageInTab(s, run);
+      }
       if (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400) || r.status === 401 || r.status === 403) return { state: "out", how: "the store sent its account page to sign-in" };
       if (!r.ok) return { state: "unknown", how: "store did not answer (" + r.status + ")" };
       if (s.check.outIf && new RegExp(s.check.outIf, "i").test(await r.text())) return { state: "out", how: "the store showed its sign-in form" };
@@ -99,7 +127,7 @@ export function checkAll(keys, opts = {}) { const job = queue.then(() => runChec
 async function runChecks(keys, opts) {
   const status = (await get("status")) || {}, mine = await get("mine"), last = (await get("lastTabRun")) || 0;
   const quick = opts.quick && now() - last < 6 * 36e5;                               // the windowed checks run on request, or at most every 6 hours
-  const run = {};
+  const run = { quick: !!opts.quick };
   try {
     for (const s of STORES) {
       if (keys ? !keys.includes(s.key) : (mine && !mine.includes(s.key))) continue;

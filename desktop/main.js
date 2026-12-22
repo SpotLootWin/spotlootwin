@@ -113,7 +113,14 @@ async function connectStores(m) {
   const status = ((await stores.ask({ fgr: "status" })) || {}).status || {};
   const keys = (Array.isArray(m.keys) ? m.keys : []).filter(k => typeof k === "string" && !(status[k] && status[k].state === "in"));
   if (!keys.length) return { opened: 0 };
-  if (viaChrome && await viaChrome.start(keys).catch(() => false)) return { opened: keys.length, chrome: true };
+  // Chrome first. Only a store Chrome could not hand over before (or every store when Chrome has no Connector) opens
+  // in the app's own window, and only now that the user pressed Start again.
+  const missed = viaChrome ? viaChrome.missed() : [];
+  const inApp = viaChrome ? keys.filter(k => missed.includes(k)) : keys, inChrome = keys.filter(k => !inApp.includes(k));
+  if (inChrome.length && await viaChrome.start(inChrome).catch(() => false)) {
+    if (inApp.length) stores.ask({ ...m, keys: inApp }).catch(() => {});
+    return { opened: keys.length, chrome: true, inApp: inApp.length };
+  }
   return stores.ask({ ...m, keys });
 }
 
@@ -137,7 +144,7 @@ async function startStores() {
     appUrl: () => appUrl, chrome: () => chromePath(), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }).unref(),
     sites: key => B && typeof B.handoffSites === "function" ? B.handoffSites(key) : [],
     check: async key => { const r = await stores.ask({ fgr: "check", keys: [key] }); return !!(r && r.status && r.status[key] && r.status[key].state === "in"); },
-    fallback: keys => { if (keys.length) stores.ask({ fgr: "connect", keys }).catch(() => {}); } });
+    tell: e => { if (win && !win.isDestroyed()) win.webContents.send("store-host:push", { fgr: "chrome", ...e }); } });
 }
 
 /* The page's own buttons for the app itself: Update (new free-games list + new app version), Restart to update. */

@@ -8,8 +8,11 @@
 //  2. it opens handoff.html (its own page, served on this PC) in Chrome; the page asks the Connector for "handoff";
 //  3. the Connector reads handoff.json itself, signs in there as usual, and POSTs each signed-in store's own cookies;
 //  4. the app checks the token and that every cookie belongs to that store's sites, puts them in its own browser
-//     session, and checks the store again. A store that still is not signed in gets the app's own sign-in window.
-// When Chrome or the Connector is missing (no word from the Connector in 30 seconds), the app's own windows are used.
+//     session, and checks the store again.
+// Chrome is the one sign-in path: the app never opens its own sign-in windows by itself next to it. A store that did
+// not come over (for example Xbox, whose Microsoft sign-in is on a site the Connector may not read), or every store
+// when Chrome has no Connector (nothing heard in 30 seconds), is reported (tell) and remembered (missed), so the next
+// Start the user presses opens that store in the app's own window instead.
 // Nothing here is a password: Chrome keeps the passwords; only the stores' sign-in cookies move, on this PC only.
 "use strict";
 const fs = require("node:fs");
@@ -53,18 +56,18 @@ function toElectron(c, sites) {
  * @param {(file, args) => void} o.launch
  * @param {(key) => string[]} o.sites   the sites of a store's sign-in (from the Connector's own list)
  * @param {(key) => Promise<boolean>} o.check   checks one store again in the app; true when signed in
- * @param {(keys: string[]) => void} o.fallback   opens the app's own sign-in windows for these stores
  * @param {(event: object) => void} [o.tell]     progress, for the page
  */
 function createChromeSignIn(o) {
   let server = null, port = 0, job = null, timer = null;
+  const missed = new Set();                               // stores Chrome could not hand over: the next Start uses the app's window
   const now = () => Date.now();
 
   function end(left) {
     clearTimeout(timer); timer = null;
     const was = job; job = null;
     try { fs.unlinkSync(o.jobFile); } catch (e) {}
-    if (was && left && left.length) o.fallback(left);
+    if (was && left && left.length) { for (const k of left) missed.add(k); tell({ kind: "chrome", step: "left", keys: left }); }
   }
 
   async function listen() {
@@ -97,8 +100,8 @@ function createChromeSignIn(o) {
       for (const c of body.cookies.slice(0, 400)) { const e = toElectron(c, sites); if (!e) continue; try { await o.session.cookies.set(e); set++; } catch (x) {} }
       job.done.add(key);
       const ok = set > 0 && await o.check(key).catch(() => false);
+      if (ok) missed.delete(key); else missed.add(key);
       tell({ kind: "chrome", step: ok ? "in" : "not-in", key });
-      if (!ok) o.fallback([key]);
       if (job && job.keys.every(k => job.done.has(k))) end([]);
       return answer(res, 200, { ok, set });
     }
@@ -121,15 +124,15 @@ function createChromeSignIn(o) {
     fs.writeFileSync(o.jobFile, JSON.stringify({ port, token: job.token, keys: job.keys, until: job.until, folder: o.folder || "" }));
     clearTimeout(timer);
     // No word from the Connector: Chrome has none (or an old one). The app's own windows take over.
-    if (!job.heard) timer = setTimeout(() => { if (job && !job.heard) { tell({ kind: "chrome", step: "no-connector" }); end(job.keys); } }, NO_WORD);
+    if (!job.heard) timer = setTimeout(() => { if (job && !job.heard) { const keys = job.keys; for (const k of keys) missed.add(k); tell({ kind: "chrome", step: "no-connector", keys }); end([]); } }, NO_WORD);
     else timer = setTimeout(() => end(job ? job.keys.filter(k => !job.done.has(k)) : []), job.until - now());
-    try { o.launch(chrome, [o.appUrl() + "handoff.html"]); } catch (e) { end(keys); return true; }
+    try { o.launch(chrome, [o.appUrl() + "handoff.html"]); } catch (e) { end([]); return false; }
     return true;
   }
 
   function stop() { clearTimeout(timer); try { fs.unlinkSync(o.jobFile); } catch (e) {} job = null; if (server) { try { server.close(); } catch (e) {} server = null; } }
 
-  return { start, stop, _job: () => job, _port: () => port };
+  return { start, stop, missed: () => [...missed], _job: () => job, _port: () => port };
 }
 
 module.exports = { createChromeSignIn, chromePath, toElectron };

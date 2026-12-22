@@ -1305,6 +1305,12 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
     if(fresh.length&&before.size) toast("✓ Confirmed in your account: "+fresh.slice(0,3).map(o=>o.title).join(", ")+(fresh.length>3?" and "+(fresh.length-3)+" more":"")); }
   if(d.status){ const sk=s=>JSON.stringify(Object.keys(s||{}).sort().map(k=>[k,(s[k]||{}).state,(s[k]||{}).user||""])), same=sk(d.status)===sk(extStatus); extStatus=d.status; try{ localStorage.setItem("fgr-ext",JSON.stringify(extStatus)); }catch(x){}
     if(same&&d.kind==="status"&&!d.library) return; }   /* the Connector repeats its status often; redrawing for nothing made buttons lose clicks */
+  if(d.kind==="chrome"){ const ks=(d.keys||[]).join(", ");
+    if(d.step==="in") toast("✓ "+d.key+" came over from Chrome: signed in");
+    else if(d.step==="not-in") toast(d.key+" did not come over from Chrome. Press Start again to sign in to it in a SpotLootWin window");
+    else if(d.step==="left"&&ks) toast("Not signed in through Chrome: "+ks+". Press Start again to sign in to "+((d.keys||[]).length>1?"them":"it")+" in a SpotLootWin window");
+    else if(d.step==="no-connector") toast("Chrome does not have the SpotLootWin Connector yet: the page in Chrome says how to add it. Or press Start again to sign in in SpotLootWin windows");
+    return; }
   if(d.kind==="connect") toast(d.opened&&d.chrome?`Opened ${d.opened===1?"the sign-in":"the sign-ins"} in Chrome. Chrome fills in your saved passwords as usual, and each store you sign in to there comes over to SpotLootWin by itself`:d.opened?(ext&&ext.inApp?`Opened a SpotLootWin sign-in window${d.opened>1?` for the first of ${d.opened} stores; the next one opens when you finish signing in, and closing a window stops there`:""}. Sign in on the store's own page once; SpotLootWin never sees your password`:`Opened ${d.opened} sign-in ${d.opened===1?"page":"pages"} in a new window. Chrome fills in your saved passwords; press “Sign in” on each`):"You are already signed in to every store you use");
   render(); });
 /* Automatic updates (PC helper with a folder linked to GitHub). The page asks the helper every 10 minutes; when the helper has
@@ -1600,7 +1606,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.11";
+const EXT_WANT="0.9.12";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2473,7 +2479,7 @@ async function appAct(a,d){
   if(a==="mystore-del"){ myStores.splice(+d.v,1); saveMyStores(); render(); return; }
   if(a==="deal-big"){ ui.dbig=!ui.dbig; loadDeals(true); if(deals.cmp) renderDeals(); return; }
   if(a==="deal-aaa"||a==="deal-own"){ const k=a==="deal-aaa"?"daaa":"down"; ui[k]=!ui[k]; if(k==="daaa") loadDeals(true); else renderDeals(); return; }
-  if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in in a small window. Sign in there; this page updates by itself"); return; }
+  if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in…"); return; }
   if(a==="preset"){ const p=presets[d.v]; if(p){ for(const k of PKEYS) if(typeof p[k]==="string") ui[k]=p[k]; $("pq").value=ui.pq||""; ui.pmax=120; saveUi(); render(); } return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
