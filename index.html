@@ -166,6 +166,16 @@ input[type=search]{flex:1 1 240px}
 .apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
 .apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
+.onetap{display:flex;flex-direction:column;gap:8px}
+.otcard{display:grid;grid-template-columns:minmax(160px,300px) minmax(0,1fr);gap:18px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel2)}
+.otart{position:relative;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;padding:0;cursor:pointer}.otart .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.otbody{display:flex;flex-direction:column;gap:8px;min-width:0}.otbody h3{margin:0;font:700 22px var(--display)}.otbody p{margin:0}
+.otdone{margin:4px 0;font:600 16px var(--display);color:var(--ok)}
+@media (max-width:700px){ .otcard{grid-template-columns:1fr} }
+.stamp{position:fixed;left:50%;top:38%;z-index:60;transform:translate(-50%,-50%) rotate(-8deg);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 26px;border:4px solid var(--ok);border-radius:12px;background:#07140dee;color:var(--ok);pointer-events:none;box-shadow:0 20px 60px #000a}
+.stamp b{font:700 44px/1 var(--display);letter-spacing:.14em}.stamp span{font:600 14px var(--body);color:#c9f5df;max-width:40ch;text-align:center}
+@media (prefers-reduced-motion:no-preference){ .stamp{animation:stampin .32s cubic-bezier(.2,1.6,.4,1) both, stampout .4s ease-in 2.2s both} }
+@keyframes stampin{from{transform:translate(-50%,-50%) rotate(-8deg) scale(1.8);opacity:0}} @keyframes stampout{to{opacity:0}}
 .apbox{display:grid;gap:10px;padding:12px 14px;margin:6px 0 4px;border:1px solid var(--line);border-radius:12px}
 
 .rel{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel)}
@@ -1371,6 +1381,12 @@ if(DESK){ try{ window.slwDesktop.info().then(i=>{ if(i){ appVer=i.version||""; a
 /* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
    one store at a time, after reading that store's rule. Steam is always one tap. */
 let apOk=false;
+/* One-tap queue: games skipped for now (this session only), and the LOOTED stamp when a store confirms a game you opened from here. */
+const otSkip=new Set(); let lootSeen=null;
+function lootedStamp(titles){ if(!titles.length) return; const el=document.createElement("div"); el.className="stamp"; el.setAttribute("role","status");
+  el.innerHTML=`<b>LOOTED</b><span>${esc(titles.slice(0,2).join(", "))}${titles.length>2?" +"+(titles.length-2):""}</span>`; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function checkLooted(now){ try{ const ids=collectTargets(now,true).filter(o=>owned(o)).map(o=>o.id); if(lootSeen===null){ lootSeen=new Set(ids); return; }
+  const fresh=ids.filter(id=>!lootSeen.has(id)); fresh.forEach(id=>lootSeen.add(id)); const mine=fresh.filter(id=>opened[id]); if(mine.length) lootedStamp(mine.map(id=>(offers.find(o=>o.id===id)||{}).title||"").filter(Boolean)); }catch(e){} }
 let auto=null, apAsk="", apBusy=false, lootHereOn=true;
 if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
@@ -1757,7 +1773,7 @@ function renderVer(){ const el=$("appver"); if(!el) return; const on=DESK&&!!app
   const ready=appUpd&&appUpd.state==="ready"&&appUpd.version&&appUpd.version!==appVer;
   el.textContent="v"+appVer+(ready?" → v"+appUpd.version+" ready":""); el.classList.toggle("new",!!ready);
   el.title=ready?"SpotLootWin "+appUpd.version+" is downloaded: restart to use it":"SpotLootWin version "+appVer+" is running"; }
-function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} if(gameOpen) renderGame(); refocus(f); }
+function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} if(gameOpen) renderGame(); if(loaded) checkLooted(Date.now()); refocus(f); }
 function renderCore(){
   if(window.FGR_APP&&Object.keys(extLib).length&&offers.length&&!render.libDone){ applyLib(); render.libDone=offers.length; } else if(render.libDone&&render.libDone!==offers.length){ applyLib(); render.libDone=offers.length; }
   refreshOwn();
@@ -1833,7 +1849,14 @@ function renderCore(){
         :"Open each store page and press its free “Get” button. Without the Connector this app cannot see your store accounts, so games you confirm show as “marked by you”. Add the Connector (Platforms tab) to have the stores confirm them."}</p>
       ${apBlock(now)}
       ${outStores.length?`<div class="banner">You are not signed in to ${esc(outStores.join(", "))}. <button class="btn slim" data-act="ext-connect">Sign in now</button> <button class="btn ghost slim" data-act="ext-check">Check again</button></div>`:""}
-      ${(()=>{ const nx=main.concat(extras,away).find(canOpen); return nx?`<div class="row"><a class="btn" style="flex:0 1 auto;padding:10px 18px;white-space:normal" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Open next: ${esc(nx.title)} ↗</a>${openAll(main,"main")}<span class="meta">Next: ${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span></div>`:targets.length&&nOpen?`<div class="banner">Every game has been opened. ${nOpen} ${nOpen===1?"is":"are"} not in your account yet: open ${nOpen===1?"it":"them"} again or mark ${nOpen===1?"it":"them"} “Not available”.</div>`:targets.length&&!outStores.length?`<div class="banner good">${nSaid?"Everything in this run is confirmed or marked by you.":"Every game in this run is confirmed in your accounts."}</div>`:""; })()}
+       ${(()=>{ const todo=main.concat(extras,away).filter(canOpen), q=todo.filter(o=>!otSkip.has(o.id)), nx=q[0]||todo[0];
+         if(!nx) return targets.length&&!main.some(o=>!owned(o))?`<p class="otdone">Nothing left to loot. ${nOk?`All ${nOk} looted.`:""}</p>`:"";
+         const at=todo.indexOf(nx)+1;
+         return `<div class="onetap"><span class="lbl">One-tap queue · ${at} of ${todo.length}</span>
+           <div class="otcard"><button class="otart${art(nx,true)?" has":""}" data-open="${esc(nx.id)}" style="${coverStyle(nx.title)}" aria-label="${esc(nx.title)}: details">${art(nx,false)}</button>
+           <div class="otbody"><h3>${esc(nx.title)}</h3><span class="meta">${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span>
+             <p class="meta">${DESK&&lootHereOn?`The store page opens in a SpotLootWin window; press ${esc(dest(nx))}'s own button and it comes back here.`:`Press ${esc(dest(nx))}'s own free button, then come back here.`}</p>
+             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div></div>`; })()}
       <div class="row"><span class="lbl">Stores in this run</span>${[...new Set(targets.map(o=>o.store))].sort().map(st=>{const p=platFor(st);return `<span class="chip" style="gap:8px">${(!APP&&p&&p.session==="in")||(APP&&ext&&extStatus[st]&&extStatus[st].state==="in")?"✓ ":""}${p?`<a href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener" style="color:inherit">${esc(st)}${APP&&ext&&extStatus[st]?(extStatus[st].state==="in"?" · signed in":extStatus[st].state==="out"?" · sign in ↗":" · not confirmed ↗"):" · sign in ↗"}</a>`:esc(st)}<button class="btn ghost slim" data-off="${esc(st)}" title="I don't use ${esc(st)}: hide it everywhere and leave it out of claim runs" style="padding:2px 8px">Not my store</button></span>`;}).join("")}</div>
       ${main.length?`<div class="runlist">${main.map(item).join("")}</div>`:""}
       ${extras.length?`<div class="row" style="justify-content:space-between"><span class="lbl">Keys and extras from other sites (${extras.length}). These sites are not stores, and SpotLootWin cannot confirm them</span>${openAll(extras,"extras")}</div><div class="runlist">${extras.map(item).join("")}</div>`:""}
@@ -2494,6 +2517,7 @@ async function appAct(a,d){
   if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
+  if(a==="ot-skip"){ otSkip.add(d.v); const left1=collectTargets(Date.now()).filter(o=>!owned(o)&&!gotIt(o)&&!opened[o.id]&&!otSkip.has(o.id)); if(!left1.length) otSkip.clear(); render(); return; }
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }
   if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
     if((auto.on||{})[st]){ const r=await ap.set(st,false); if(r&&r.state) auto=r.state; toast("Autopilot is off for "+st+": one tap again"); render(); return; }
