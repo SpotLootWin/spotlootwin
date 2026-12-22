@@ -1,6 +1,7 @@
 // Signing in through the user's Chrome (desktop/chrome-signin.js), with a stand-in Chrome and session: the page opens in
 // Chrome, only the Connector (with this run's token) can hand sign-ins over, only the store's own cookies are taken,
-// a store that still is not signed in gets the app's own window, and without the Connector the app's windows open.
+// nothing opens the app's own sign-in windows by itself; a store that did not come over (or every store, without the
+// Connector) is reported and remembered, so the next Start sends only that store to the app's own window.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import http from "node:http";
@@ -27,7 +28,7 @@ function setup(opts = {}) {
   const signedIn = new Set(opts.signedIn || []);
   const cs = createChromeSignIn({ http, session: { cookies: { set: async c => { set.push(c); } } }, jobFile: path.join(tmp, "handoff.json"), folder: "C:\\SLW\\extension",
     appUrl: () => "http://localhost:8765/", chrome: () => opts.noChrome ? "" : "C:\\chrome.exe", launch: (f, a) => launched.push([f, ...a]),
-    sites: k => SITES[k] || [], check: async k => signedIn.has(k), fallback: keys => fellBack.push(...keys), tell: e => told.push(e) });
+    sites: k => SITES[k] || [], check: async k => signedIn.has(k), tell: e => told.push(e) });
   return { cs, set, launched, fellBack, told, signedIn };
 }
 const post = (port, what, body, headers = {}) => new Promise((resolve, reject) => {
@@ -52,7 +53,8 @@ const post = (port, what, body, headers = {}) => new Promise((resolve, reject) =
   assert.deepEqual(gog.body, { ok: true, set: 1 }); assert.deepEqual(r.set.map(c => c.name), ["gog-al"], "only GOG's own cookie is taken");
   assert.equal((await post(job.port, "cookies", { key: "EA", cookies: [] }, ext)).code, 400, "a store the app did not ask for is refused");
   const steam = await post(job.port, "cookies", { key: "Steam", cookies: [{ name: "steamLoginSecure", value: "v", domain: "store.steampowered.com", hostOnly: true, path: "/", secure: true }] }, ext);
-  assert.equal(steam.body.ok, false); assert.deepEqual(r.fellBack, ["Steam"], "Steam still not signed in: the app's own window opens for it");
+  assert.equal(steam.body.ok, false); assert.deepEqual(r.fellBack, [], "Steam still not signed in: no app window opens by itself");
+  assert.ok(r.told.some(e => e.step === "not-in" && e.key === "Steam"), "the page is told"); assert.deepEqual(r.cs.missed(), ["Steam"], "and the next Start sends Steam to the app's window");
   assert.equal(fs.existsSync(path.join(tmp, "handoff.json")), false, "all stores answered: the run ends and its file is gone");
   assert.equal((await post(job.port, "hello", {}, ext)).code, 403, "an ended run takes nothing more");
   r.cs.stop();
@@ -63,7 +65,8 @@ const post = (port, what, body, headers = {}) => new Promise((resolve, reject) =
   const r = setup(); const real = global.setTimeout;
   global.setTimeout = (f, ms) => real(f, ms === 30000 ? 20 : ms);
   try { await r.cs.start(["GOG", "EA"]); await new Promise(res => real(res, 80)); } finally { global.setTimeout = real; }
-  assert.deepEqual(r.fellBack, ["GOG", "EA"]); assert.ok(r.told.some(e => e.step === "no-connector"));
+  assert.deepEqual(r.fellBack, [], "no app windows by themselves"); assert.ok(r.told.some(e => e.step === "no-connector"));
+  assert.deepEqual(r.cs.missed().sort(), ["EA", "GOG"]);
   r.cs.stop();
 }
 fs.rmSync(tmp, { recursive: true, force: true });

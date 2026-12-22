@@ -22,6 +22,7 @@ function pushed(m) {
   if (m && m.fgr === "status") return { kind: "status", status: m.status };
   if (m && m.fgr === "library") return { kind: "library", library: m.library };
   if (m && m.fgr === "opened" && Array.isArray(m.ids)) return { kind: "opened", ids: m.ids.map(String).slice(0, 60) };
+  if (m && m.fgr === "chrome" && typeof m.step === "string") return { kind: "chrome", step: m.step.slice(0, 20), key: typeof m.key === "string" ? m.key.slice(0, 40) : "", keys: Array.isArray(m.keys) ? m.keys.filter(k => typeof k === "string").slice(0, 20).map(k => k.slice(0, 40)) : [] };
   return null;
 }
 
