@@ -1,14 +1,14 @@
 // Autopilot (desktop/autopilot.js) and its store steps (desktop/claimers.js), run against stand-ins.
 // What the user would notice: it is off until switched on with the store's rule agreed, never touches Steam, claims each
 // new game once, calls a game "looted" only when the store's library lists it, hands captchas and odd pages to the user,
-// and the daily catch-up runs once a day at 20:43.
+// and the daily catch-up runs once a day, late if the PC was off at its time.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 const require = createRequire(import.meta.url);
-const { createAutopilot, plan, nextDaily } = require("../desktop/autopilot.js");
+const { createAutopilot, plan } = require("../desktop/autopilot.js");
 const claimers = require("../desktop/claimers.js");
 const { claimable, ownedIn } = await import("../extension/claims.js");
 
@@ -109,13 +109,29 @@ const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || 
   assert.equal(calls.length, 0); assert.equal(r.items.length, 0);
 }
 
-/* plan(): ended, demo and old offers are left out; nextDaily is 20:43 local. */
+/* plan(): ended, demo and old offers are left out. */
 {
   const offers = [offer("a", "Epic Games", "A"), offer("b", "Epic Games", "B", { to: new Date(T0 - 1).toISOString() }), offer("c", "Epic Games", "C Demo"), offer("d", "Epic Games", "D", { platform: "Android" })];
   const p = plan({ offers, now: T0, library: {}, on: { "Epic Games": true, Steam: true }, tried: {}, claimable: (o, n) => claimable(o, n), ownedIn });
   assert.deepEqual(p.map(x => x.id), ["a"]);
-  const n = new Date(nextDaily(T0)); assert.equal(n.getHours(), 20); assert.equal(n.getMinutes(), 43); assert.ok(n.getTime() > T0);
-  const late = Date.parse("2026-12-21T21:00:00"); assert.equal(new Date(nextDaily(late)).getDate(), 22);
+}
+
+/* The daily catch-up: once a day, at once when the PC was off at its time, and not right after switching on. */
+{
+  const real = [globalThis.setTimeout, globalThis.clearTimeout]; let wait = null, fn = null, clock = Date.parse("2026-12-22T10:00:00Z");
+  globalThis.setTimeout = (f, ms) => { fn = f; wait = ms; return {}; }; globalThis.clearTimeout = () => {};
+  try {
+    const file = tmp(), opts = { file, offers: async () => [], library: async () => ({}), readLibraries: async () => ({}), claimable, ownedIn, steps: {}, now: () => clock };
+    const a = createAutopilot(opts); a.set("Epic Games", true, true); a.schedule();
+    assert.equal(wait, 36e5, "just switched on: nothing was missed");
+    assert.equal(new Date(a.state().next).toISOString(), "2026-12-22T19:30:00.000Z");
+    clock = Date.parse("2026-12-22T19:31:00Z"); a.schedule(); assert.equal(wait, 2 * 60000, "due");
+    await a.run("daily"); a.schedule(); assert.equal(wait, 36e5, "done for today"); a.stop();
+    clock = Date.parse("2026-12-24T06:00:00Z"); const b = createAutopilot(opts); b.schedule();
+    assert.equal(wait, 2 * 60000, "the PC was off at the last one: catch up now"); b.stop();
+    fs.writeFileSync(file, JSON.stringify({ on: { GOG: true }, lastDaily: "2026-12-23", runs: [{ at: Date.parse("2026-12-23T19:40:00Z"), why: "daily", items: [] }] }));
+    const c = createAutopilot(opts); c.schedule(); assert.equal(wait, 36e5, "settings from an older version count their last report"); c.stop();
+  } finally { [globalThis.setTimeout, globalThis.clearTimeout] = real; }
 }
 
 /* The settings survive a restart, and a broken file is kept aside. */
