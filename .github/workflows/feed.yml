@@ -2,6 +2,10 @@ name: Refresh free games feed
 on:
   schedule:
     - cron: "17 */3 * * *"   # every three hours
+    # The US stores change their free games in the Pacific morning: Epic at 8:00, Xbox at 9:00, Steam around 10:00, Prime at
+    # 11:00. Look twice an hour then. GitHub skips or delays many scheduled runs, so more chances also mean fewer long gaps.
+    - cron: "9,39 8-11 * * *"
+      timezone: "America/Los_Angeles"
   workflow_dispatch:
 permissions:
   contents: write

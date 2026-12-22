@@ -19,10 +19,10 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 |---|---|
 | Free-games list | Built by GitHub Actions every few hours from Epic, GamerPower, LootScraper, GOG, Xbox Wire and the PlayStation Blog. Fails loudly if a source goes quiet for a day |
 | Windows app | Installer from GitHub Releases, updates itself. Cinema look, Spot / Loot / Win menu, Simple and Detailed views, hover trailers |
-| Background mode | Starts with Windows straight into the tray (switch in the tray menu). Looks at the free-games list every hour and right after the PC wakes; autopilot, store checks and save backups run from there with no window open |
+| Background mode | Starts with Windows straight into the tray (switch in the tray menu). Looks at the free-games list every hour, right after the PC wakes, and when Epic changes its free games (8:00 US Pacific, asked from Epic directly); autopilot, store checks and save backups run from there with no window open |
 | Store sign-in and libraries | Inside the app: a SpotLootWin window per store, libraries read in the background (Steam, GOG, Epic, itch.io, IndieGala, Stove and more) |
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
-| Autopilot | Epic and GOG, off until switched on. Runs when a new game is spotted and once a day at 20:43, then writes the loot report. Captchas come back as "Needs you" |
+| Autopilot | Epic and GOG, off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
 | Chrome Connector | Same store checks for people using SpotLootWin in Chrome instead of the app |
 | Android app | In review: alerts and one-tap claiming on the phone, same account as the PC through your own Google Drive |
 
