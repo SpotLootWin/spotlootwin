@@ -58,6 +58,11 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.keyboard.press("1"); await page.waitForTimeout(300);
   check(await page.$$eval("#live .card", l => l.length) > 0, `${scheme}: free games are listed`);
   await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
+  await page.keyboard.press("Control+k"); await page.waitForTimeout(150);
+  check(await page.$eval("#kveil", e => !e.hidden), `${scheme}: Ctrl K opens the search`);
+  await page.keyboard.type("my lib"); await page.keyboard.press("Enter"); await page.waitForTimeout(250);
+  check(await page.evaluate(() => ui.tab === "play" && $("kveil").hidden), `${scheme}: Ctrl K search goes to a section`);
+  await page.keyboard.press("1"); await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
   check(await page.$eval("#run", e => !e.hidden && /Loot run/.test(e.textContent)), `${scheme}: the loot run opens`);
   { const t1 = await page.$eval(".onetap h3", e => e.textContent).catch(() => "");
     check(!!t1, `${scheme}: the one-tap queue shows a game`);
