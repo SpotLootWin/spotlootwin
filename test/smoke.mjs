@@ -212,6 +212,8 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(drop.after.every(n => n === 0) && drop.shown === 0, "app: a store you don't use leaves the loot run and the lists (" + drop.before + " to " + drop.after + ")");
   check(/4 hidden/.test(drop.foot), "app: the side list says how many stores are hidden");
   check(JSON.stringify(drop.ap) === '[["Epic Games",false,null]]' || JSON.stringify(drop.ap) === '[["Epic Games",false]]', "app: hiding a store switches its autopilot off (" + JSON.stringify(drop.ap) + ")");
+  const recap = await page.evaluate(() => { marks.claimed["t-recap"] = { t: "Recap Quest", s: "GOG", p: 20, c: "€", at: Date.now() }; ui.tab = "stats"; render(); const r = recapData(Date.now()); return { card: !!document.querySelector("#stats .recap"), line: recapLine(r), png: recapPng(Date.now()).width }; });
+  check(recap.card && /Recap Quest/.test(recap.line) && recap.png === 1200, `app: the year recap shows, copies and draws (${JSON.stringify(recap).slice(0, 160)})`);
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
