@@ -12,7 +12,7 @@
   "scripts": {
     "prepare-files": "node copy-app.mjs",
     "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs && node ../test/app-account.mjs && node ../test/app-linux-mac.mjs",
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-spotted.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs && node ../test/app-account.mjs && node ../test/app-linux-mac.mjs",
     "dist:linux": "node copy-app.mjs && electron-builder --linux AppImage --publish never",
     "dist:mac": "node copy-app.mjs && electron-builder --mac dmg --publish never"
   },
@@ -42,6 +42,7 @@
       "claimers.js",
       "saves.js",
       "diagnostics.js",
+      "spotted.js",
       "passwords.js",
       "signin-preload.js",
       "chrome-signin.js",

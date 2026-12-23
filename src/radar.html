@@ -1331,7 +1331,7 @@ try{ extStatus=JSON.parse(localStorage.getItem("fgr-ext")||"{}")||{}; }catch(e){
 const isOffPlat=p=>!!(p.stores||[]).length&&p.stores.every(x=>marks.off[x]);
 /* "I don't use this store": out of every list, sign-in and loot run. Its autopilot goes off too, or the app would keep looting there. */
 function setStoresOff(list,off){ for(const x of list){ if(off) marks.off[x]=true; else delete marks.off[x]; }
-  saveMarks(); if(ext) extAsk("status",{keys:usedStores()});
+  saveMarks(); deskOff(); if(ext) extAsk("status",{keys:usedStores()});
   if(off&&auto) for(const x of list) if((auto.on||{})[x]) window.slwDesktop.autopilot.set(x,false).then(r=>{ if(r&&r.state){ auto=r.state; render(); } }).catch(()=>toast("Could not turn off autopilot for "+x+". Turn it off in the loot run")); }
 const usedStores=()=>[...new Set(platforms.flatMap(p=>p.stores||[]))].filter(x=>!marks.off[x]);
 const extAsk=(ask,extra)=>window.postMessage(Object.assign({fgrApp:true,ask},extra||{}),location.origin);
@@ -1436,13 +1436,16 @@ function lootedStamp(titles){ if(!titles.length) return; const el=document.creat
   el.innerHTML=`<b>LOOTED</b><span>${esc(titles.slice(0,2).join(", "))}${titles.length>2?" +"+(titles.length-2):""}</span>`; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
 function checkLooted(now){ try{ const ids=collectTargets(now,true).filter(o=>owned(o)).map(o=>o.id); if(lootSeen===null){ lootSeen=new Set(ids); return; }
   const fresh=ids.filter(id=>!lootSeen.has(id)); fresh.forEach(id=>lootSeen.add(id)); const mine=fresh.filter(id=>opened[id]); if(mine.length) lootedStamp(mine.map(id=>(offers.find(o=>o.id===id)||{}).title||"").filter(Boolean)); }catch(e){} }
-let auto=null, apAsk="", apBusy=false, lootHereOn=true;
+let auto=null, apAsk="", apBusy=false, lootHereOn=true, freeNowOn=true;
+/* The app's "Free now" notifications skip the stores hidden here. */
+function deskOff(){ if(DESK&&window.slwDesktop.prefs) window.slwDesktop.prefs({off:Object.keys(marks.off).filter(k=>marks.off[k])}).catch(()=>{}); }
 if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
   window.slwDesktop.autopilot.onState(st=>{ const was=auto&&auto.runs&&auto.runs[0]&&auto.runs[0].at; auto=st;
     const r=st.runs&&st.runs[0]; if(r&&r.at!==was&&r.items&&r.items.some(x=>x.r==="looted")) toast("Looted: "+r.items.filter(x=>x.r==="looted").map(x=>x.t).slice(0,3).join(", "));
     if(r&&r.items&&r.items.some(x=>x.r==="looted")){ extAsk("library",{keys:[...new Set(r.items.map(x=>x.s))]}); } render(); });
-  window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; render(); } }).catch(()=>{});
+  window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; freeNowOn=p.freeNow!==false; render(); } }).catch(()=>{});
+  deskOff();
   window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
   window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } });
 }catch(e){} }
@@ -1469,7 +1472,7 @@ function apBlock(now){
   return `<div class="apbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Autopilot</h3><span class="meta">${auto.running?"Looting now…":anyOn&&auto.next?"Next daily catch-up "+esc(hhmm(auto.next)):"Off: every store is one tap"}</span></div>
     <p class="meta">Where you switch it on, SpotLootWin claims new free games for you and checks your library to confirm them. Anything only you can do, like a captcha, comes back here as “Needs you”.</p>
     <div class="row">${chips}</div>${ask}
-    <div class="row">${anyOn?`<button class="btn slim" data-act="ap-run"${auto.running||apBusy?" disabled":""}>Loot now</button>`:""}<button class="chip" data-act="loot-here" aria-pressed="${lootHereOn}" title="Store pages open in a SpotLootWin window that is already signed in to the store">Open store pages in SpotLootWin</button></div>
+    <div class="row">${anyOn?`<button class="btn slim" data-act="ap-run"${auto.running||apBusy?" disabled":""}>Loot now</button>`:""}<button class="chip" data-act="loot-here" aria-pressed="${lootHereOn}" title="Store pages open in a SpotLootWin window that is already signed in to the store">Open store pages in SpotLootWin</button><button class="chip" data-act="free-now" aria-pressed="${freeNowOn}" title="A Windows notification when a game goes free in a store where autopilot is off">Tell me when a game goes free</button></div>
     ${report}</div>`;
 }
 async function deskUpdate(){ if(deskBusy) return; deskBusy=true; render();
@@ -2662,6 +2665,7 @@ async function appAct(a,d){
   if(a==="ap-agree"&&auto){ const r=await window.slwDesktop.autopilot.set(d.v,true,true); apAsk=""; if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+d.v+". It looks for new free games now"); window.slwDesktop.autopilot.run(); } render(); return; }
   if(a==="ap-cancel"){ apAsk=""; render(); return; }
   if(a==="ap-run"&&auto){ apBusy=true; render(); try{ await window.slwDesktop.autopilot.run(); }catch(e){} apBusy=false; render(); return; }
+  if(a==="free-now"){ try{ const p=await window.slwDesktop.prefs({freeNow:!freeNowOn}); if(p) freeNowOn=p.freeNow!==false; }catch(e){} toast(freeNowOn?"You'll get a notification when a game goes free in a store without autopilot":"No more notifications for new free games"); render(); return; }
   if(a==="loot-here"){ try{ const p=await window.slwDesktop.prefs({lootHere:!lootHereOn}); if(p) lootHereOn=p.lootHere!==false; }catch(e){} toast(lootHereOn?"Store pages open in a SpotLootWin window, signed in to the store":"Store pages open in your own browser"); render(); return; }
   if(a==="hub-close"){ closeHub(); return; }
   if(a.startsWith("obs-")){ await obsAct(a); return; }

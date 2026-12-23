@@ -16,6 +16,7 @@ const { createAutopilot } = require("./autopilot.js");
 const claimers = require("./claimers.js");
 const { createSaves } = require("./saves.js");
 const diagnostics = require("./diagnostics.js");
+const { createSpotted } = require("./spotted.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
@@ -105,7 +106,21 @@ async function refreshLists() {
   const r = await refreshFiles();
   // Something new on the list: autopilot looks at once (it does nothing for stores where it is off).
   if (r.changed && autopilot) autopilot.run("spotted").catch(() => {});
+  if (r.changed) tellFresh().catch(() => {});
   return r;
+}
+/* "Free now": a Windows notification for a new free game in a store where autopilot is off (spotted.js). */
+let spotted = null;
+async function tellFresh() {
+  if (getPrefs().freeNow === false) return;
+  if (!spotted) spotted = createSpotted({ file: path.join(app.getPath("userData"), "spotted.json") });
+  const claims = await import(require("node:url").pathToFileURL(path.join(bundled(), "extension", "claims.js")).href);
+  let offers = []; try { offers = JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return; }
+  let library = {}; try { library = stores ? ((await stores.storage.local.get("library")).library) || {} : {}; } catch (e) {}
+  const a = autopilot ? autopilot.state() : {}, auto = a.pauseUntil ? [] : Object.keys(a.on || {}).filter(k => a.on[k] && !(a.paused || {})[k]);
+  const list = spotted.fresh(offers, { claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn, library, off: getPrefs().off || [], auto });
+  const w = spotted.words(list);
+  if (w) notice(w.title, w.body, () => { if (w.url && lootHere() && STORE_PAGE.test(w.url)) openLoot(w.url); else tellPage("app:open", { view: "run" }); });
 }
 /* Epic's own public file, asked directly: the list on GitHub can be hours behind it. When Epic does not answer, what it
    said last still counts, so a game found here does not vanish until the list on GitHub has it too. */
@@ -224,7 +239,10 @@ function appIpc() {
   ipcMain.handle("app:prefs", (e, p) => {
     if (!fromApp(e)) return null;
     if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
-    return { lootHere: lootHere() };
+    if (p && typeof p.freeNow === "boolean") setPrefs({ freeNow: p.freeNow });
+    // The stores the person hid in the page: no "Free now" for them.
+    if (p && Array.isArray(p.off)) setPrefs({ off: p.off.filter(x => typeof x === "string").slice(0, 60) });
+    return { lootHere: lootHere(), freeNow: getPrefs().freeNow !== false };
   });
   ipcMain.handle("app:diagnostics", e => {
     if (!fromApp(e)) return null;
