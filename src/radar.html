@@ -147,6 +147,9 @@ input[type=search]{flex:1 1 240px}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 @media (max-width:700px){ .kbtn kbd{display:none} }
+/* Simple view, My library: four picks, shelves and stores, one action per game. */
+html[data-view=simple] #pnext .nx-more,html[data-view=simple] #pnext .tasterow,html[data-view=simple] .pside-smart,html[data-view=simple] .pside-size,html[data-view=simple] .pside-more,
+html[data-view=simple] #pfilters>:not(#pside):not(#pcount),html[data-view=simple] #pcpanel,html[data-view=simple] #addbay,html[data-view=simple] #pgrid .stsel,html[data-view=simple] #pgrid .lico{display:none!important}
 /* Simple view, live drops: one button per card, store and price only. */
 html[data-view=simple] #live .cact [data-got]:not([aria-pressed="true"]){display:none}
 html[data-view=simple] #live .cbody .cgen,html[data-view=simple] #live .tag.tier,html[data-view=simple] #askbay,html[data-view=simple] .pagefoot{display:none!important}
@@ -735,7 +738,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
     </div>
     <div class="row" id="playsrow" hidden></div>
     <div class="run" id="pcpanel"></div><input type="file" id="pcfile" accept="application/json,.json" hidden>
-    <div class="run">
+    <div class="run" id="addbay">
       <h2>Add a game you already own</h2>
       <p>Put any game on the launcher, from any store. A Steam page address is enough for Steam games. For other stores, paste a launch link if you have one (a desktop shortcut's address works) and Play will start the game directly.</p>
       <form class="row" id="addform"><input type="text" id="addt" placeholder="Game title" aria-label="Game title" required maxlength="120" style="flex:2 1 180px">
@@ -2408,17 +2411,17 @@ function renderPlay(now){
     const btn=(attrs,label,n,pressed)=>`<button class="pside-i" ${attrs} aria-pressed="${pressed}"><span>${esc(label)}</span>${n===""?"":`<span class="c">${n}</span>`}</button>`;
     const h=`<div class="pside-h">Shelves</div>`
       +[["all","All games",all.length],["@playing","Playing now",all.filter(playing).length],...names.map(n=>[n,n,all.filter(g=>onShelf(g,n)).length])].map(([v,t,n])=>btn(`data-shelf="${esc(v)}"`,t,n,ui.shelf===v)).join("")
-      +`<div class="pside-h">Smart shelves</div>`
+      +`<div class="pside-smart"><div class="pside-h">Smart shelves</div>`
       +(pn.length?pn.map(n=>`<div class="pside-row">${btn(`data-act="preset" data-v="${esc(n)}"`,n,"",on(presets[n]))}<button class="pside-x" data-act="delpreset" data-v="${esc(n)}" aria-label="Delete smart shelf ${esc(n)}">×</button></div>`).join(""):`<p class="meta pside-p">Set the filters, then save them here. The shelf keeps itself up to date.</p>`)
-      +`<form id="psideform" class="pside-form"><input type="text" id="psidename" placeholder="+ New shelf from these filters" aria-label="Name for a smart shelf from the filters you have set now" maxlength="30"></form>`
+      +`<form id="psideform" class="pside-form"><input type="text" id="psidename" placeholder="+ New shelf from these filters" aria-label="Name for a smart shelf from the filters you have set now" maxlength="30"></form></div>`
       +(stores.length>1?`<div class="pside-h">Stores</div>`+btn(`data-act="pside-store" data-v="all"`,"Every store",all.length,ui.pstore==="all")+stores.map(st=>btn(`data-act="pside-store" data-v="${esc(st)}"`,st,all.filter(g=>inStore(g,st)).length,ui.pstore===st)).join(""):"")
-      +(grp.length?`<div class="pside-h">Size</div><div class="pside-chips">`+[["all","Any",""],...grp].map(([v,t,n])=>`<button class="chip" data-act="pside-group" data-v="${v}" aria-pressed="${ui.pgroup===v}">${t}${n?`<span class="c">${n}</span>`:""}</button>`).join("")+`</div>`:"")
-      +`<div class="pside-h">More filters</div>`;
+      +(grp.length?`<div class="pside-size"><div class="pside-h">Size</div><div class="pside-chips">`+[["all","Any",""],...grp].map(([v,t,n])=>`<button class="chip" data-act="pside-group" data-v="${v}" aria-pressed="${ui.pgroup===v}">${t}${n?`<span class="c">${n}</span>`:""}</button>`).join("")+`</div></div>`:"")
+      +`<div class="pside-h pside-more">More filters</div>`;
     const ps=$("pside"); if(ps&&document.activeElement!==$("psidename")&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   $("pnext").innerHTML=`<div class="row" style="justify-content:space-between"><h2>What to play next</h2>${ui.next?`<div class="row"><button class="btn ghost slim" data-act="next-shuffle">Shuffle</button><button class="btn ghost slim" data-act="next-close">Close</button></div>`:""}</div>
-    <div class="row">${NEXT.map(([v,t])=>`<button class="chip" data-next="${v}" aria-pressed="${ui.next===v}">${t}</button>`).join("")}</div>`
+    <div class="row">${NEXT.map(([v,t])=>`<button class="chip${["foryou","any","new","quick"].includes(v)?"":" nx-more"}" data-next="${v}" aria-pressed="${ui.next===v}">${t}</button>`).join("")}</div>`
     +(ui.next?(pk=>pk.length?`<div class="grid">${pk.map(x=>lcard(x.g,now)).join("")}</div><p class="foot" style="margin:6px 0 0">${pk.map(x=>`<b>${esc(x.g.t)}</b>: ${esc([x.why,whyOf(x.g,x.f)].filter(Boolean).join(" · ")||"from your library")}`).join(" &nbsp;·&nbsp; ")}</p>`:`<div class="banner">${ui.next==="foryou"&&!tasteProfile().any?"Choose your favourite genres below, or mark a few games as favourite, and SpotLootWin suggests games for you":"Nothing in your library fits that yet"}${Object.keys(extLib).length?"":". Add the Connector (Platforms tab) so your store libraries and their genres are known"}.</div>`)(pickNext(ui.next,ui.nseed,ui.next==="foryou"?6:3)):"")
-    +`<div class="row"><span class="lbl">My favourite genres</span>${taste.genres.length?taste.genres.map((g,i)=>`<span class="chip" style="cursor:default"><b>${i+1}</b>&nbsp;${esc(g)}</span>`).join(""):`<span class="meta">none chosen yet</span>`}<button class="chip" data-act="taste-edit" aria-pressed="${tasteEdit}">${tasteEdit?"Done":taste.genres.length?"Change":"Choose"}</button></div>`
+    +`<div class="row tasterow"><span class="lbl">My favourite genres</span>${taste.genres.length?taste.genres.map((g,i)=>`<span class="chip" style="cursor:default"><b>${i+1}</b>&nbsp;${esc(g)}</span>`).join(""):`<span class="meta">none chosen yet</span>`}<button class="chip" data-act="taste-edit" aria-pressed="${tasteEdit}">${tasteEdit?"Done":taste.genres.length?"Change":"Choose"}</button></div>`
     +(tasteEdit?`<div class="row"><span class="meta" style="flex-basis:100%">Press the genres you like, most important first. Press one again to take it off. Up to 12.</span>${[...new Set([...taste.genres,...genres.map(x=>x[0])])].slice(0,60).map(g=>{ const i=taste.genres.indexOf(g); return `<button class="chip" data-act="taste-genre" data-v="${esc(g)}" aria-pressed="${i>=0}">${i>=0?`<b>${i+1}</b>&nbsp;`:""}${esc(g)}</button>`; }).join("")}</div>`:"");
   $("pstore").value=ui.pstore; $("pshow").value=ui.pshow; $("ptype").value=ui.ptype; $("psort").value=ui.psort; $("padult").setAttribute("aria-pressed",!!ui.adult); $("padult").textContent=ui.adult?"18+ shown · lock again":"18+ hidden · unlock";
   const kindOf=g=>g.o?(g.o.kind==="loot"?"dlc":"game"):(g.kind||"game"), pic=g=>{ const o=g.o||g; return !!(o.img||o.imgL); };
