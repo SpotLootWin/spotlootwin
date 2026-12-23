@@ -19,6 +19,26 @@ No account, no server, no AI needed: it is a static site plus one scheduled job.
 
 Without the Connector (or the app) SpotLootWin still lists free games and deals, but it cannot confirm what you own or read your libraries. Without the helper it cannot start installed games, scan the PC or show clips.
 
+## Linux, Steam Deck and Mac
+
+The same app, from the same [Releases](https://github.com/SpotLootWin/spotlootwin/releases) page. It finds the games you
+have installed through Steam, Heroic, Lutris and itch.io (on a Mac: Steam, Epic, GOG, Heroic and itch.io) and games
+installed on their own, checks your stores and has the same autopilot switches as on Windows.
+
+**Linux.** Download `SpotLootWin-x86_64.AppImage` (`arm64` for ARM machines), make it runnable (right-click →
+Properties → Permissions, or `chmod +x`), and open it. Keep it somewhere it can stay: it adds itself to the menu, starts
+with your desktop session (switch in the tray menu, under Settings) and updates itself.
+
+**Steam Deck.** In Desktop Mode, do the same as on Linux. Then right-click the SpotLootWin icon in the tray →
+Settings → **Add SpotLootWin to Steam**. From Game Mode it opens full screen, ready for the controller.
+
+**Mac.** Download the `Mac` file (`arm64` for Apple chips, `x64` for Intel), open it and drag SpotLootWin to
+Applications. The app has no paid Apple certificate, so the first time macOS refuses to open it: go to System Settings →
+Privacy & Security, scroll down and press **Open Anyway**. For the same reason it cannot replace itself: Update tells you
+when a new version is out and opens its page.
+
+Remembering store passwords (with Windows Hello) is for Windows only.
+
 ## Updating
 
 **Automatic (set up once).** Double-click **Set up automatic updates.bat** in the SpotLootWin folder.
@@ -48,6 +68,7 @@ SpotLootWin reads one folder only, "SpotLootWin Clips" inside your Videos folder
 | `feed.json` | The list of offers the app reads. Rebuilt automatically. |
 | `feed.xml`, `free-games.ics` | The same list as an RSS feed and as a calendar people can subscribe to. |
 | `scripts/build-feed.mjs` | Collects offers from the Epic Games Store promotions file and the GamerPower API, then adds covers, trailers, genres and reviews from the Steam store. No dependencies. |
+| `free-now.json`, `tv/`, `scripts/mcp.mjs` | What is free right now for other programs, the TV screen, and the connection for AI assistants: [CONNECT.md](CONNECT.md). |
 | `scripts/build-app.mjs` | Rebuilds `index.html` from `src/radar.html` (the page shared with the Claude version). |
 | `data/curated.json` | Hand-kept offers with no machine-readable source: PlayStation Plus monthly games and Xbox Free Play Days. Edit it on GitHub; the next feed run picks it up. |
 | `data/static.json` | Hand-kept lists: platforms, device/streaming routes, upcoming big releases. |
@@ -59,7 +80,7 @@ SpotLootWin reads one folder only, "SpotLootWin Clips" inside your Videos folder
 Unzip the folder and double-click **Try it on this PC.bat**. It serves the folder at `http://localhost:8765/`
 with Windows' built-in PowerShell and opens it in your browser; the Install button works from there. The game
 list is the snapshot in `feed.json` until the app is online (or you run `node scripts/build-feed.mjs`).
-On macOS or Linux: `python3 -m http.server 8765` in this folder.
+On macOS or Linux use the app above, or `python3 -m http.server 8765` in this folder.
 
 ## Put it online (about five minutes, free)
 

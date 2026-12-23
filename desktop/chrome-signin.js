@@ -25,7 +25,9 @@ const NO_WORD = 30000;
 const SAME_SITE = new Set(["unspecified", "no_restriction", "lax", "strict"]);
 
 /* Where Chrome is, to open the page in it. */
-function chromePath(env = process.env, exists = fs.existsSync) {
+function chromePath(env = process.env, exists = fs.existsSync, platform = process.platform) {
+  if (platform === "darwin") return ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", path.join(env.HOME || "/", "Applications/Google Chrome.app/Contents/MacOS/Google Chrome")].find(p => exists(p)) || "";
+  if (platform !== "win32") return ["/opt/google/chrome/chrome", "/usr/bin/google-chrome-stable", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(p => exists(p)) || "";
   for (const r of [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA].filter(Boolean)) {
     const p = path.join(r, "Google", "Chrome", "Application", "chrome.exe"); if (exists(p)) return p;
   }

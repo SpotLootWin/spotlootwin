@@ -24,7 +24,7 @@ function report(o) {
   const lines = [];
   const add = (k, v) => lines.push(k + ": " + v);
   add("App", "SpotLootWin " + (o.version || "?") + (o.packaged === false ? " (not installed)" : ""));
-  add("Windows", [o.platform, o.release, o.arch].filter(Boolean).join(" "));
+  add("System", [o.platform, o.release, o.arch].filter(Boolean).join(" "));
   add("Running for", Math.round((o.uptimeS || 0) / 60) + " min");
   const u = o.update || {};
   add("Updates", (u.state || "idle") + (u.version ? " " + u.version : "") + (u.msg ? " · " + u.msg : ""));

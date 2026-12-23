@@ -20,7 +20,7 @@ assert.equal(toElectron({ name: "x", value: "v", domain: "www.gog.com", hostOnly
 assert.equal(toElectron({ name: "x", value: "v", domain: "evilgog.com" }, ["gog.com"]), null, "a look-alike site is refused");
 assert.equal(toElectron({ name: "x", value: "v", domain: ".google.com" }, ["gog.com"]), null, "another site is refused");
 assert.equal(toElectron({ name: "a b", value: "v", domain: "gog.com" }, ["gog.com"]), null);
-assert.equal(chromePath({ LOCALAPPDATA: "L" }, p => p.startsWith("L")), path.join("L", "Google", "Chrome", "Application", "chrome.exe"));
+assert.equal(chromePath({ LOCALAPPDATA: "L" }, p => p.startsWith("L"), "win32"), path.join("L", "Google", "Chrome", "Application", "chrome.exe"));
 
 /* a run */
 function setup(opts = {}) {
