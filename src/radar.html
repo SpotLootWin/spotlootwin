@@ -154,6 +154,8 @@ html[data-view=simple] #pfilters>:not(#pside):not(#pcount),html[data-view=simple
 .runlistbtn{display:none;align-self:flex-start}
 html[data-view=simple] .runlistbtn{display:inline}
 html[data-view=simple] #run:not(.listopen) :is(.runlist,details.rdone,.row:has(>.lbl),.rbar+p){display:none!important}
+/* Simple view, game page: the journey row already sets the status; the facts box repeats the stats row. */
+html[data-view=simple] .gp-facts{display:none!important}
 /* First run: the view choice comes first. */
 .wview{gap:10px;align-items:stretch;margin:4px 0 12px}.wview .lbl{flex-basis:100%}
 .wpick{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:220px;flex:0 1 300px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);cursor:pointer;font:600 16px var(--body)}
