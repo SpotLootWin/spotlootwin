@@ -28,7 +28,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Shared core tests (feed, alerts, account sync)
         run: ./gradlew --no-daemon :core:test
+      - name: Test-build signing key (from the repository's secrets, when set)
+        env:
+          KEY: ${{ secrets.ANDROID_TEST_KEYSTORE }}
+        run: |
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/test.jks"; echo "SLW_KEYSTORE=$RUNNER_TEMP/test.jks" >> "$GITHUB_ENV"; echo "signed with the fixed test key"
+          else echo "no ANDROID_TEST_KEYSTORE secret: signed with a random debug key"; fi
       - name: Build the app
+        env:
+          SLW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
       # A test build anyone with access can put on a phone: kept on a DRAFT release named "Android test build", which
       # only the repository's maintainers see. A draft is never published, makes no tag, and the Windows app's
