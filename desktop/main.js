@@ -19,6 +19,8 @@ const diagnostics = require("./diagnostics.js");
 const passwords = require("./passwords.js");
 const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
+const os = require("node:os");
+const { createAccount } = require("./account-sync.js");
 const { createReleaseWatch } = require("./release-times.js");
 const digest = require("./digest.js");
 
@@ -122,6 +124,25 @@ async function refreshFiles() {
     } catch (e) { /* offline or not public yet: keep the list we have */ }
   }
   return { ok: ok > 0, changed };
+}
+
+/* Only the app's own page, in the app's own window, may ask the main process things. */
+const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
+
+/* One account for the PC and the phone (account-sync.js): the shared file in the user's own Google Drive app folder.
+   The Google client of the project's "Desktop app" OAuth client sits in google-oauth.json; without it the page says
+   sign-in is not set up in this build. The refresh token is encrypted by Windows (safeStorage) before it is saved. */
+function startAccount() {
+  let client = null;
+  try { client = JSON.parse(fs.readFileSync(path.join(__dirname, "google-oauth.json"), "utf8")); } catch (e) { /* not set up */ }
+  const { safeStorage } = electron, enc = safeStorage.isEncryptionAvailable();
+  const account = createAccount({
+    dir: app.getPath("userData"), client, deviceName: os.hostname() || "PC",
+    open: url => shell.openExternal(url),
+    protect: s => enc ? safeStorage.encryptString(s).toString("base64") : s,
+    unprotect: s => enc ? safeStorage.decryptString(Buffer.from(s, "base64")) : s,
+  });
+  ipcMain.handle("account:ask", (e, m) => fromApp(e) && !SMOKE ? account.ask(m) : null);
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
@@ -480,6 +501,7 @@ else {
       syncFiles();
       await startHelper();
       await startStores();
+      startAccount();
       appIpc();
       await createWindow();
       shownAt = Date.now();

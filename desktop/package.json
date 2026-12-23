@@ -11,7 +11,7 @@
   "scripts": {
     "prepare-files": "node copy-app.mjs",
     "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs"
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs && node ../test/app-account.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -42,6 +42,8 @@
       "passwords.js",
       "signin-preload.js",
       "chrome-signin.js",
+      "account-sync.js",
+      "google-oauth.json",
       "package.json"
     ],
     "extraResources": [

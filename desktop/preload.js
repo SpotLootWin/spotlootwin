@@ -17,6 +17,23 @@ function clean(d) {
   return JSON.parse(JSON.stringify({ fgr: ask, items: run, titles: ask === "art" && Array.isArray(titles) ? titles.filter(x => typeof x === "string").slice(0, 80).map(x => x.slice(0, 120)) : undefined, keys, key, force, id, ids: Array.isArray(ids) ? ids.filter(x => /^\d{1,10}$/.test(String(x))).slice(0, 12).map(String) : undefined, title: typeof title === "string" ? title.slice(0, 200) : "", steam: /^\d{1,10}$/.test(String(steam || "")) ? String(steam) : "" }));
 }
 
+/* The shared account (account-sync.js): the page sends its looted games and switched-off stores, and gets the merged
+   ones back. Only plain, size-capped data gets through. */
+const ACCOUNT_OPS = ["status", "sync", "signin", "signout"];
+function cleanAccount(d) {
+  if (!d || d.fgrApp !== true || d.ask !== "account" || !ACCOUNT_OPS.includes(d.op)) return null;
+  const s = (v, n) => String(v == null ? "" : v).slice(0, n);
+  const page = d.page && typeof d.page === "object" ? (() => {
+    const claimed = {};
+    for (const [id, m] of Object.entries(d.page.claimed || {}).slice(0, 5000)) if (m && typeof m === "object") claimed[s(id, 200)] = { t: s(m.t, 200), s: s(m.s, 60), p: Number(m.p) || 0, c: s(m.c || "€", 4), at: Number(m.at) || 0 };
+    const off = {};
+    for (const [k, v] of Object.entries(d.page.off || {}).slice(0, 200)) if (v === true) off[s(k, 60)] = true;
+    const owned = Array.isArray(d.page.owned) ? d.page.owned.filter(x => typeof x === "string").slice(0, 5000).map(x => x.slice(0, 200)) : [];
+    return { claimed, off, owned };
+  })() : undefined;
+  return { op: d.op, page };
+}
+
 /* What the page gets for a message the store checks push by themselves (status, library, games opened). */
 function pushed(m) {
   if (m && m.fgr === "status") return { kind: "status", status: m.status };
@@ -31,6 +48,8 @@ function attach(win) {
   const post = data => win.postMessage({ fgrExt: true, ...data }, win.location.origin);
   win.addEventListener("message", e => {
     if (e.source !== win || e.origin !== win.location.origin) return;
+    const a = cleanAccount(e.data);
+    if (a) { ipcRenderer.invoke("account:ask", a).then(r => post({ kind: "account", ...(r || {}) }), () => post({ kind: "account" })); return; }
     const m = clean(e.data); if (!m) return;
     ipcRenderer.invoke("store-host:ask", m).then(r => post({ kind: m.fgr, ...(r || {}) }), () => post({ kind: m.fgr }));
   });
@@ -76,4 +95,4 @@ function exposeApp(win) {
 }
 
 if (typeof window !== "undefined") { attach(window); exposeApp(window); }
-if (typeof module !== "undefined") module.exports = { clean, pushed, attach, exposeApp, ALLOWED };
+if (typeof module !== "undefined") module.exports = { clean, cleanAccount, pushed, attach, exposeApp, ALLOWED };

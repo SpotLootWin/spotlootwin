@@ -10,21 +10,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Unit tests
-        run: node test/test.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs && node test/app-passwords.mjs && node test/app-chrome-signin.mjs && node test/app-autopilot.mjs && node test/app-saves.mjs && node test/app-diagnostics.mjs && node test/app-release-times.mjs && node test/app-digest.mjs
+        run: node test/test.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs && node test/app-passwords.mjs && node test/app-chrome-signin.mjs && node test/app-autopilot.mjs && node test/app-saves.mjs && node test/app-diagnostics.mjs && node test/app-release-times.mjs && node test/app-digest.mjs && node test/app-account.mjs
       - name: The built page matches the source
         run: |
           node scripts/build-app.mjs
           git diff --exit-code index.html || (echo "index.html is out of date: run node scripts/build-app.mjs and commit it" && exit 1)
+      # Uses the Chrome that GitHub's Ubuntu machines already have. Downloading Playwright's own browser and its system
+      # packages sometimes stalled for many minutes and held up the merges.
       - name: Browser check (every tab opens without an error)
+        timeout-minutes: 8
         run: |
           npm install --no-save --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
+          if command -v google-chrome >/dev/null; then export CHROME=$(command -v google-chrome); else npx playwright install --with-deps chromium; fi
           node test/smoke.mjs
   windows:
     # The PC helper and the update set-up are Windows-only: run them on a real Windows machine.

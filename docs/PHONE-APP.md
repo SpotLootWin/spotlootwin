@@ -1,0 +1,96 @@
+# SpotLootWin for Android
+
+The phone app does the same job as the PC app, Spot it, Loot it, Win it, on its own. It never waits for the PC:
+it fetches the free-games list itself, raises its own alerts and opens the store pages itself. The PC and the phone
+share one user account, so a game looted on one shows as looted on the other.
+
+## How it fits together
+
+```
+                 GitHub Actions (every 3 h)
+                         │ builds
+                         ▼
+                 feed.json on main  ◄──────── both apps read it directly
+                 ┌───────┴────────┐
+                 ▼                ▼
+          PC app (Electron)   Phone app (Android)
+                 │                │   each: own schedule, own alerts, own store sign-ins
+                 └──────┬─────────┘
+                        ▼
+      spotlootwin-account.json in the user's own Google Drive
+      (hidden app folder, scope drive.appdata: the apps see only this file)
+```
+
+- **No SpotLootWin server.** The list comes from the public feed; the account file sits in the user's own Drive.
+- **Independent.** Android's WorkManager runs the phone's check about every 30 minutes with the app closed and the
+  PC off. If Google Drive is unreachable, the phone keeps working from its own copy and merges later.
+- **One account.** The user signs in with the same Google account in both apps. "Account" means that Google
+  account; SpotLootWin keeps no user list.
+
+## The account file (format v1)
+
+```json
+{ "v": 1, "kind": "spotlootwin-account",
+  "claimed": { "<offer id>": { "t": "Title", "s": "Epic Games", "p": 19.99, "c": "€", "at": 1766040000000,
+                               "u": 1766040000000, "by": "<device id>", "confirmed": false, "gone": false } },
+  "off":     { "Steam": { "v": true, "u": 1766040000000 } },
+  "devices": { "<device id>": { "name": "Pixel 9", "kind": "phone", "seen": 1766040000000 } } }
+```
+
+- `claimed` uses the PC app's `marks.claimed` fields (`t s p c at`), so the PC maps entries one to one.
+  `confirmed` is true only when a store confirmed the game; otherwise it is "marked by you".
+- `off` is the PC app's `marks.off` (stores switched off).
+- Merge: per entry, newest `u` wins. A removal is kept as `gone: true` so it reaches the other devices. On a tie the
+  game is kept, and the store's word beats "marked by you". `merge(a, b) == merge(b, a)`, and merging twice changes
+  nothing, so two devices writing at once lose nothing: the next sync of either puts it back.
+- The code and its tests: `android/core` (`Account.kt`, `CloudSync.kt`) on the phone, `desktop/account-sync.js`
+  (`test/app-account.mjs`) on the PC. Both follow the same merge rules and read each other's files.
+- Where the file is kept is one small piece in each app (`AccountStore` on the phone, the `{ read, write }` folder on
+  the PC), so another place for people without a Google account can be added later beside Google Drive.
+
+## The PC side
+
+- Platforms tab → "One account for PC and phone" → **Sign in with Google**. Google's page opens in the normal browser
+  (Google refuses sign-in inside app windows) and answers on a one-time address on the PC (`127.0.0.1`, with PKCE).
+- Only the refresh token is kept, encrypted by Windows (Electron `safeStorage`), in the app's data folder.
+- The page sends its looted games, switched-off stores and the games the stores confirmed; the app merges them with
+  the Drive copy and sends the result back. It syncs on start, 4 seconds after a change, and every 15 minutes.
+- A "last synced" list tells a game taken back on the PC from a game looted on the phone, so neither is lost.
+
+## Claiming on the phone
+
+"Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
+storage. The user presses the store's button; the app presses nothing. "I got it" records the game as marked by
+you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play
+Store app. Google refuses its own sign-in inside app browsers, so "Browser" opens the same page in the phone's
+browser.
+
+## Building
+
+- Shared core, anywhere with a JDK: `cd android && ./gradlew -PcoreOnly :core:test`
+- The app needs the Android SDK; the "Android app" workflow builds it on every pull request and keeps the APK as a
+  download on the run.
+
+## One-time Google set-up (for the maintainer)
+
+Google sign-in in the phone app needs an OAuth client for the app. Free, done once:
+
+1. In Google Cloud Console, create a project "SpotLootWin" and enable the **Google Drive API**.
+2. OAuth consent screen: External, app name SpotLootWin, scope `.../auth/drive.appdata` only (non-sensitive, so no
+   paid review).
+3. Credentials → Create OAuth client → **Android**: package `io.github.spotlootwin`, SHA-1 of the signing key
+   (`keytool -list -v -keystore <key>`; the debug key for test builds, the release key for releases).
+4. Credentials → Create OAuth client → **Desktop app**, for the PC app. Save its id and secret as
+   `desktop/google-oauth.json`: `{ "client_id": "…apps.googleusercontent.com", "client_secret": "…" }`. Google
+   treats a desktop app's secret as not secret (it ships inside every copy), so this file may be committed.
+5. While the consent screen is in "Testing", add your own Google account as a test user; publish it for everyone.
+
+No client id goes into the Android code: Google matches the package name and signing key. Until the PC file exists,
+the PC app says sign-in is not set up and works on its own as before.
+
+## Next
+
+- Another place for the account file for people without a Google account.
+- Store confirmation on the phone: read the library in the app's browser storage, like the PC's store checks.
+- Release key, signed release builds, and a download on the Releases page.
+- Cover art on the cards, and the per-store one-tap/autopilot switch decided on 16 Dec.
