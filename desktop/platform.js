@@ -52,6 +52,10 @@ async function addToSteam({ file, run, openLink, exists = fs.existsSync }) {
 /* Start a game the scan found: a menu entry on Linux, an app on a Mac. */
 const startCommand = (target, platform = process.platform) => platform === "darwin" ? ["/usr/bin/open", [target]] : ["gio", ["launch", target]];
 
+/* What an AI assistant that speaks MCP needs to start scripts/mcp.mjs: this app's own program, run as plain Node, so
+   nothing else has to be installed. Pasted into the assistant's settings by the user. */
+const assistantSetup = ({ exe, folder }) => JSON.stringify({ mcpServers: { spotlootwin: { command: exe, args: [path.join(folder, "scripts", "mcp.mjs"), folder], env: { ELECTRON_RUN_AS_NODE: "1" } } } }, null, 2);
+
 /* Newer than this version? Both "0.1.15"-like. */
 function newer(a, b) {
   const n = v => String(v).replace(/^v/, "").split(".").map(Number), x = n(a), y = n(b);
@@ -69,4 +73,4 @@ function newestRelease(list, current, file) {
   return best;
 }
 
-module.exports = { APP_ID, NAMES, inGameMode, linuxExe, entry, linuxMenu, linuxLogin, addToSteam, startCommand, newer, newestRelease };
+module.exports = { APP_ID, NAMES, inGameMode, linuxExe, entry, linuxMenu, linuxLogin, addToSteam, startCommand, assistantSetup, newer, newestRelease };

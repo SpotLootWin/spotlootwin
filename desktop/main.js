@@ -34,6 +34,7 @@ const STARTED = Date.now();
 let shownAt = 0;                                     // when the page had loaded: start-up time, checked by the smoke test
 // GitHub's Windows machines are slower than a gaming PC: the smoke test fails if the page takes longer than this to load.
 const START_LIMIT_MS = 30000;
+// free-now.json (the TV screen's list) is made here from feed.json, so it is as new as the app's own list.
 const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json", "autopilot-rules.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
 const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|lutris|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
@@ -57,7 +58,7 @@ function syncFiles() {
   fs.mkdirSync(to, { recursive: true });
   for (const name of fs.readdirSync(from)) {
     const target = path.join(to, name);
-    if (LIVE.includes(name) && !fresh && fs.existsSync(target)) continue;
+    if ((LIVE.includes(name) || name === "free-now.json") && !fresh && fs.existsSync(target)) continue;
     fs.cpSync(path.join(from, name), target, { recursive: true, force: true });
   }
   fs.writeFileSync(mark, app.getVersion());
@@ -138,6 +139,10 @@ async function refreshFiles() {
       fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); changed++;
     } catch (e) { /* offline or not public yet: keep the list we have */ }
   }
+  if (changed) try {
+    const { freeNow } = await import(require("node:url").pathToFileURL(path.join(bundled(), "scripts", "free-now.mjs")).href);
+    fs.writeFileSync(path.join(work(), "free-now.json"), JSON.stringify(freeNow(JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")))));
+  } catch (e) { /* the TV screen keeps its last list */ }
   return { ok: ok > 0, changed };
 }
 
@@ -404,6 +409,8 @@ function trayMenu() {
       // Saved passwords are only filled in after a Windows Hello check, so they are a Windows feature.
       ...(WIN ? [{ label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
         { label: "Forget saved store passwords", click: forgetSignIns }] : []),
+      { label: "Copy the set-up for an AI assistant", click: () => { electron.clipboard.writeText(plat.assistantSetup({ exe: WIN || MAC ? process.execPath : plat.linuxExe(), folder: work() }));
+        notice("Copied", "Paste it into your assistant's MCP settings. It can then read the free games and your library, and nothing else."); } },
       ...(menuEntry ? [{ label: "Add SpotLootWin to Steam", click: addSelfToSteam }] : []),
       { label: WIN ? "Start with Windows (in the tray)" : "Start when I sign in (in the background)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
       { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },

@@ -78,7 +78,7 @@ const by = (lib, s) => lib.games.filter(g => g.s === s).map(g => g.t).sort();
   const h = createPcHelper({ root, videos, ports: [0], scan: async () => { scans++; return { library: { games: [], n: scans }, launch: { x1: game } }; }, start: async t => { started.push(t); }, open: f => opened.push(f), reveal: f => opened.push("show " + f) });
   const base = await h.start(), port = new URL(base).port;
   const ask = (p, { method = "GET", headers = {} } = {}) => new Promise((ok, no) => http.request({ host: "127.0.0.1", port, path: p, method, headers: { host: "localhost:" + port, ...headers } }, r => { let b = ""; r.on("data", d => b += d); r.on("end", () => ok({ s: r.statusCode, b, j: () => JSON.parse(b) })); }).on("error", no).end());
-  assert.equal((await ask("/")).b, "<title>hi</title>"); assert.equal((await ask("/pc-library.json")).j().n, 1);
+  assert.equal((await ask("/")).b, "<title>hi</title>"); assert.equal((await ask("/pc-library.json")).j().n, 1); put(root, "tv/index.html", "tv"); assert.equal((await ask("/tv/")).b, "tv");
   for (const p of ["/serve.ps1", "/.version", "/pc-launch.json", "/PC-LAUNCH.JSON", "/..%2foutside-" + path.basename(root) + ".txt", "/..%5coutside-" + path.basename(root) + ".txt", "/%2e%2e/%2e%2e/etc/passwd", "/nothing"]) assert.equal((await ask(p)).s, 404, p + " is not served");
   assert.equal((await ask("/", { headers: { host: "evil.example:" + port } })).s, 403, "another name for this computer is turned away");
   assert.equal((await ask("/session.json", { headers: { origin: "https://evil.example" } })).s, 403);

@@ -68,6 +68,7 @@ SpotLootWin reads one folder only, "SpotLootWin Clips" inside your Videos folder
 | `feed.json` | The list of offers the app reads. Rebuilt automatically. |
 | `feed.xml`, `free-games.ics` | The same list as an RSS feed and as a calendar people can subscribe to. |
 | `scripts/build-feed.mjs` | Collects offers from the Epic Games Store promotions file and the GamerPower API, then adds covers, trailers, genres and reviews from the Steam store. No dependencies. |
+| `free-now.json`, `tv/`, `scripts/mcp.mjs` | What is free right now for other programs, the TV screen, and the connection for AI assistants: [CONNECT.md](CONNECT.md). |
 | `scripts/build-app.mjs` | Rebuilds `index.html` from `src/radar.html` (the page shared with the Claude version). |
 | `data/curated.json` | Hand-kept offers with no machine-readable source: PlayStation Plus monthly games and Xbox Free Play Days. Edit it on GitHub; the next feed run picks it up. |
 | `data/static.json` | Hand-kept lists: platforms, device/streaming routes, upcoming big releases. |

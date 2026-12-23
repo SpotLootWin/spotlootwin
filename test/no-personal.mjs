@@ -6,7 +6,7 @@ import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 const FP = new Set(['27037fccea3062ee', '2d8bc47a563c245f', '77173ace11f118f4', '8d9ad25b56290bd4', 'ba5b3abb626e7c38', 'f118151e775a6f9a', 'f1cef927e5f88286']);
-const SKIP = /^(project\.json|feed\.json|collection\.json|links\.json|releases\.json|feed\.xml|free-games\.ics|data\/cache\.json|docs\/reports\/|test\/fixtures\/)|\.(png|jpg|jpeg|gif|ico|webp|zip)$/;
+const SKIP = /^(project\.json|feed\.json|free-now\.json|collection\.json|links\.json|releases\.json|feed\.xml|free-games\.ics|data\/cache\.json|docs\/reports\/|test\/fixtures\/)|\.(png|jpg|jpeg|gif|ico|webp|zip)$/;
 const root = path.resolve(process.argv[2] || ".");
 const files = fs.existsSync(path.join(root, ".git")) ? execSync("git ls-files", { cwd: root }).toString().split("\n").filter(Boolean)
   : (function walk(d, out = []) { for (const e of fs.readdirSync(path.join(root, d), { withFileTypes: true })) { const r = d ? d + "/" + e.name : e.name; if (e.isDirectory()) walk(r, out); else out.push(r); } return out; })("");

@@ -21,6 +21,10 @@ SpotLootWin sells nothing and takes no payment. When you buy or collect a game y
 - Community links: [Wikidata](https://www.wikidata.org/) (CC0) and [PCGamingWiki](https://www.pcgamingwiki.com/).
 - Game facts and news: the stores' public pages and Steam's public services.
 
+## Code from others
+
+The codes on the TV screen are drawn by QR Code Generator for JavaScript, copyright (c) 2009 Kazuhiko Arase, MIT licence (`vendor/qrcode.js`). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
 ## Fonts
 
 Chakra Petch, Barlow and JetBrains Mono, each under the SIL Open Font License.

@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { freeNow } from "./free-now.mjs";
 import { slug, strip, clip, iso, https, parseEpic, EPIC_URL } from "./epic.mjs";
 export { slug, parseEpic };
 
@@ -701,6 +702,7 @@ async function main() {
   fs.mkdirSync(path.join(OUT, "data"), { recursive: true });
   fs.writeFileSync(path.join(OUT, "feed.json"), JSON.stringify(feed));
   fs.writeFileSync(path.join(OUT, "collection.json"), JSON.stringify({ v: 1, updatedAt: feed.status.updatedAt, offers: offers.filter(isCollection).sort((a, b) => a.id.localeCompare(b.id)) }));
+  fs.writeFileSync(path.join(OUT, "free-now.json"), JSON.stringify(freeNow(feed, NOW, SITE)));
   fs.writeFileSync(path.join(OUT, "feed.xml"), rss(feed));
   fs.writeFileSync(path.join(OUT, "free-games.ics"), ics(feed));
   cache.announced ||= {};
