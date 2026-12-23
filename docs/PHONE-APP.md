@@ -59,6 +59,11 @@ share one user account, so a game looted on one shows as looted on the other.
 
 ## Claiming on the phone
 
+**Simple** (the default) shows big picture cards and one button, **Loot them all**: it opens each store page in
+turn, and "I got it" or "Skip" goes straight on to the next. Leaving a page without an answer asks "Did you get it?"
+once. A notification about several new games has the same "Loot them all" button. **Detailed** (Settings) adds
+platform, genres and description on each card, and the extra settings. The first start asks which stores you use.
+
 "Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
 storage. The user presses the store's button; the app presses nothing. "I got it" records the game as marked by
 you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play

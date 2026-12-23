@@ -66,6 +66,15 @@ class Local(context: Context) {
         get() = sp.getBoolean("alerts", true)
         set(v) = sp.edit().putBoolean("alerts", v).apply()
 
+    /** Simple (default): big art cards and one "Loot them all" button. Detailed: every fact and setting. */
+    var detailed: Boolean
+        get() = sp.getBoolean("detailed", false)
+        set(v) = sp.edit().putBoolean("detailed", v).apply()
+    /** The first-run "Which stores do you use?" card was answered or put away. */
+    var storesPicked: Boolean
+        get() = sp.getBoolean("storesPicked", false)
+        set(v) = sp.edit().putBoolean("storesPicked", v).apply()
+
     fun prefs(): PhonePrefs = PhonePrefs(includePc = includePc, includeLoot = includeLoot, storesOff = account().storesOff())
 
     /** Google Drive sync: on once the user signed in. */

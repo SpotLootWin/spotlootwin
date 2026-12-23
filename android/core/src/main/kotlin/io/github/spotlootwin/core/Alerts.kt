@@ -51,6 +51,22 @@ fun alertTitle(list: List<Offer>): String = when (list.size) {
 
 fun alertBody(list: List<Offer>): String = when (list.size) {
     0 -> ""
-    1 -> "${list[0].store}" + (list[0].price?.takeIf { it > 0 }?.let { " · worth ${list[0].cur ?: "€"}${"%.2f".format(it)}" } ?: "")
+    1 -> list[0].store + worthText(list).takeIf { it.isNotEmpty() }?.let { " · worth $it" }.orEmpty()
     else -> list.take(4).joinToString(", ") { "${it.title} (${it.store})" } + if (list.size > 4) ", and more" else ""
+}
+
+/** The games a one-tap loot run goes through, in the order of the list (ending soonest first). */
+fun lootQueue(list: List<Offer>, claimed: Set<String>): List<Offer> = list.filter { it.id !in claimed }
+
+/** What a list of games would cost, per currency: "€84.97 + $12.00", or "" when nothing has a price. */
+fun worthText(list: List<Offer>): String = list.filter { (it.price ?: 0.0) > 0 }
+    .groupBy { it.cur ?: "€" }.entries.sortedByDescending { e -> e.value.sumOf { it.price!! } }
+    .joinToString(" + ") { (cur, l) -> cur + "%.2f".format(java.util.Locale.ROOT, l.sumOf { it.price!! }) }
+
+/** Time left in words, short: "3 days left", "5 h left", "40 min left". */
+fun leftText(o: Offer, now: Instant): String {
+    val ms = o.msLeft(now)
+    if (ms == Long.MAX_VALUE) return "no end date"
+    val h = ms / 3_600_000
+    return if (h >= 48) "${h / 24} days left" else if (h >= 1) "$h h left" else "${maxOf(1, ms / 60_000)} min left"
 }
