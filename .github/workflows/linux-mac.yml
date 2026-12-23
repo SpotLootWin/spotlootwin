@@ -1,0 +1,81 @@
+name: Linux and Mac apps
+
+# Builds the app for Linux (Steam Deck included) and Mac, and starts each one once: it must open the page, run the
+# store checks' self test and load autopilot. release.yml calls this for a release; the files then join that release.
+on:
+  pull_request:
+    paths: ["desktop/**", "test/app-linux-mac.mjs", ".github/workflows/linux-mac.yml"]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-24.04, script: "dist:linux", args: "--x64" }
+          - { name: Linux on ARM, os: ubuntu-24.04-arm, script: "dist:linux", args: "--arm64" }
+          - { name: Mac, os: macos-latest, script: "dist:mac", args: "--arm64 --x64" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Version from the release
+        if: env.TAG != ''
+        working-directory: desktop
+        run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      - name: Build
+        working-directory: desktop
+        run: npm run ${{ matrix.script }} -- ${{ matrix.args }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Start the built app once (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        working-directory: desktop
+        run: |
+          chmod +x dist/*.AppImage
+          xvfb-run -a dbus-run-session -- ./dist/*.AppImage --appimage-extract-and-run --smoke-test 2>&1 | tee smoke.txt
+          grep -q "smoke test: passed" smoke.txt
+      - name: Start the built app once (Mac)
+        if: runner.os == 'macOS'
+        timeout-minutes: 3
+        working-directory: desktop
+        run: |
+          app="dist/mac-arm64/SpotLootWin.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/SpotLootWin" --smoke-test 2>&1 | tee smoke.txt
+          grep -q "smoke test: passed" smoke.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpotLootWin-${{ matrix.name }}
+          path: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.dmg
+            desktop/dist/latest-linux*.yml
+          if-no-files-found: error
+          retention-days: 14
+      - name: Put the files on the release
+        if: env.TAG != ''
+        working-directory: desktop/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=$(ls *.AppImage *.dmg latest-linux*.yml 2>/dev/null)
+          gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber

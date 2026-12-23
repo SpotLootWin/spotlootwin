@@ -2,16 +2,19 @@
   "name": "spotlootwin-desktop",
   "productName": "SpotLootWin",
   "version": "0.1.10",
-  "description": "SpotLootWin for Windows: free games finder and game launcher in one window.",
+  "description": "SpotLootWin for Windows, Linux and Mac: free games finder and game launcher in one window.",
   "license": "GPL-3.0-only",
   "author": "SpotLootWin",
   "homepage": "https://github.com/SpotLootWin/spotlootwin",
   "main": "main.js",
+  "desktopName": "io.github.spotlootwin.desktop",
   "private": true,
   "scripts": {
     "prepare-files": "node copy-app.mjs",
     "dist": "node art/make-installer-art.mjs && node copy-app.mjs && electron-builder --win nsis --publish never",
-    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs && node ../test/app-account.mjs"
+    "test": "node ../test/app-store-host.mjs && node ../test/app-preload.mjs && node ../test/app-passwords.mjs && node ../test/app-chrome-signin.mjs && node ../test/app-autopilot.mjs && node ../test/app-saves.mjs && node ../test/app-diagnostics.mjs && node ../test/app-background.mjs && node ../test/app-release-times.mjs && node ../test/app-account.mjs && node ../test/app-linux-mac.mjs",
+    "dist:linux": "node copy-app.mjs && electron-builder --linux AppImage --publish never",
+    "dist:mac": "node copy-app.mjs && electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -44,6 +47,9 @@
       "chrome-signin.js",
       "account-sync.js",
       "google-oauth.json",
+      "platform.js",
+      "pc-helper.js",
+      "scan-pc.js",
       "package.json"
     ],
     "extraResources": [
@@ -91,6 +97,30 @@
     ],
     "electronFuses": {
       "enableCookieEncryption": true
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "../icons/icon-512.png",
+      "category": "Game",
+      "executableName": "spotlootwin",
+      "synopsis": "Every free game, every game you own, one place",
+      "artifactName": "SpotLootWin-${arch}.${ext}",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "../icons/icon-512.png",
+      "category": "public.app-category.games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "SpotLootWin-Mac-${arch}.${ext}"
     }
   }
 }

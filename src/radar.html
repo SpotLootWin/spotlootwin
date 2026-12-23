@@ -2726,6 +2726,7 @@ if(APP){
         if(obj(x.clipTags)){ for(const k in x.clipTags){ if(!clipTags[k]&&typeof x.clipTags[k]==="string"&&Object.keys(clipTags).length<600) clipTags[String(k).slice(0,200)]=x.clipTags[k].slice(0,200); } try{ localStorage.setItem("fgr-cliptags",JSON.stringify(clipTags)); }catch(e){} } }
       saveMarks(); render(); toast("Backup restored: "+Object.keys(marks.claimed).length+" games in your library"); }catch(x){ toast("That file is not a SpotLootWin backup"); } });
   if(location.hash==="#library"||location.hash==="#play") ui.tab="play"; if(location.hash==="#deals") ui.tab="deals";
+  if(location.hash==="#big"){ history.replaceState(null,"",location.pathname+location.search); setTv(true); }   // Steam Deck's Game Mode: straight to the big screen
   if(location.hash==="#run"){ ui.run=true; history.replaceState(null,"",location.pathname+location.search); }
   fetch("pc-library.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{ if(j&&Number(j.at)>(marks.pc.at||0)){ const n=mergePc(j); if(n>=0){ toast("PC scan loaded: "+n+" installed "+(n===1?"game":"games")); render(); } } }).catch(()=>{});
   addEventListener("hashchange",()=>{ if(location.hash==="#run"){ ui.run=true; ui.tab="live"; history.replaceState(null,"",location.pathname+location.search); render(); scrollTo(0,0); return; } const id=location.hash.startsWith("#g-")?decodeURIComponent(location.hash.slice(3)):null; if(id!==ui.open&&(!id||offers.some(o=>o.id===id))){ ui.open=id; renderDossier(); } });

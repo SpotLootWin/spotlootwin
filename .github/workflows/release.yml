@@ -77,12 +77,15 @@ jobs:
     if: always() && (github.event_name != 'schedule' || needs.nightly.outputs.go == 'true')
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.which.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Which release this run makes, if any
+        id: which
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,6 +106,7 @@ jobs:
             echo "Making release $tag from $GITHUB_SHA"
           fi
           echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Version from the release
         if: env.TAG != ''
         shell: bash
@@ -209,5 +213,13 @@ jobs:
           else
             # One step makes the tag (on the commit just built) and the release, with its files already on it.
             gh release create "$TAG" $files --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "SpotLootWin $TAG (preview)" \
-              --notes "Preview build for Windows. Windows may warn that the publisher is unknown until the app is signed: choose More info, then Run anyway."
+              --notes "Preview build. Windows: SpotLootWin-Setup. Windows may warn that the publisher is unknown until the app is signed: choose More info, then Run anyway. The Linux, Steam Deck and Mac files join this page a few minutes after the Windows one; docs/SETUP.md says how to start them."
           fi
+  # The Linux, Steam Deck and Mac apps, built from the same commit and added to the release just made. They come after
+  # the Windows installer so a problem there never holds back a Windows release.
+  linux-mac:
+    needs: build
+    if: always() && needs.build.result == 'success' && needs.build.outputs.tag != ''
+    uses: ./.github/workflows/linux-mac.yml
+    with:
+      tag: ${{ needs.build.outputs.tag }}
