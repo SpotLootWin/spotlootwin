@@ -150,6 +150,15 @@ input[type=search]{flex:1 1 240px}
 /* Simple view, My library: four picks, shelves and stores, one action per game. */
 html[data-view=simple] #pnext .nx-more,html[data-view=simple] #pnext .tasterow,html[data-view=simple] .pside-smart,html[data-view=simple] .pside-size,html[data-view=simple] .pside-more,
 html[data-view=simple] #pfilters>:not(#pside):not(#pcount),html[data-view=simple] #pcpanel,html[data-view=simple] #addbay,html[data-view=simple] #pgrid .stsel,html[data-view=simple] #pgrid .lico{display:none!important}
+/* Simple view, loot run: the one-tap queue is the run; the full list opens on request. */
+.runlistbtn{display:none;align-self:flex-start}
+html[data-view=simple] .runlistbtn{display:inline}
+html[data-view=simple] #run:not(.listopen) :is(.runlist,details.rdone,.row:has(>.lbl),.rbar+p){display:none!important}
+/* First run: the view choice comes first. */
+.wview{gap:10px;align-items:stretch;margin:4px 0 12px}.wview .lbl{flex-basis:100%}
+.wpick{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:220px;flex:0 1 300px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);cursor:pointer;font:600 16px var(--body)}
+.wpick small{font:500 13px var(--body);color:var(--muted)}.wpick[aria-pressed="true"]{border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice)}.wview .meta{flex-basis:100%}
+html[data-view=simple] #subs,html[data-view=simple] #collect-sub{display:none!important}
 /* Simple view, Platforms: each store says whether you're signed in, with one button to sign in. */
 html[data-view=simple] .pl-acct,html[data-view=simple] .pl-free,html[data-view=simple] .pl-chk,html[data-view=simple] .pl-blurb,html[data-view=simple] .pl-intro,html[data-view=simple] .pl-tools,html[data-view=simple] .pl-nosign,html[data-view=simple] #plats .run>p{display:none!important}
 html[data-view=simple] .pl-off{border-color:transparent;color:var(--muted)}
@@ -1276,12 +1285,13 @@ function renderWelcome(){ const el=$("welcome"); if(!el) return; let seen=true; 
   if(!seen&&!welcomeOn&&loaded){ if(Object.keys(marks.claimed).length||Object.keys(extLib).length||(mylib&&mylib.length)){ try{ localStorage.setItem("fgr-welcome","1"); }catch(e){} } else welcomeOn=true; }
   if(!welcomeOn){ const w=signWalk(); el.hidden=!w; if(el.dataset.k!==w){ el.dataset.k=w; el.innerHTML=w; } return; }
   el.hidden=false;
-  const key="w"+(APP?1:0)+(ext?1:0)+(typeof alertsOn==="function"&&alertsOn()?1:0); if(el.dataset.k===key) return; el.dataset.k=key;
+  const key="w"+look.view+(APP?1:0)+(ext?1:0)+(typeof alertsOn==="function"&&alertsOn()?1:0); if(el.dataset.k===key) return; el.dataset.k=key;
   el.innerHTML=`<h2>Welcome. Three things to know</h2>
+    <div class="row wview"><span class="lbl">First, how much to show</span>${[["simple","Simple","just the free games, your stores and your library"],["detailed","Detailed","everything on: releases, deals, stats and every filter"]].map(([v,t,d])=>`<button class="wpick" data-act="view" data-v="${v}" aria-pressed="${look.view===v}"><b>${t}</b><small>${d}</small></button>`).join("")}<span class="meta">You can change it any time under Look.</span></div>
     <div class="steps">
       <div class="step"><i>1</i><b>The free games are right below</b><p>Every card shows how long the offer lasts. “Loot it” opens the store's own page, and there you press the store's Get button. This app never asks for your passwords.</p><button class="btn slim" data-act="welcome-close">Show me the games</button></div>
       <div class="step"><i>2</i><b>Sign in to your stores (optional)</b><p>${ext&&ext.inApp?"Sign in once per store, on the store's own page, in a SpotLootWin window. Then the app confirms each game you loot and shows every game you own in one place. Everything else works without it.":ext?"The Connector is installed. It confirms that a game really reached your account and shows your whole library.":"With the Connector add-on for Chrome, the app can confirm that a game really reached your account, and show every game you own in one place."}</p>${ext&&ext.inApp?`<button class="btn ghost slim" data-act="ext-connect">Sign in to my stores</button>`:`<button class="btn ghost slim" data-act="go-tab" data-v="sources">Open Platforms</button>`}</div>
-      <div class="step"><i>3</i><b>Hear about new free games</b><p>${APP?"Switch on alerts and you get a notification with a Collect button when a new game is given away.":"New free games appear here as soon as the stores announce them."}</p>${APP?`<button class="btn ghost slim" data-act="alerts-on">Switch on alerts</button>`:""}</div>
+      <div class="step"><i>3</i><b>Hear about new free games</b><p>${APP?"Switch on alerts and you get a notification with a Loot it button when a new game is given away.":"New free games appear here as soon as the stores announce them."}</p>${APP?`<button class="btn ghost slim" data-act="alerts-on">Switch on alerts</button>`:""}</div>
     </div>
     <div class="row"><button class="btn ghost slim" data-act="welcome-close">Close this guide</button><span class="lbl">You can open it again at the bottom of the page</span></div>`; }
 /* Sign-in walk (app only): while some of your stores are signed out, a slim bar above the games offers to open their
@@ -1853,12 +1863,13 @@ function renderCore(){
   live.forEach(o=>{ if(foldedP(o)){ const k=pcs[o.store+"|"+ctitle(o.title)]; (ALT[k]=ALT[k]||[]).push(o.platform); } });
   WISH=Object.values(marks.wish).map(w=>w.t);
   const games=live.filter(o=>o.kind==="game"&&!isDemo(o)&&o.duration!=="always"&&!folded(o));
-  $("s-count").innerHTML=loaded?String(games.length).split("").map(d=>`<span class="dg">${d}</span>`).join(""):"–"; $("s-count").setAttribute("aria-label",loaded?String(games.length):"");
-  { const mine=games.filter(o=>(!o.platform||o.platform==="PC")&&(!o.needs||marks.subs[o.needs])&&!elsewhere[o.id]&&!marks.off[o.store]).sort((a,b)=>left(a,now)-left(b,now)), show=mine.slice(0,12), conf=mine.filter(o=>owned(o)).length; { const nx=mine.find(o=>!owned(o)&&isFinite(left(o,now))&&left(o,now)>0); nextEnd=nx?now+left(nx,now):0; nextEndTitle=nx?nx.title:""; }
+  const gamesV=look.view==="simple"?games.filter(o=>simpleKeep(o)&&!hidden(o)):games;   /* Simple counts what Simple shows */
+  $("s-count").innerHTML=loaded?String(gamesV.length).split("").map(d=>`<span class="dg">${d}</span>`).join(""):"–"; $("s-count").setAttribute("aria-label",loaded?String(gamesV.length):"");
+  { const mine=gamesV.filter(o=>(!o.platform||o.platform==="PC")&&(!o.needs||marks.subs[o.needs])&&!elsewhere[o.id]&&!marks.off[o.store]).sort((a,b)=>left(a,now)-left(b,now)), show=mine.slice(0,12), conf=mine.filter(o=>owned(o)).length; { const nx=mine.find(o=>!owned(o)&&isFinite(left(o,now))&&left(o,now)>0); nextEnd=nx?now+left(nx,now):0; nextEndTitle=nx?nx.title:""; }
     $("bay").innerHTML=!loaded||!show.length?"":`<span class="lbl">This week's bay · a slot turns solid green when the store confirms</span><div class="slots">${show.map(o=>{ const ms=left(o,now), ok=owned(o), said=!ok&&gotIt(o), out=!ok&&!said&&APP&&signedOut(o), st=ok?"Confirmed":said?"You said":out?"Sign in":fmtLeft(ms);
       return `<button class="slot ${ok?"ok":said?"said":out?"need":ms<48*36e5?"hot":""}" data-open="${esc(o.id)}" aria-label="${esc(o.title)} on ${esc(o.store)}: ${esc(st)}" title="${esc(o.title)} · ${esc(o.store)}">${art(o,false)}<span>${esc(st)}</span></button>`; }).join("")}</div>
       <span class="meta">${APP&&Object.keys(extLib).length?`<b style="color:var(--ok)">${conf} of ${mine.length}</b> confirmed in your account by the stores${mine.length>show.length?` · ${mine.length-show.length} more below`:""}`:`${mine.length} PC ${mine.length===1?"game":"games"} to collect. Add the Connector (Platforms) and each slot shows what the store confirms`}</span>`; }
-  { const pcg=games.filter(o=>(!o.platform||o.platform==="PC")&&(!o.needs||marks.subs[o.needs])), mine=pcg.filter(o=>owned(o)||elsewhere[o.id]).length, said=pcg.filter(o=>!owned(o)&&!elsewhere[o.id]&&gotIt(o)).length;
+  { const pcg=gamesV.filter(o=>(!o.platform||o.platform==="PC")&&(!o.needs||marks.subs[o.needs])), mine=pcg.filter(o=>owned(o)||elsewhere[o.id]).length, said=pcg.filter(o=>!owned(o)&&!elsewhere[o.id]&&gotIt(o)).length;
     $("s-new").textContent=APP&&loaded&&Object.keys(extLib).length?`${pcg.length-mine-said} new for you · ${mine} already in your store accounts${said?` · ${said} marked by you`:""}`:""; }
   $("s-worth").textContent=loaded?money(games.map(o=>[o.cur||"€",Number(o.price)||0])):"–";
   $("s-soon").textContent=loaded?games.filter(o=>left(o,now)<48*36e5).length:"–";
@@ -1888,7 +1899,7 @@ function renderCore(){
   $("subs").hidden=!needs.length;
   $("subs").innerHTML=`<span class="lbl">I have</span>`+needs.map(n=>`<button class="chip" data-sub="${esc(n)}" aria-pressed="${!!marks.subs[n]}">${esc(n.replace(/^Needs /,""))}<span class="c">${games.filter(o=>o.needs===n).length}</span></button>`).join("");
 
-  const run=$("run"); run.hidden=!ui.run;
+  const run=$("run"); run.hidden=!ui.run; run.classList.toggle("listopen",!!ui.runList);
   if(ui.run){
     const order=runOrder(targets,now), here=order.filter(o=>o.platform==="PC"||o.platform===DEV), away=order.filter(o=>!(o.platform==="PC"||o.platform===DEV));
     const nOk=targets.filter(o=>owned(o)).length, nSaid=targets.filter(o=>!owned(o)&&gotIt(o)).length, nOpen=targets.filter(o=>opened[o.id]&&!gotIt(o)).length;
@@ -1907,7 +1918,7 @@ function renderCore(){
         +`<span class="row" style="flex:0 0 auto;gap:6px">`+(said?lnk(o," ghost","Open "+esc(dest(o))+" ↗")+`<button class="lnk" data-gotit="${esc(o.id)}">Undo</button>`
           :op&&v?`<button class="btn slim" data-act="ext-verify" data-id="${esc(o.store)}">Check again</button>`+lnk(o," ghost","Open again ↗")+naBtn(o)
           :op?`<button class="btn slim" data-gotit="${esc(o.id)}">Got it</button>`+lnk(o," ghost","Open again ↗")+`<button class="lnk" data-notyet="${esc(o.id)}">Not yet</button>`+naBtn(o)
-          :lnk(o,"","Open "+esc(dest(o))+" ↗")+(v||signedOut(o)?"":`<button class="lnk" data-gotit="${esc(o.id)}" title="I already have this one">I have it</button>`)+naBtn(o))+`</span></div>`; };
+          :lnk(o," ghost","Open "+esc(dest(o))+" ↗")+(v||signedOut(o)?"":`<button class="lnk" data-gotit="${esc(o.id)}" title="I already have this one">I have it</button>`)+naBtn(o))+`</span></div>`; };
     const canOpen=o=>!opened[o.id]&&!gotIt(o)&&!signedOut(o), extra=o=>o.trust==="third"||o.trust==="via", hereTodo=here.filter(o=>!owned(o)), main=hereTodo.filter(o=>!extra(o)), extras=hereTodo.filter(extra);
     const openAll=(list,what)=>{ const n=list.filter(canOpen).length; return n>1?`<button class="btn ghost" style="flex:0 1 auto" data-act="run-openall" data-v="${what}">${DESK&&lootHereOn?"Loot all "+n+" one by one":"Open all "+n+" in tabs"} ↗</button>`:""; };
     const everything=collectTargets(now,true), offDev=everything.filter(o=>!targets.includes(o)&&!onDevice(o)), third=everything.filter(o=>!targets.includes(o)&&o.trust==="third"&&onDevice(o)), dup=everything.filter(o=>onDevice(o)&&elsewhere[o.id]&&!marks.claimed[o.id]), naList=offers.filter(o=>mm(o.id).na&&isLive(o,now));
@@ -1926,7 +1937,7 @@ function renderCore(){
            <div class="otcard"><button class="otart${art(nx,true)?" has":""}" data-open="${esc(nx.id)}" style="${coverStyle(nx.title)}" aria-label="${esc(nx.title)}: details">${art(nx,false)}</button>
            <div class="otbody"><h3>${esc(nx.title)}</h3><span class="meta">${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span>
              <p class="meta">${DESK&&lootHereOn?`The store page opens in a SpotLootWin window; press ${esc(dest(nx))}'s own button and it comes back here.`:`Press ${esc(dest(nx))}'s own free button, then come back here.`}</p>
-             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div></div>`; })()}
+             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div><button class="lnk runlistbtn" data-act="run-list">${ui.runList?"Hide the list":"See all "+todo.length+" as a list"}</button></div>`; })()}
       <div class="row"><span class="lbl">Stores in this run</span>${[...new Set(targets.map(o=>o.store))].sort().map(st=>{const p=platFor(st);return `<span class="chip" style="gap:8px">${(!APP&&p&&p.session==="in")||(APP&&ext&&extStatus[st]&&extStatus[st].state==="in")?"✓ ":""}${p?`<a href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener" style="color:inherit">${esc(st)}${APP&&ext&&extStatus[st]?(extStatus[st].state==="in"?" · signed in":extStatus[st].state==="out"?" · sign in ↗":" · not confirmed ↗"):" · sign in ↗"}</a>`:esc(st)}<button class="btn ghost slim" data-off="${esc(st)}" title="I don't use ${esc(st)}: hide it everywhere and leave it out of claim runs" style="padding:2px 8px">Not my store</button></span>`;}).join("")}</div>
       ${main.length?`<div class="runlist">${main.map(item).join("")}</div>`:""}
       ${extras.length?`<div class="row" style="justify-content:space-between"><span class="lbl">Keys and extras from other sites (${extras.length}). These sites are not stores, and SpotLootWin cannot confirm them</span>${openAll(extras,"extras")}</div><div class="runlist">${extras.map(item).join("")}</div>`:""}
@@ -2633,6 +2644,7 @@ async function appAct(a,d){
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
   if(a==="kopen"){ kOpen(); return; }
+  if(a==="run-list"){ ui.runList=!ui.runList; render(); return; }
   if(a==="simple-all"){ ui.simpleAll=!ui.simpleAll; render(); return; }
   if(a==="ot-skip"){ otSkip.add(d.v); const left1=collectTargets(Date.now()).filter(o=>!owned(o)&&!gotIt(o)&&!opened[o.id]&&!otSkip.has(o.id)); if(!left1.length) otSkip.clear(); render(); return; }
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }
