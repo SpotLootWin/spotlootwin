@@ -46,6 +46,7 @@ jobs:
         run: npm run ${{ matrix.script }} -- ${{ matrix.args }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          CSC_FOR_PULL_REQUEST: "true"   # the Mac app is signed without a certificate, so there is no secret to protect; Apple chips refuse an unsigned app
       - name: Start the built app once (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 3
