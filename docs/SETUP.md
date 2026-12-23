@@ -122,6 +122,10 @@ topic. To turn it on, add a repository variable `NTFY_TOPIC` (Settings → Secre
 iPhone) and subscribe to that topic. Each new giveaway arrives as one push; tapping it opens the game. Anyone who knows
 the topic name can subscribe, which is fine for public giveaways. `NTFY_SERVER` (optional) points it at your own ntfy server.
 
+## Releases without pressing a button
+
+Every night at 02:23 UTC, the "Windows app" workflow can publish the next version by itself. It does so only when main has changes for the app since the last release (the free-games list files don't count) and the Tests run on the newest of those changes passed. To turn it on, open Settings → Secrets and variables → Actions → Variables and add a repository variable `AUTO_RELEASE` with the value `true`. Delete the variable to turn it off again. "Run workflow" still makes a release at any time.
+
 ## Credits
 
 Offer discovery ideas from [LootScraper](https://github.com/eikowagenknecht/lootscraper) (MIT) and
@@ -129,7 +133,3 @@ Offer discovery ideas from [LootScraper](https://github.com/eikowagenknecht/loot
 [GamerPower API](https://www.gamerpower.com/api-read); game details from the Steam store. Trailers play
 through [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0). Fonts: Barlow, Chakra Petch and
 JetBrains Mono (SIL Open Font License). This project is not affiliated with any store.
-
-## Releases without pressing a button
-
-Every night at 02:23 UTC, the "Windows app" workflow can publish the next version by itself. It does so only when main has changes for the app since the last release (the free-games list files don't count) and the Tests run on the newest of those changes passed. To turn it on, open Settings → Secrets and variables → Actions → Variables and add a repository variable `AUTO_RELEASE` with the value `true`. Delete the variable to turn it off again. "Run workflow" still makes a release at any time.
