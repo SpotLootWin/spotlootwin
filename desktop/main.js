@@ -1,5 +1,5 @@
-// SpotLootWin for Windows: one window around the same page the web version uses.
-// It starts the PC helper (serve.ps1) hidden, shows the page in its own window, keeps the free-games list fresh,
+// SpotLootWin for Windows, Linux (Steam Deck included) and Mac: one window around the same page the web version uses.
+// It starts the PC helper (serve.ps1 on Windows, pc-helper.js elsewhere) hidden, shows the page in its own window, keeps the free-games list fresh,
 // sits in the tray so new-game messages keep coming, and installs new versions from GitHub Releases.
 // It also checks the store sign-ins and reads the store libraries itself, in a hidden browser of its own (store-host.js),
 // so the Chrome Connector is no longer needed for that. If the user turns on "Remember store passwords" (off by default),
@@ -23,8 +23,11 @@ const os = require("node:os");
 const { createAccount } = require("./account-sync.js");
 const { createReleaseWatch } = require("./release-times.js");
 const digest = require("./digest.js");
+const plat = require("./platform.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
+const WIN = process.platform === "win32", MAC = process.platform === "darwin", OS_NAME = plat.NAMES[process.platform] || process.platform;
+const GAME_MODE = plat.inGameMode() || process.argv.includes("--big-screen");   // Steam Deck's Game Mode: full screen, controller first, no tray
 let HIDDEN = false;                                  // started by Windows at sign-in: tray only, no window
 let bg = null;                                       // "Start with Windows" (background.js)
 const STARTED = Date.now();
@@ -33,13 +36,13 @@ let shownAt = 0;                                     // when the page had loaded
 const START_LIMIT_MS = 30000;
 const LIVE = ["feed.json", "feed.xml", "free-games.ics", "collection.json", "releases.json", "links.json", "autopilot-rules.json"];
 // Links the page may open outside the app: web pages in the normal browser, and the game launchers' own links.
-const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
+const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft|origin2?|eadesktop|heroic|lutris|playnite|battlenet|itch|amazon-games|ms-windows-store|xbox|msxbox|obs):/i;
 
 // Store pages where a free game is claimed. "Loot it" opens these in a SpotLootWin window that is signed in to the store
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null;
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null, menuEntry = "";
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -60,8 +63,19 @@ function syncFiles() {
   fs.writeFileSync(mark, app.getVersion());
 }
 
+/* The helper on Linux and Mac runs inside the app (pc-helper.js); Windows starts serve.ps1. */
+async function startOwnHelper() {
+  const { createPcHelper } = require("./pc-helper.js"), { scan } = require("./scan-pc.js");
+  const run = (file, args) => new Promise((resolve, reject) => execFile(file, args, { timeout: 15000, maxBuffer: 4 << 20 }, (err, out) => err ? reject(err) : resolve(String(out))));
+  helper = createPcHelper({ root: work(), videos: app.getPath("videos"),
+    scan: () => scan({ platform: process.platform, home: app.getPath("home"), plist: f => run("/usr/bin/plutil", ["-convert", "json", "-o", "-", f]).then(JSON.parse) }),
+    start: target => run(...plat.startCommand(target)), open: f => shell.openPath(f), reveal: f => shell.showItemInFolder(f) });
+  appUrl = await helper.start();
+}
+
 /* Start the PC helper hidden and wait for the address it serves. */
 function startHelper() {
+  if (!WIN) return startOwnHelper();
   return new Promise((resolve, reject) => {
     const ps = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     helper = spawn(ps, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", path.join(work(), "serve.ps1")],
@@ -79,6 +93,7 @@ function startHelper() {
 }
 
 function stopHelper() {
+  if (!WIN) { if (helper) helper.stop(); return; }
   if (helper && helper.pid && !helper.killed) {
     try { execFileSync("taskkill", ["/pid", String(helper.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore", timeout: 10000 }); } catch (e) { try { helper.kill(); } catch (x) {} }
   }
@@ -192,11 +207,12 @@ async function startStores() {
 /* The page's own buttons for the app itself: Update (new free-games list + new app version), Restart to update. */
 function appIpc() {
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && String(e.senderFrame.url).startsWith(appUrl);
-  ipcMain.handle("app:info", e => fromApp(e) ? { version: app.getVersion(), update: updState } : null);
+  ipcMain.handle("app:info", e => fromApp(e) ? { version: app.getVersion(), update: updState, os: OS_NAME } : null);
   ipcMain.handle("app:update", async e => {
     if (!fromApp(e)) return null;
     const lists = await refreshLists();
     const upd = await checkUpdates(false);
+    if (upd.page) openOutside(upd.page);              // a Mac gets the download page (see macUpdate)
     return { lists, update: upd, version: app.getVersion() };
   });
   ipcMain.handle("app:install-update", e => { if (fromApp(e)) installUpdate(); return null; });
@@ -329,7 +345,7 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE && !HIDDEN, backgroundColor: "#0b0c10",
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !SMOKE && !HIDDEN, backgroundColor: "#0b0c10", fullscreen: GAME_MODE && !SMOKE,
     title: "SpotLootWin", icon: path.join(bundled(), "icons", "icon-512.png"), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, "preload.js") }
   });
@@ -341,13 +357,14 @@ function createWindow() {
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(appUrl)) { e.preventDefault(); openFromPage(url); } });
   win.on("close", e => {
     if (quitting || SMOKE) return;
+    if (GAME_MODE) { quitting = true; app.quit(); return; }   // no tray there to come back from
     e.preventDefault(); win.hide();
     // Said once ever, not every time the window closes.
     const mark = path.join(app.getPath("userData"), "tray-hint-shown");
     if (tray && !toldTray && !fs.existsSync(mark)) { toldTray = true; try { fs.writeFileSync(mark, new Date().toISOString()); } catch (x) {}
-      notice("SpotLootWin keeps watching for free games", "It's in the tray by the clock. Click its icon to open it, or right-click it to quit."); }
+      notice("SpotLootWin keeps watching for free games", MAC ? "Its icon stays in the menu bar. Click it to open SpotLootWin or to quit." : "It's in the tray by the clock. Click its icon to open it, or right-click it to quit."); }
   });
-  return win.loadURL(appUrl);
+  return win.loadURL(appUrl + (GAME_MODE && !SMOKE ? "#big" : ""));
 }
 
 function show() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -359,7 +376,7 @@ function createTray() {
   tray = new Tray(trayIcon.isEmpty() ? big.resize({ width: 16, height: 16 }) : trayIcon);
   tray.setToolTip("SpotLootWin " + app.getVersion());
   trayMenu();
-  tray.on("click", show);
+  if (!MAC) tray.on("click", show);                  // on a Mac a click opens the menu
 }
 
 /* The tray menu, from the design's "Lite" board: what SpotLootWin is doing first, then the few things you do from
@@ -384,13 +401,22 @@ function trayMenu() {
     ...(on.length ? [st.pauseUntil ? { label: "Resume autopilot", click: () => autopilot.pauseFor(0) } : { label: "Pause autopilot for 24 h", click: () => autopilot.pauseFor(24 * 36e5) }] : []),
     { type: "separator" },
     { label: "Settings", submenu: [
-      { label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
-      { label: "Forget saved store passwords", click: forgetSignIns },
-      { label: "Start with Windows (in the tray)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
+      // Saved passwords are only filled in after a Windows Hello check, so they are a Windows feature.
+      ...(WIN ? [{ label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
+        { label: "Forget saved store passwords", click: forgetSignIns }] : []),
+      ...(menuEntry ? [{ label: "Add SpotLootWin to Steam", click: addSelfToSteam }] : []),
+      { label: WIN ? "Start with Windows (in the tray)" : "Start when I sign in (in the background)", type: "checkbox", checked: !!bg && bg.isOn(), click: item => { if (bg) item.checked = bg.set(item.checked); } },
       { label: "Check for a new version", click: () => { show(); checkUpdates(true); } },
     ] },
     { label: "Quit", click: () => { quitting = true; app.quit(); } }
   ]));
+}
+
+/* Steam Deck: SpotLootWin in the Steam library, so it opens in Game Mode too. */
+function addSelfToSteam() {
+  plat.addToSteam({ file: menuEntry, openLink: u => shell.openExternal(u), run: (file, args) => new Promise((ok, no) => execFile(file, args, { timeout: 15000 }, e => e ? no(e) : ok())) })
+    .then(() => notice("SpotLootWin is on its way to Steam", "Steam shows it in your library under Non-Steam. Open it from there in Game Mode."),
+      () => notice("Steam did not answer", "Open Steam first, then choose Add SpotLootWin to Steam again."));
 }
 
 /* The Sunday summary (digest.js): a notification on Sunday evening, or from the tray at any time. */
@@ -464,7 +490,19 @@ function friendly(e) {
   if (/404|Cannot find latest|No published versions/i.test(m)) return "GitHub has no SpotLootWin release this app can install yet.";
   return m.split("\n")[0].slice(0, 200) || "The update check did not work.";
 }
+/* An app without a paid Apple certificate may not replace itself on a Mac, so there it says a new version is out and
+   opens its download page when asked. */
+async function macUpdate() {
+  setUpd({ state: "checking", msg: "", page: "" });
+  try {
+    const r = await fetch("https://api.github.com/repos/SpotLootWin/spotlootwin/releases?per_page=20", { headers: { accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error("GitHub answered " + r.status);
+    const best = plat.newestRelease(await r.json(), app.getVersion(), /\.dmg$/);
+    return best ? setUpd({ state: "off", version: best.version, page: best.url, msg: "SpotLootWin " + best.version + " is out. Download it from its GitHub page and drag it over the old one" }) : setUpd({ state: "newest", version: app.getVersion() });
+  } catch (e) { return setUpd({ state: "error", msg: friendly(e) }); }
+}
 async function checkUpdates(asked) {
+  if (MAC && app.isPackaged) { const s = await macUpdate(); if (asked && s.page) openOutside(s.page); return s; }
   const u = getUpdater();
   if (!u) return setUpd({ state: "off", msg: app.isPackaged ? "The updater is missing from this copy." : "Updates only work in the installed app." });
   if (updState.state === "downloading" || updState.state === "ready") return updState;   // already on its way
@@ -506,9 +544,15 @@ else {
       await createWindow();
       shownAt = Date.now();
       if (SMOKE) return smoke();
-      bg = background.createBackground({ app, packaged: app.isPackaged, file: path.join(app.getPath("userData"), "background.json") });
-      createTray();
-      if (bg.firstTime && app.isPackaged) notice("SpotLootWin starts with Windows", "It waits in the tray and looks for free games in the background. To stop that, right-click its tray icon and untick Start with Windows.");
+      // Linux: an entry in the menu (an AppImage installs none), and start-at-sign-in as a file (Electron has no call for it).
+      let login = app;
+      if (process.platform === "linux" && app.isPackaged) try {
+        const home = app.getPath("home"), exe = plat.linuxExe(), icon = path.join(bundled(), "icons", "icon-512.png");
+        menuEntry = plat.linuxMenu({ home, exe, iconFrom: icon }); login = plat.linuxLogin({ home, exe, icon: plat.APP_ID });
+      } catch (e) { console.error("menu entry not written: " + (e && e.message || e)); }
+      bg = background.createBackground({ app: login, packaged: app.isPackaged, file: path.join(app.getPath("userData"), "background.json") });
+      if (!GAME_MODE) createTray();
+      if (bg.firstTime && app.isPackaged && !GAME_MODE) notice(WIN ? "SpotLootWin starts with Windows" : "SpotLootWin starts when you sign in", "It waits in the tray and looks for free games in the background. To stop that, right-click its tray icon and untick " + (WIN ? "Start with Windows." : "Start when I sign in, under Settings."));
       saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
         run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
       saves.schedule();
@@ -531,5 +575,6 @@ else {
     }
   });
   app.on("before-quit", () => { quitting = true; if (releases) releases.stop(); if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
+  app.on("activate", show);                          // a click on the Dock icon (Mac)
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }

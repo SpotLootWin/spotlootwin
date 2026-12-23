@@ -54,6 +54,8 @@ On a Windows PC: download this repository as a ZIP, unzip it, and double-click *
 
 The **SpotLootWin app for Windows** checks your store sign-ins and reads your libraries itself, in a hidden browser of its own: you sign in to each store once, in a SpotLootWin window, and nothing opens in Chrome. In the browser version, add the Connector for the same: Chrome → Extensions → Developer mode → "Load unpacked" → the `extension` folder.
 
+The same app also runs on **Linux, the Steam Deck and Mac**: how to start it on each is in [docs/SETUP.md](docs/SETUP.md#linux-steam-deck-and-mac).
+
 ## Where it stands
 
 | Works today | In progress |

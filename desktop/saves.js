@@ -12,10 +12,18 @@ const path = require("node:path");
 const DAY = 864e5;
 const TIMEOUT = 30 * 60000;                 // a first backup of a big library can take minutes
 
-/* Where Ludusavi usually is on Windows: winget's links folder, Scoop, a Program Files install, or on PATH. */
-function candidates(env = process.env) {
+/* Where Ludusavi usually is. Windows: winget's links folder, Scoop, a Program Files install, or on PATH. Linux and Mac: on
+   PATH, the Flatpak's own starter (the usual way on a Steam Deck), Homebrew or Cargo. */
+function candidates(env = process.env, platform = process.platform) {
   const out = [];
   const add = p => { if (p && !out.includes(p)) out.push(p); };
+  if (platform !== "win32") {
+    const flat = path.join("flatpak", "exports", "bin", "com.github.mtkennerly.ludusavi");
+    for (const dir of String(env.PATH || "").split(":").filter(Boolean)) add(path.join(dir, "ludusavi"));
+    if (env.HOME) { add(path.join(env.HOME, ".local", "share", flat)); add(path.join(env.HOME, ".cargo", "bin", "ludusavi")); }
+    add(path.join("/var/lib", flat)); add("/opt/homebrew/bin/ludusavi"); add("/usr/local/bin/ludusavi");
+    return out;
+  }
   if (env.LOCALAPPDATA) {
     add(path.join(env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", "ludusavi.exe"));
     add(path.join(env.LOCALAPPDATA, "Programs", "ludusavi", "ludusavi.exe"));
@@ -46,6 +54,7 @@ function summarize(stdout) {
  * @param {(exe: string, args: string[], opts: object) => Promise<{stdout: string, stderr: string}>} o.run
  * @param {(p: string) => boolean} [o.exists]
  * @param {object} [o.env]
+ * @param {string} [o.platform]
  * @param {(s: object) => void} [o.push]
  * @param {() => number} [o.now]
  */
@@ -55,7 +64,7 @@ function createSaves(o) {
   try { data = { ...data, ...JSON.parse(fs.readFileSync(o.file, "utf8")) }; } catch (e) {}
   let running = null, timer = null, stopped = false;
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
-  const find = () => { if (data.exe && exists(data.exe)) return data.exe; const hit = candidates(o.env).find(exists) || ""; if (hit !== data.exe) { data.exe = hit; save(); } return hit; };
+  const find = () => { if (data.exe && exists(data.exe)) return data.exe; const hit = candidates(o.env, o.platform).find(exists) || ""; if (hit !== data.exe) { data.exe = hit; save(); } return hit; };
   const state = () => ({ found: !!find(), auto: !!data.auto, running: !!running, last: data.last });
   const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
 
