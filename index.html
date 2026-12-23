@@ -175,8 +175,8 @@ html[data-view=simple] #pfilters>:not(#pside):not(#pcount),html[data-view=simple
 html[data-view=simple] .pl-acct,html[data-view=simple] .pl-free,html[data-view=simple] .pl-chk,html[data-view=simple] .pl-blurb,html[data-view=simple] .pl-intro,html[data-view=simple] .pl-tools,html[data-view=simple] .pl-nosign,html[data-view=simple] #plats .run>p{display:none!important}
 html[data-view=simple] .pl-off{border-color:transparent;color:var(--muted)}
 /* Simple view, live drops: one button per card, store and price only. */
-html[data-view=simple] #live .cact [data-got]:not([aria-pressed="true"]){display:none}
-html[data-view=simple] #live .cbody .cgen,html[data-view=simple] #live .tag.tier,html[data-view=simple] #askbay,html[data-view=simple] .pagefoot{display:none!important}
+html[data-view=simple] :is(#live,#library) .cact [data-got]:not([aria-pressed="true"]){display:none}
+html[data-view=simple] :is(#live,#library) .cbody .cgen,html[data-view=simple] :is(#live,#library) .tag.tier,html[data-view=simple] #tiers,html[data-view=simple] #states,html[data-view=simple] #sort,html[data-view=simple] #askbay,html[data-view=simple] .pagefoot{display:none!important}
 .simplemore{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font:600 15px var(--body);cursor:pointer}
 .simplemore small{font:500 13px var(--body);color:var(--muted)}.simplemore:hover{border-color:var(--ice)}
 #pside{display:none}
@@ -1650,6 +1650,7 @@ if(canHover){
 }
 const initials=t=>String(t).replace(/[^\p{L}\p{N} ]/gu,"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 
+const simpleKeep=o=>o.kind==="game"&&onDevice(o)&&o.trust!=="third"&&o.trust!=="via"&&!isDemo(o)&&(!o.needs||marks.subs[o.needs]);
 function card(o,now){
   const ms=left(o,now), live=ms>0, got=has(o);
   const cls=!live?"":ms<48*36e5?"hot":ms<7*864e5?"warn":"";
@@ -1949,7 +1950,7 @@ function renderCore(){
   if(bo) ba.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Did you get ${esc(bo.title)}?</h2><div class="row"><button class="btn slim" data-act="got-yes">Yes, it is mine</button><button class="btn ghost slim" data-act="got-no">Not yet</button></div></div><p>“Yes” marks it as claimed. “Not yet” keeps it on your list as still to claim.</p>`;
   document.body.dataset.tab=ui.tab;
   for(const t of ["live","play","library","releases","deals","sources","stats","devices","clips"]){ $("view-"+t).hidden=ui.tab!==t; $("tab-"+t).setAttribute("aria-selected",ui.tab===t); }
-  $("c-live").textContent=loaded?games.length:"";   /* same number as the headline: full games free for a limited time, not the always-free collection */ $("c-library").textContent=loaded?offers.length:""; $("c-releases").textContent=relAll().length||""; renderPlay(now);
+  $("c-live").textContent=loaded?(look.view==="simple"?games.filter(o=>simpleKeep(o)&&!hidden(o)).length:games.length):"";   /* same number as the headline: full games free for a limited time, not the always-free collection */ $("c-library").textContent=loaded?offers.length:""; $("c-releases").textContent=relAll().length||""; renderPlay(now);
 
   const kindOf=o=>o.kind==="game"&&isDemo(o)?"demo":o.kind;      /* demos, prologues and teasers get their own shelf */
   /* "Everything" is everything a player wants: no demos and no tools for game makers (each has its own button); extras for games you do not have stay under In-game loot. */
@@ -1998,7 +1999,6 @@ function renderCore(){
       +(problem?`<div class="banner">${esc(problem)}</div>`:"")+evs.map(e=>{ const on=Date.parse(e.from)<=now; return `<div class="banner good"><b>${esc(e.store)} · ${esc(e.title)}</b> · ${on?"on now, until "+esc(fmtDate(e.to,true)):"from "+esc(fmtDate(e.from,true))}. ${esc(e.desc||"")} <a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Read the announcement ↗</a></div>`; }).join(""); }
   /* Simple view: only games you can keep on this device, from a store, with no subscription you don't have.
      Phones, consoles, playtests, key sites and subscription games wait behind one button. */
-  const simpleKeep=o=>o.kind==="game"&&onDevice(o)&&o.trust!=="third"&&o.trust!=="via"&&!isDemo(o)&&(!o.needs||marks.subs[o.needs]);
   const simpleCut=look.view==="simple"&&!ui.simpleAll?rows.filter(o=>!simpleKeep(o)):[], shownRows=simpleCut.length?rows.filter(simpleKeep):rows;
   $("live").innerHTML=rows.length?shownRows.map(o=>card(o,now)).join("")+(simpleCut.length?`<button class="simplemore" data-act="simple-all">Show ${simpleCut.length} more<small>${esc([...new Set(simpleCut.map(o=>o.platform&&!onDevice(o)?(/iOS|Android/.test(o.platform)?"phones":"consoles"):o.needs?"subscriptions":o.trust==="third"||o.trust==="via"?"key sites":"playtests and extras"))].join(", "))}</small></button>`:look.view==="simple"&&ui.simpleAll?`<button class="simplemore" data-act="simple-all">Show fewer<small>only games you can keep on this ${esc(DEV==="PC"?"PC":"device")}</small></button>`:""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
 
