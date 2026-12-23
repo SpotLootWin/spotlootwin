@@ -9,7 +9,7 @@ name: Windows app
 # Installed apps never see a release without files, and the release always holds everything merged so far.
 #
 # Nightly release: with the repository variable AUTO_RELEASE set to true, the same thing happens by itself every night
-# at 02:23 UTC (04:23 in Israel), but only when main has changes for the app since the last release (the free-games
+# at 02:23 UTC, but only when main has changes for the app since the last release (the free-games
 # list files refresh on their own and do not count) and the Tests run on the newest of those changes passed.
 on:
   schedule:
