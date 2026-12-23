@@ -11,12 +11,16 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +31,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,15 +54,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.google.android.gms.auth.api.identity.Identity
 import io.github.spotlootwin.core.Offer
+import io.github.spotlootwin.core.leftText
+import io.github.spotlootwin.core.lootQueue
 import io.github.spotlootwin.core.phoneOffers
+import io.github.spotlootwin.core.worthText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,84 +100,128 @@ private fun Home(tick: Int, reload: () -> Unit) {
     val refresh: () -> Unit = {
         if (!busy) { busy = true; scope.launch { note = withContext(Dispatchers.IO) { Radar.check(ctx, alert = false) }; busy = false; reload() } }
     }
-    // First open: fetch straight away instead of waiting for the background job.
-    LaunchedEffect(Unit) { if (local.feed() == null) refresh() }
+    // First open, or the list is more than an hour old: fetch now instead of waiting for the background job.
+    LaunchedEffect(Unit) { if (local.feed() == null || System.currentTimeMillis() - local.feedCheckedAt > 3_600_000) refresh() }
 
     Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Spot", color = Slw.spot, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Text("Loot", color = Slw.loot, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Text("Win", color = Slw.win, fontWeight = FontWeight.Black, fontSize = 22.sp)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = refresh, enabled = !busy) { Text(if (busy) "Checking…" else "Refresh", color = Slw.spot) }
         }
-        PrimaryTabRow(selectedTabIndex = tab, containerColor = Slw.bg, contentColor = Slw.text) {
-            listOf("Free now", "Looted", "Account").forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
-        }
-        note?.let { Text(it, color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 8.dp)) }
-        key(tick) {
-            when (tab) {
-                0 -> FreeNow(local)
-                1 -> Looted(local, reload)
-                else -> Account(local, reload)
-            }
-        }
-    }
-}
-
-private fun left(o: Offer, now: Instant): String {
-    val ms = o.msLeft(now)
-    if (ms == Long.MAX_VALUE) return "no end date"
-    val h = ms / 3_600_000
-    return if (h >= 48) "${h / 24} days left" else if (h >= 1) "${h} h left" else "${ms / 60_000} min left"
-}
-
-@Composable
-private fun FreeNow(local: Local) {
-    val ctx = LocalContext.current
-    val feed = local.feed()
-    val now = Instant.now()
-    val account = local.account()
-    val claimed = account.claimedIds()
-    val list = feed?.let { phoneOffers(it, now, local.prefs()) }.orEmpty()
-    if (feed == null) { Empty("Getting the free-games list…"); return }
-    val todo = list.count { it.id !in claimed }
-    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Text(
-                if (todo == 0) "All looted. Nothing waiting." else "$todo free ${if (todo == 1) "game" else "games"} waiting for you",
-                color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-            )
-            Text("PC games looted here land in your store account, ready on the PC.", color = Slw.dim, fontSize = 13.sp)
-        }
-        items(list, key = { it.id }) { o ->
-            val got = account.claimed[o.id]?.takeIf { !it.gone }
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(o.title, color = Slw.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        val worth = o.price?.takeIf { it > 0 }?.let { " · worth ${o.cur ?: "€"}${"%.2f".format(it)}" } ?: ""
-                        Text("${o.store} · ${o.platform} · ${left(o, now)}$worth", color = Slw.dim, fontSize = 13.sp)
-                        if (got != null) Text(
-                            if (got.confirmed) "✓ IN YOUR ${o.store.uppercase()}" else "LOOTED · marked by you",
-                            color = if (got.confirmed) Slw.win else Slw.spot, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    if (got == null) Button(
-                        onClick = { ctx.startActivity(StoreActivity.intent(ctx, o)) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black),
-                    ) { Text("Loot it", fontWeight = FontWeight.Bold) }
+        note?.let { Text(it, color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 4.dp)) }
+        Box(Modifier.weight(1f)) {
+            key(tick) {
+                when (tab) {
+                    0 -> FreeNow(local, reload)
+                    1 -> Looted(local, reload)
+                    else -> Settings(local, reload)
                 }
             }
         }
+        NavigationBar(containerColor = Slw.card) {
+            val c = NavigationBarItemDefaults.colors(selectedTextColor = Slw.text, unselectedTextColor = Slw.dim, indicatorColor = Slw.line, selectedIconColor = Slw.loot, unselectedIconColor = Slw.dim)
+            listOf("Free now" to "◎", "Looted" to "▣", "Settings" to "⚙").forEachIndexed { i, (t, icon) ->
+                NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(icon, fontSize = 18.sp) }, label = { Text(t) }, colors = c)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FreeNow(local: Local, reload: () -> Unit) {
+    val ctx = LocalContext.current
+    val feed = local.feed()
+    if (feed == null) { Empty("Getting the free-games list…"); return }
+    val now = Instant.now()
+    val account = local.account()
+    val claimed = account.claimedIds()
+    val list = phoneOffers(feed, now, local.prefs())
+    val todo = lootQueue(list, claimed)
+    val detailed = local.detailed
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!local.storesPicked) item {
+            val stores = feed.offers.filter { it.isLive(now) }.map { it.store }.distinct().sorted()
+            val off = account.storesOff()
+            Card {
+                Text("Which stores do you use?", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Tap the ones you don't use to hide them. You can change this in Settings.", color = Slw.dim, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (s in stores) FilterChip(
+                        selected = s !in off, onClick = { setStore(local, ctx, s, s !in off); reload() }, label = { Text(s) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Slw.spot.copy(alpha = 0.2f), selectedLabelColor = Slw.text, labelColor = Slw.dim),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { local.storesPicked = true; reload() }, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Color.Black)) { Text("Done") }
+            }
+        }
+        item {
+            Card {
+                if (todo.isEmpty()) {
+                    Text("All looted.", color = Slw.win, fontWeight = FontWeight.Black, fontSize = 22.sp)
+                    Text("Nothing waiting. You'll get a notification when the next free game appears.", color = Slw.dim, fontSize = 13.sp)
+                } else {
+                    Text("${todo.size} free ${if (todo.size == 1) "game" else "games"} for you", color = Slw.text, fontWeight = FontWeight.Black, fontSize = 22.sp)
+                    val worth = worthText(todo)
+                    Text((if (worth.isNotEmpty()) "Worth $worth. " else "") + "PC games land in your store account, ready on the PC.", color = Slw.dim, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { ctx.startActivity(StoreActivity.run(ctx, todo)) }, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black), shape = RoundedCornerShape(12.dp),
+                    ) { Text(if (todo.size == 1) "Loot it" else "Loot them all", fontWeight = FontWeight.Black, fontSize = 17.sp) }
+                    Text("Opens each store page in turn. You press the store's button, then \"I got it\".", color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        items(list, key = { it.id }) { o -> GameCard(o, account.claimed[o.id]?.takeIf { !it.gone }, now, detailed) { ctx.startActivity(StoreActivity.intent(ctx, o)) } }
         item {
             val at = feed.updatedAt?.toEpochMilli()
             Text(
-                "List updated " + (at?.let { DateUtils.getRelativeTimeSpanString(it).toString() } ?: "recently") + ". Checked on its own about every 30 minutes.",
-                color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+                "List updated " + (at?.let { DateUtils.getRelativeTimeSpanString(it).toString() } ?: "recently") + ". Checked on its own about every 30 minutes, even with the app closed.",
+                color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
         }
     }
+}
+
+/** Art first: the game's picture with the title on it; the facts below. A looted game is dimmed with a stamp. */
+@Composable
+private fun GameCard(o: Offer, got: io.github.spotlootwin.core.Claim?, now: Instant, detailed: Boolean, onLoot: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Slw.card).border(1.dp, Slw.line, shape).clickable(enabled = got == null, onClick = onLoot)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Slw.line)) {
+            if (o.img != null) AsyncImage(model = o.img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(if (got != null) 0.45f else 1f))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xE6000000))))
+            Text(
+                leftText(o, now).uppercase(), color = if (o.msLeft(now) < 24 * 3_600_000L) Slw.loot else Slw.text, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+            if (got != null) Text(
+                if (got.confirmed) "✓ IN YOUR ${o.store.uppercase()}" else "LOOTED", color = if (got.confirmed) Slw.win else Slw.spot, fontWeight = FontWeight.Black, fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).border(2.dp, if (got.confirmed) Slw.win else Slw.spot, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            Text(o.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(12.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                val worth = worthText(listOf(o))
+                Text(listOfNotNull(o.store, o.platform.takeIf { detailed }, worth.takeIf { it.isNotEmpty() }?.let { "worth $it" }).joinToString(" · "), color = Slw.dim, fontSize = 13.sp)
+                if (detailed && o.genres.isNotEmpty()) Text(o.genres.take(3).joinToString(" · "), color = Slw.dim, fontSize = 12.sp)
+                o.desc?.takeIf { detailed && it.isNotBlank() }?.let { Text(it, color = Slw.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)) }
+            }
+            if (got == null) Button(onClick = onLoot, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("Loot it", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+private fun setStore(local: Local, ctx: android.content.Context, store: String, off: Boolean) {
+    local.update { it.withStore(store, off, System.currentTimeMillis()) }
+    if (local.syncOn) CheckWorker.syncSoon(ctx)
 }
 
 @Composable
@@ -167,14 +229,16 @@ private fun Looted(local: Local, reload: () -> Unit) {
     val ctx = LocalContext.current
     val list = local.account().claimed.filterValues { !it.gone }.entries.sortedByDescending { it.value.at }
     if (list.isEmpty()) { Empty("Nothing looted yet. Games you loot on this phone or on the PC show up here."); return }
+    val detailed = local.detailed
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text("${list.size} looted", color = Slw.text, fontWeight = FontWeight.Black, fontSize = 20.sp) }
         items(list, key = { it.key }) { (id, c) ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(c.t, color = Slw.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                         Text(
-                            "${c.s} · ${DateUtils.getRelativeTimeSpanString(c.at)} · " + if (c.confirmed) "confirmed by the store" else "marked by you",
+                            c.s + (if (detailed) " · ${DateUtils.getRelativeTimeSpanString(c.at)}" else "") + " · " + if (c.confirmed) "confirmed by the store" else "marked by you",
                             color = if (c.confirmed) Slw.win else Slw.dim, fontSize = 13.sp,
                         )
                     }
@@ -190,7 +254,7 @@ private fun Looted(local: Local, reload: () -> Unit) {
 }
 
 @Composable
-private fun Account(local: Local, reload: () -> Unit) {
+private fun Settings(local: Local, reload: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf(local.syncProblem) }
@@ -212,13 +276,26 @@ private fun Account(local: Local, reload: () -> Unit) {
             .addOnFailureListener { problem = "Google sign-in is not available in this build yet" }
     }
     val account = local.account()
+    val detailed = local.detailed
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card {
+                Text("How much to show", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.height(6.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("Simple", "Detailed").forEachIndexed { i, t ->
+                        SegmentedButton(selected = detailed == (i == 1), onClick = { local.detailed = i == 1; reload() }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(t) }
+                    }
+                }
+                Text(if (detailed) "Every fact on each card, and every setting." else "Big pictures, one button, only what you need.", color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
         item {
             Card {
                 Text("One account for PC and phone", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Sign in with the same Google account on the PC app and here. What you loot and the stores you switch off are kept in a hidden SpotLootWin file in your own Google Drive. SpotLootWin sees only that file, and has no server of its own. Each app keeps working on its own when the other is off.",
+                    "Sign in with the same Google account here and in the PC app. What you loot and the stores you switch off are kept in a hidden SpotLootWin file in your own Google Drive. SpotLootWin sees only that file and has no server of its own. Each app keeps working on its own when the other is off.",
                     color = Slw.dim, fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -240,10 +317,12 @@ private fun Account(local: Local, reload: () -> Unit) {
         }
         item {
             Card {
-                Text("What to show", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Toggle("PC games (loot them from the phone)", local.includePc) { local.includePc = it; reload() }
-                Toggle("In-game loot and extras", local.includeLoot) { local.includeLoot = it; reload() }
-                Toggle("Alerts for new games and last chances", local.alertsOn) { local.alertsOn = it; reload() }
+                Text("Alerts", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Toggle("New free games and last chances", local.alertsOn) { local.alertsOn = it; reload() }
+                if (detailed) {
+                    Toggle("PC games (loot them from the phone)", local.includePc) { local.includePc = it; reload() }
+                    Toggle("In-game loot and extras", local.includeLoot) { local.includeLoot = it; reload() }
+                }
             }
         }
         item {
@@ -252,11 +331,7 @@ private fun Account(local: Local, reload: () -> Unit) {
             Card {
                 Text("Stores", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("Switch off stores you don't use. Shared with the PC app.", color = Slw.dim, fontSize = 13.sp)
-                for (s in stores) Toggle(s, s !in off) { on ->
-                    local.update { it.withStore(s, !on, System.currentTimeMillis()) }
-                    if (local.syncOn) CheckWorker.syncSoon(ctx)
-                    reload()
-                }
+                for (s in stores) Toggle(s, s !in off) { on -> setStore(local, ctx, s, !on); reload() }
             }
         }
     }
@@ -273,7 +348,7 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Slw.card, RoundedCornerShape(14.dp)).border(1.dp, Slw.line, RoundedCornerShape(14.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().background(Slw.card, RoundedCornerShape(16.dp)).border(1.dp, Slw.line, RoundedCornerShape(16.dp)).padding(14.dp),
     ) { content() }
 }
 
