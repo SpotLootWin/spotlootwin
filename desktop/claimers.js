@@ -81,7 +81,7 @@ const EPIC_CHECKOUT = `(() => {
   let clicked = "";
   if (!captcha && !pin && accept && !accept.disabled) { accept.click(); clicked = "accept"; }
   else if (!captcha && !pin && order && !loading && !window.__slwOrdered) { window.__slwOrdered = true; order.click(); clicked = "order"; }
-  return { captcha, pin, clicked, order: !!order, thanks: /thanks for your order|order (is )?confirmed/i.test(body),
+  return { captcha, pin, clicked, order: !!order, login: /\/id\/login|\/login(\?|$)/i.test(location.href), thanks: /thanks for your order|order (is )?confirmed/i.test(body),
     region: /unavailable in your (country|region)/i.test(body), error: /failed to challenge captcha|something went wrong|try again later/i.test(body) };
 })()`;
 
@@ -136,6 +136,42 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
   } finally { try { page.close(); } catch (e) {} }
 }
 
+/* Epic, several games at once: Epic's checkout takes a list of offers (namespace and offer id, both in the free-games
+   list), the same address its cart uses. One Place Order claims them all. */
+function epicCheckoutUrl(items) {
+  const offers = (Array.isArray(items) ? items : []).filter(x => x && x.epic && /^[0-9a-f]{32}$/i.test(x.epic.ns) && /^[0-9a-f]{32}$/i.test(x.epic.id)).slice(0, 10);
+  if (!offers.length) return "";
+  return "https://store.epicgames.com/purchase?" + offers.map(x => "offers=1-" + x.epic.ns + "-" + x.epic.id).join("&") + "&showNavigation=true";
+}
+async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
+  const url = epicCheckoutUrl(items);
+  if (!url) return { r: "needs-you", note: "No Epic offer ids" };
+  let page;
+  try { page = await open(url); } catch (e) { return { r: "failed", note: "Epic's checkout did not open" }; }
+  const end = Date.now() + limit;
+  let ordered = false, seen = false;
+  try {
+    while (Date.now() < end) {
+      await wait(tick);
+      const views = [{ run: js => page.main(js) }, ...page.frames().filter(f => /epicgames\.com/i.test(f.url))];
+      for (const v of views) {
+        let c = null;
+        try { c = await v.run(EPIC_CHECKOUT); } catch (e) { c = null; }
+        if (!c) continue;
+        if (c.login) return { r: "signed-out", ordered };
+        if (c.captcha) return { r: "needs-you", note: "Epic shows a captcha", ordered };
+        if (c.pin) return { r: "needs-you", note: "Epic asks for your parental PIN", ordered };
+        if (c.thanks) return { r: "pressed", ordered: true };
+        if (c.region && !ordered) return { r: "needs-you", note: "Epic says one of them is not available in your region", ordered };
+        if (c.order) seen = true;
+        if (c.clicked === "order") ordered = true;
+        if (c.error && ordered) return { r: "needs-you", note: "Epic's checkout showed an error", ordered };
+      }
+    }
+    return { r: "needs-you", note: seen ? "Epic's checkout did not finish" : "Epic's checkout did not open", ordered };
+  } finally { try { page.close(); } catch (e) {} }
+}
+
 /* Which stores autopilot can do, and the one line about each store's rules that the user sees before switching it on.
    Store terms read on 16 Dec 2026; this is a summary for the user, not legal advice. */
 const CLAIMERS = { "GOG": gog, "Epic Games": epic };
@@ -146,4 +182,4 @@ const RULES = {
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 
-module.exports = { gog, gogResult, epic, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK };
+module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK };

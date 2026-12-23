@@ -160,12 +160,47 @@ input[type=search]{flex:1 1 240px}
 .aptable{overflow-x:auto} .aptable table{width:100%;border-collapse:collapse;font-size:14px}
 .aptable th,.aptable td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .aptable thead th{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.aptable tbody th{font:600 14px var(--display)} .aptable td.aprule{color:var(--muted);font-size:13.5px;max-width:46ch}
+.aptable tbody th{font:600 14px var(--display)} .aptable tbody th small{display:block;font:400 12.5px var(--body);color:var(--muted)} .aptable td.aprule{color:var(--muted);font-size:13.5px;max-width:46ch}
 .apseg{display:inline-flex;gap:4px} .apseg .chip[aria-pressed="true"]{border-color:var(--ice)}
 .apask{border:1px solid var(--warn);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--panel2)}
 .apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
 .apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
+.kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+@media (max-width:700px){ .kbtn kbd{display:none} }
+#pside{display:none}
+@media (min-width:1100px){
+  #pside{display:flex;flex-direction:column;gap:2px}
+  #shelfrow,#presets,#pstore,#pgroup{display:none!important}
+}
+.pside-h{margin:14px 0 6px;font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}.pside-h:first-child{margin-top:0}
+.pside-i{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:var(--ink2,var(--ink));padding:7px 10px;border-radius:8px;text-align:left;font:500 14px var(--body);cursor:pointer}
+.pside-i span:first-child{min-width:0;overflow-wrap:anywhere}.pside-i .c{margin-left:auto;font:500 12px var(--mono);color:var(--muted)}
+.pside-i:hover{background:var(--panel2)}.pside-i[aria-pressed="true"]{background:var(--panel2);color:var(--ice);box-shadow:inset 3px 0 0 var(--ice)}
+.pside-row{display:flex;align-items:center}.pside-row .pside-i{flex:1}.pside-x{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px 8px;font-size:16px}
+.pside-form input{width:100%;margin-top:4px;padding:7px 10px;font:500 13px var(--body);border:1px dashed var(--line);background:none;border-radius:8px}
+.pside-p{margin:2px 10px 4px;font-size:12.5px}.pside-chips{display:flex;flex-wrap:wrap;gap:6px}.pside-chips .chip{width:auto!important}
+#kveil{position:fixed;inset:0;z-index:55;background:#0008;display:flex;justify-content:center;align-items:flex-start;padding-top:12vh}#kveil[hidden]{display:none}
+.kbox{width:min(640px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 30px 80px #000a;overflow:hidden}
+#kq{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:16px 18px;font:500 18px var(--body);background:transparent;color:inherit}#kq:focus{outline:none}
+#klist{max-height:52vh;overflow:auto;padding:6px}.kgrp{padding:8px 12px 4px;font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.kitem{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;background:none;color:inherit;padding:9px 12px;border-radius:8px;cursor:pointer;font:500 15px var(--body)}
+.kitem small{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}.kitem[aria-selected="true"]{background:var(--panel2);box-shadow:inset 3px 0 0 var(--ice)}
+.khint{padding:8px 14px;border-top:1px solid var(--line)}.kempty{padding:14px 12px;color:var(--muted)}
+.onetap{display:flex;flex-direction:column;gap:8px}
+.otcard{display:grid;grid-template-columns:minmax(160px,300px) minmax(0,1fr);gap:18px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel2)}
+.otart{position:relative;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;padding:0;cursor:pointer}.otart .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.otbody{display:flex;flex-direction:column;gap:8px;min-width:0}.otbody h3{margin:0;font:700 22px var(--display)}.otbody p{margin:0}
+.otdone{margin:4px 0;font:600 16px var(--display);color:var(--ok)}
+@media (max-width:700px){ .otcard{grid-template-columns:1fr} }
+.stamp{position:fixed;left:50%;top:38%;z-index:60;transform:translate(-50%,-50%) rotate(-8deg);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 26px;border:4px solid var(--ok);border-radius:12px;background:#07140dee;color:var(--ok);pointer-events:none;box-shadow:0 20px 60px #000a}
+.stamp b{font:700 44px/1 var(--display);letter-spacing:.14em}.stamp span{font:600 14px var(--body);color:#c9f5df;max-width:40ch;text-align:center}
+@media (prefers-reduced-motion:no-preference){ .stamp{animation:stampin .32s cubic-bezier(.2,1.6,.4,1) both, stampout .4s ease-in 2.2s both} }
+@keyframes stampin{from{transform:translate(-50%,-50%) rotate(-8deg) scale(1.8);opacity:0}} @keyframes stampout{to{opacity:0}}
+.recapm{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;height:90px;align-items:end}
+.recapm span{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+.recapm i{display:block;width:55%;min-height:2px;border-radius:4px 4px 0 0;background:var(--ice,#6fd6ff)}
+.recapm small{font:600 11px var(--mono);color:var(--muted)}
 .apbox{display:grid;gap:10px;padding:12px 14px;margin:6px 0 4px;border:1px solid var(--line);border-radius:12px}
 
 .rel{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--panel)}
@@ -344,10 +379,22 @@ body:not([data-tab="live"]) .deck{display:none}
   .shell>.rail{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-x:hidden;overflow-y:auto;padding:0 9px 8px;box-sizing:border-box;scrollbar-width:none} .shell>.rail::-webkit-scrollbar{display:none}
   .shell>.rail>.tabs{position:static;flex-direction:column;gap:6px;border-bottom:0;overflow:visible;padding:0}
   #railstores{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:12px}
-  .rs{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 4px;min-height:30px}
-  .rs i{width:9px;height:9px;border-radius:50%;flex:none;background:#4a5468} .rs.in i{background:var(--ok)} .rs.out i{background:var(--warn)}
-  .rs span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)} .rs.in span{color:var(--ink)}
-  .rs button{font:600 12px var(--body);background:none;border:1px solid #4a5468;color:var(--ink);padding:4px 8px;cursor:pointer} .rs button:hover{border-color:var(--accent)}
+  .rhead{display:flex;align-items:center;gap:8px;min-height:28px} .rhead .lbl{flex:1;min-width:0}
+  .rgrp{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;margin-top:6px;font-size:12.5px;color:var(--muted)} .rgrp b{color:var(--ink);font-weight:600}
+  .slist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  .srow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:38px;padding:3px 0}
+  .sttl{font-size:14px;line-height:1.25;font-weight:500;color:var(--ink);overflow-wrap:anywhere} .sttl small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:1px}
+  .stico{position:relative;width:28px;height:28px;border-radius:7px;background:var(--panel2);display:grid;place-items:center;color:var(--muted);overflow:hidden}
+  .stico svg{width:16px;height:16px} .stico img{position:absolute;inset:0;width:100%;height:100%;padding:5px;background:var(--panel2);object-fit:contain}
+  .srow .yes{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap} .srow .yes svg{width:16px;height:16px;color:var(--ok)}
+  .srow.off{grid-template-columns:28px minmax(0,1fr) auto 18px;column-gap:6px} .srow.off .rbtn{padding:5px 8px} .rx{width:18px;height:28px;margin:0;padding:0;border:0;border-radius:6px;background:none;color:var(--muted);font:500 17px/1 var(--body);cursor:pointer} .rx:hover{color:var(--ink);background:var(--panel2)}
+  .srow.on{grid-template-columns:22px minmax(0,1fr) auto;min-height:30px;padding:2px 0} .srow.on .stico{width:22px;height:22px;border-radius:6px} .srow.on .stico svg{width:14px;height:14px} .srow.on .stico img{padding:3px}
+  .rbtn{font:600 12.5px var(--body);background:var(--panel2);border:1px solid transparent;border-radius:7px;color:var(--ink);padding:5px 10px;cursor:pointer;white-space:nowrap;text-decoration:none} .rbtn:hover{border-color:var(--muted)}
+  .rbtn.quiet{background:none;color:var(--ice);padding:4px 6px;margin-right:-6px} .rbtn:disabled{color:var(--muted);cursor:default;border-color:transparent}
+  .rnote{margin:0;font-size:13px;line-height:1.4;color:var(--muted)} .rnote.bad{color:var(--warn)} .racts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .rsaves{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+  .rday{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:13px;color:var(--ink)}
+  .rsw{width:36px;height:20px;border-radius:10px;border:0;padding:0;background:var(--muted);position:relative;cursor:pointer;flex:none} .rsw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--panel)} .rsw[aria-checked="true"]{background:var(--ok)} .rsw[aria-checked="true"]::after{left:19px}
 }
 
 /* ---- Big screen: the library only, large, for a controller or the keyboard ---- */
@@ -479,7 +526,7 @@ html[data-theme=light] .lcard .cact .btn.play.go{background:#0b7d4c;color:#fff}
 html[data-theme=light] .lcard .cact .btn.play.ghost{background:#fff}
 body.tv .lcard .ltitle{font-size:24px} body.tv .lcard .cact .btn.play{height:48px;font-size:17px}
 #pgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:26px 18px}
-#pgrid.tall{grid-template-columns:repeat(auto-fill,minmax(var(--cw,190px),1fr));gap:22px 16px}
+#pgrid.tall{grid-template-columns:repeat(auto-fill,var(--cw,190px));justify-content:start;gap:22px 16px}
 #pgrid.tall .lcard>.cover{aspect-ratio:2/3}
 #pgrid.tall .lcard .cact{flex-wrap:wrap}
 #pgrid.tall .lcard .cact .btn.play{flex:1 1 100%}
@@ -608,7 +655,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
   <a class="skip" href="#tabs">Skip to the games</a>
   <header class="top">
     <div class="brand"><span id="mark"></span><span class="wm" aria-label="SpotLootWin"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></span><span class="appver" id="appver" hidden></span></div>
-    <div class="row"><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
+    <div class="row"><button class="kbtn" data-act="kopen" aria-keyshortcuts="Control+K">Search<kbd>Ctrl K</kbd></button><div class="sweep" id="sweep"><span class="dot stale"></span>Connecting…</div><button class="btn ghost slim" id="lookbtn" data-act="look" aria-expanded="false" aria-controls="lookpanel">Look</button><button class="btn ghost slim" id="install" data-act="install" hidden>Install app</button></div>
   </header>
   <div class="shell">
   <div class="rail">
@@ -688,6 +735,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
     <div class="row" id="presets"></div>
     <div id="plib">
     <div class="row" id="pfilters">
+      <div id="pside"></div>
       <select id="pstore" aria-label="Store"></select>
       <select id="pshow" aria-label="Show"><option value="all">Everything</option><option value="installed">Installed on this PC</option><option value="st-backlog">Status: Backlog</option><option value="st-paused">Status: Paused</option><option value="st-done">Status: Finished</option><option value="st-dropped">Status: Dropped</option><option value="notinst">Not installed</option><option value="playing">Playing now</option><option value="fav">Favourites</option><option value="played">Played from here</option><option value="unplayed">Not played yet</option><option value="free">Collected free here</option><option value="noart">Missing a picture</option></select>
       <select id="pgenre" aria-label="Genre"></select>
@@ -794,6 +842,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="veil" id="veil" hidden></div>
 <div class="veil" id="hubveil" hidden></div>
 <div id="gameveil" hidden></div>
+<div id="kveil" hidden><div class="kbox" role="dialog" aria-modal="true" aria-label="Search everything"><input type="search" id="kq" placeholder="Search your games, free games and sections" aria-label="Search everything" autocomplete="off" role="combobox" aria-controls="klist" aria-expanded="true"><div id="klist" role="listbox"></div><div class="khint meta">↑ ↓ to move · Enter to open · Esc to close</div></div></div>
 <div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="peek" id="peek" hidden></div>
@@ -1146,9 +1195,13 @@ async function clipAct(a,d){ const c=d.id==="dir"?{i:"dir",p:clips.dir}:(clips.l
 /* Store icons: the small icon each store publishes for its own site, loaded from that site. Shown beside the store's name wherever it appears as a label. A try-out; the icons belong to the stores. */
 const SICO={"steam":"store.steampowered.com","epic games":"www.epicgames.com","epic games store":"www.epicgames.com","gog":"www.gog.com","itch.io":"itch.io","indiegala":"www.indiegala.com","stove":"store.onstove.com","ubisoft":"www.ubisoft.com","uplay":"www.ubisoft.com","ea":"signin.ea.com/p","origin":"signin.ea.com/p","xbox":"www.xbox.com","microsoft store":"apps.microsoft.com","amazon prime":"gaming.amazon.com","meta":"www.meta.com","playstation":"www.playstation.com","playstation plus":"www.playstation.com","nintendo":"www.nintendo.com","humble store":"www.humblebundle.com","humble bundle":"www.humblebundle.com","fanatical":"www.fanatical.com","greenmangaming":"www.greenmangaming.com","gamesplanet":"us.gamesplanet.com","gamersgate":"www.gamersgate.com","apple app store":"www.apple.com","google play":"play.google.com","blizzard shop":"shop.battle.net","gamebillet":"www.gamebillet.com","wingamestore":"www.wingamestore.com"};
 const sicoBad=new Set();
-function storeIcons(){ for(const el of document.querySelectorAll(".rs>span,.chip[data-store],.tag,.plat h3,.cmprow b,.runitem small,#railstores .rs span")){ if(el.dataset.si) continue; el.dataset.si="1"; const n=el.firstChild; if(!n||n.nodeType!==3) continue;
+/* Stores whose site has no icon at the usual address: their mark is drawn here (outlines from Simple Icons, CC0). */
+const markUri=(c,d)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="${c}" d="${d}"/></svg>`);
+const SMARK={"www.playstation.com":markUri("#2f8be6","M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"),"www.meta.com":markUri("#2f86f6","M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z")};
+const sicoSrc=host=>SMARK[host]||"https://"+host+"/favicon.ico";
+function storeIcons(){ for(const el of document.querySelectorAll(".chip[data-store],.tag,.plat h3,.cmprow b,.runitem small")){ if(el.dataset.si) continue; el.dataset.si="1"; const n=el.firstChild; if(!n||n.nodeType!==3) continue;
     const name=n.textContent.split(" · ")[0].trim().toLowerCase(), host=SICO[name]; if(!host||sicoBad.has(host)||el.children.length>2) continue;
-    const img=document.createElement("img"); img.className="sico"; img.alt=""; img.loading="lazy"; img.referrerPolicy="no-referrer"; img.src="https://"+host+"/favicon.ico"; img.onerror=()=>{ sicoBad.add(host); img.remove(); }; el.insertBefore(img,n); } }
+    const img=document.createElement("img"); img.className="sico"; img.alt=""; img.loading="lazy"; img.referrerPolicy="no-referrer"; img.src=sicoSrc(host); img.onerror=()=>{ sicoBad.add(host); img.remove(); }; el.insertBefore(img,n); } }
 /* Stores the user adds by hand: a name and the store's web address. SpotLootWin cannot read free games or a library from them; they are shortcuts kept beside the built-in stores. */
 let myStores=(()=>{ try{ const j=JSON.parse(localStorage.getItem("fgr-mystores")||"[]"); return Array.isArray(j)?j.filter(x=>x&&typeof x.n==="string"&&/^https:\/\//.test(String(x.u))).slice(0,40):[]; }catch(e){ return []; } })();
 const saveMyStores=()=>{ try{ localStorage.setItem("fgr-mystores",JSON.stringify(myStores)); }catch(e){} };
@@ -1158,18 +1211,38 @@ function renderMyStores(){ const el=$("mystores"); if(!el||ui.tab!=="sources") r
     ${myStores.map((x,i)=>`<div class="cmprow wide"><span><b>${esc(x.n)}</b> <span class="meta">${esc((()=>{ try{ return new URL(x.u).hostname.replace(/^www\./,""); }catch(e){ return ""; } })())}</span></span><span></span><span class="row" style="gap:6px;flex:0 0 auto"><a class="btn ghost slim" href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener noreferrer">Open ↗</a><button class="lnk" data-act="mystore-del" data-v="${i}">Remove</button></span></div>`).join("")}
     <form class="row" id="mystoreform"><input type="text" id="mystoren" maxlength="40" placeholder="Store name" aria-label="Store name" style="flex:1 1 160px"><input type="text" inputmode="url" id="mystoreu" maxlength="200" placeholder="https://…" aria-label="Store web address" style="flex:2 1 240px"><button class="btn slim" type="submit">Add store</button></form>`;
   if(h!==myStoresHtml){ myStoresHtml=h; el.innerHTML=h; } }
-function renderRail(){ const el=$("railstores"); if(!el) return; if(!APP){ el.innerHTML=""; return; }
+const SHOP_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6"/></svg>',
+  YES_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const storeTile=x=>{ const host=SICO[x.toLowerCase()]; return `<span class="stico" aria-hidden="true">${SHOP_SVG}${host&&!sicoBad.has(host)?`<img src="${esc(sicoSrc(host))}" data-host="${esc(host)}" alt="" referrerpolicy="no-referrer">`:""}</span>`; };
+/* The side list of stores: the ones that need a sign-in first, then the connected ones. Stores that share one account
+   (Xbox and Microsoft Store, PlayStation and PlayStation Plus) are one row, because one sign-in covers both. */
+function railStores(){
+  if(!ext) return `<div class="rhead"><span class="lbl">Your stores</span></div><p class="rnote">Add the Connector to sign in to your stores from here.</p><div class="racts"><button class="rbtn" data-act="go-tab" data-v="sources">Show me how</button></div>`;
   const mine=usedStores().filter(x=>extStatus[x]);
-  el.innerHTML=`<span class="lbl">Your stores</span>`+(!ext?`<div class="rs"><span>Add the Connector to sign in from here</span><button data-act="go-tab" data-v="sources">How</button></div>`
-    :mine.length?mine.map(x=>{ const t=extStatus[x], inn=t.state==="in"; return `<div class="rs ${inn?"in":t.state==="out"?"out":""}"><i></i><span title="${esc(x)}${t.user?" · "+esc(t.user):""}">${esc(x)}${inn&&t.user?` · ${esc(t.user)}`:""}${inn&&extLib[x]&&extLib[x].member===false?" · not a member":""}${/^same account as /.test(t.how||"")?`<small style="display:block;font-size:11px">${esc(t.how)}</small>`:""}</span>${inn?"":`<button data-act="ext-signin" data-v="${esc(x)}"${x==="EA"?' title="EA signs you out by itself after a short while. That is EA, not SpotLootWin."':""}>Sign in</button>`}</div>${x==="EA"&&t.state==="out"?`<div class="rs"><span style="font-size:12px">EA signs you out by itself after a short while</span></div>`:""}`; }).join("")
-    :`<div class="rs"><span>Checking your stores…</span></div>`)+(ext&&mine.length?`<div class="rs"><span>${libBusy?"Reading your games…":"Bought or collected something?"}</span><button data-act="lib-refresh"${libBusy?" disabled":""}>Refresh</button></div>`:"")+savesRail(); }
-/* Save games (Windows app with Ludusavi, desktop/saves.js): one line in the rail with the last backup and a Back up button. */
+  const hid=platforms.filter(isOffPlat).length, back=hid?`<div class="rgrp"><span><b>${hid}</b> hidden</span><button class="rbtn quiet" data-act="go-tab" data-v="sources" title="On the Platforms page, press “Use this store again”">Show</button></div>`:"";
+  if(!mine.length) return `<div class="rhead"><span class="lbl">Your stores</span></div><p class="rnote">${hid&&!usedStores().length?"Every store is hidden.":"Checking your stores…"}</p>`+back;
+  const parent=x=>{ const m=/^same account as (.+)$/.exec(extStatus[x].how||""); return m&&m[1]!==x&&mine.includes(m[1])?m[1]:null; };
+  const rows=mine.filter(x=>!parent(x)).map(x=>({x,t:extStatus[x],kids:mine.filter(k=>parent(k)===x)}));
+  const on=rows.filter(r=>r.t.state==="in"), off=rows.filter(r=>r.t.state!=="in").sort((a,b)=>(b.t.state==="out")-(a.t.state==="out"));
+  const row=({x,t,kids})=>{ const inn=t.state==="in", n=st=>extLib[st]&&Array.isArray(extLib[st].games)?extLib[st].games.length:0, games=[x,...kids].reduce((s,k)=>s+n(k),0), out=k=>extLib[k]&&extLib[k].member===false;
+    const sub=(inn?[[t.user,out(x)?"not a member":""].filter(Boolean).join(" · ")]:[t.state==="out"?(x==="EA"?"EA signs you out by itself after a while":""):/^sign in once/.test(t.how||"")?"":"Could not check"])
+      .concat(kids.map(k=>inn&&out(k)?k+": not a member":"With "+k)).filter(Boolean);
+    return `<li class="srow ${inn?"on":"off"}">${storeTile(x)}<span class="sttl"${t.how?` title="${esc(t.how)}"`:""}>${esc(x)}${sub.map(l=>`<small>${esc(l)}</small>`).join("")}</span>${inn?`<span class="yes">${games?games.toLocaleString()+(games===1?" game":" games"):""}<span role="img" aria-label="Signed in" title="Signed in" style="display:grid">${YES_SVG}</span></span>`:`<button class="rbtn" data-act="ext-signin" data-v="${esc(x)}" aria-label="Sign in to ${esc(x)}">Sign in</button><button class="rx" data-act="store-drop" data-v="${esc([x,...kids].join("|"))}" aria-label="I don't use ${esc([x,...kids].join(" or "))}" title="I don't use ${esc([x,...kids].join(" or "))}: hide it everywhere">×</button>`}</li>`; };
+  return `<div class="rhead"><span class="lbl">Your stores</span><button class="rbtn quiet" data-act="lib-refresh" title="Bought or collected something? Read your games from every store again"${libBusy?" disabled":""}>${libBusy?"Reading…":"Refresh"}</button></div>`
+    +(off.length?`<div class="rgrp"><span><b>${off.length}</b> to sign in</span>${off.length>1?`<button class="rbtn quiet" data-act="ext-connect">Sign in to all</button>`:""}</div><ul class="slist">${off.map(row).join("")}</ul>`:"")
+    +(on.length?`<div class="rgrp"><span><b>${on.length}</b> connected</span></div><ul class="slist">${on.map(row).join("")}</ul>`:"")+back; }
+let railHtml="";
+function renderRail(){ const el=$("railstores"); if(!el) return; const h=APP?railStores()+savesRail():""; if(h===railHtml) return;   // unchanged: leave it, so the icons do not flicker
+  const f=el.contains(document.activeElement)?focusKey():null; railHtml=h; el.innerHTML=h; if(f) refocus(f);
+  for(const img of el.querySelectorAll(".stico img")) img.onerror=()=>{ sicoBad.add(img.dataset.host); img.remove(); }; }
+/* Save games (Windows app with Ludusavi, desktop/saves.js): the last backup, a Back up button and the daily switch. */
 let savesSt=null;
 function savesRail(){ if(!savesSt) return "";
   const L=savesSt.last, ago=L&&L.at?(t=>t<36e5?Math.max(1,Math.round(t/6e4))+" min ago":t<864e5?Math.round(t/36e5)+" h ago":Math.round(t/864e5)+" days ago")(Date.now()-L.at):"";
-  if(!savesSt.found) return `<span class="lbl">Save games</span><div class="rs"><span>Back up your saves with the free <a href="https://github.com/mtkennerly/ludusavi#installation" target="_blank" rel="noopener">Ludusavi</a></span><button data-act="saves-look" title="Look for Ludusavi on this PC again">Look again</button></div>`;
-  return `<span class="lbl">Save games</span><div class="rs ${L&&!L.error&&!L.someFailed?"in":L?"out":""}"><i></i><span>${savesSt.running?"Backing up…":L?(L.error?"Backup did not work: "+esc(L.error):esc(L.games+" games backed up "+ago)+(L.someFailed?" · some failed":"")):"Not backed up yet"}</span><button data-act="saves-now"${savesSt.running?" disabled":""}>Back up</button></div>`
-    +`<div class="rs"><span>Back up once a day</span><button data-act="saves-auto" aria-pressed="${!!savesSt.auto}">${savesSt.auto?"On":"Off"}</button></div>`; }
+  const box=h=>`<div class="rsaves"><div class="rhead"><span class="lbl">Save games</span></div>${h}</div>`;
+  if(!savesSt.found) return box(`<p class="rnote">Back up your saves with Ludusavi, a free app.</p><div class="racts"><a class="rbtn" href="https://github.com/mtkennerly/ludusavi#installation" target="_blank" rel="noopener">Get Ludusavi ↗</a><button class="rbtn quiet" data-act="saves-look" title="Look for Ludusavi on this PC again">I have it</button></div>`);
+  return box(`<p class="rnote${L&&(L.error||L.someFailed)?" bad":""}">${savesSt.running?"Backing up…":L?(L.error?"Backup did not work: "+esc(L.error):esc(L.games+" games backed up "+ago)+(L.someFailed?" · some failed":"")):"Not backed up yet"}</p>
+    <div class="rday"><span id="rdaylbl">Back up every day</span><button class="rsw" role="switch" data-act="saves-auto" aria-checked="${!!savesSt.auto}" aria-labelledby="rdaylbl"></button></div><div class="racts"><button class="rbtn" data-act="saves-now"${savesSt.running?" disabled":""}>Back up now</button></div>`); }
 function renderPresets(){ const el=$("presets"); if(!el) return; const names=Object.keys(presets).sort();
   el.innerHTML=`<span class="lbl">Saved filters</span>`+names.map(n=>`<button class="chip" data-act="preset" data-v="${esc(n)}">${esc(n)}</button><button class="chip" data-act="delpreset" data-v="${esc(n)}" aria-label="Delete saved filter ${esc(n)}">×</button>`).join("")
     +`<form class="row" id="presetform" style="flex:1 1 260px"><input type="text" id="presetname" placeholder="Name the filters you have set now" aria-label="Name for these filters" maxlength="30" style="flex:1"><button class="btn ghost slim" type="submit">Save filters</button></form>`; }
@@ -1245,6 +1318,11 @@ function acctAsk(op){ if(!ext||!ext.inApp) return; const own=Object.keys(marks.c
 function acctSoon(){ if(acctApplying||!acct||!acct.on) return; clearTimeout(acctT); acctT=setTimeout(()=>acctAsk("sync"),4000); }
 setInterval(()=>{ if(acct&&acct.on) acctAsk("sync"); },15*60*1000);
 try{ extStatus=JSON.parse(localStorage.getItem("fgr-ext")||"{}")||{}; }catch(e){}
+const isOffPlat=p=>!!(p.stores||[]).length&&p.stores.every(x=>marks.off[x]);
+/* "I don't use this store": out of every list, sign-in and loot run. Its autopilot goes off too, or the app would keep looting there. */
+function setStoresOff(list,off){ for(const x of list){ if(off) marks.off[x]=true; else delete marks.off[x]; }
+  saveMarks(); if(ext) extAsk("status",{keys:usedStores()});
+  if(off&&auto) for(const x of list) if((auto.on||{})[x]) window.slwDesktop.autopilot.set(x,false).then(r=>{ if(r&&r.state){ auto=r.state; render(); } }).catch(()=>toast("Could not turn off autopilot for "+x+". Turn it off in the loot run")); }
 const usedStores=()=>[...new Set(platforms.flatMap(p=>p.stores||[]))].filter(x=>!marks.off[x]);
 const extAsk=(ask,extra)=>window.postMessage(Object.assign({fgrApp:true,ask},extra||{}),location.origin);
 const extOf=p=>{ for(const st of (p&&p.stores)||[]) if(extStatus[st]) return extStatus[st]; return null; };
@@ -1322,8 +1400,8 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
     if(same&&d.kind==="status"&&!d.library) return; }   /* the Connector repeats its status often; redrawing for nothing made buttons lose clicks */
   if(d.kind==="chrome"){ const ks=(d.keys||[]).join(", ");
     if(d.step==="in") toast("✓ "+d.key+" came over from Chrome: signed in");
-    else if(d.step==="not-in") toast(d.key+" did not come over from Chrome. Press Start again to sign in to it in a SpotLootWin window");
-    else if(d.step==="left"&&ks) toast("Not signed in through Chrome: "+ks+". Press Start again to sign in to "+((d.keys||[]).length>1?"them":"it")+" in a SpotLootWin window");
+    else if(d.step==="not-in") toast(d.key+" did not come over from Chrome yet. Finish signing in to it in Chrome, then press its Sign in again");
+    else if(d.step==="left"&&ks) toast("Not signed in through Chrome yet: "+ks+". Press Sign in again whenever you want to finish");
     else if(d.step==="no-connector") toast("Chrome does not have the SpotLootWin Connector yet: the page in Chrome says how to add it. Or press Start again to sign in in SpotLootWin windows");
     return; }
   if(d.kind==="connect") toast(d.opened&&d.chrome?`Opened ${d.opened===1?"the sign-in":"the sign-ins"} in Chrome. Chrome fills in your saved passwords as usual, and each store you sign in to there comes over to SpotLootWin by itself`:d.opened?(ext&&ext.inApp?`Opened a SpotLootWin sign-in window${d.opened>1?` for the first of ${d.opened} stores; the next one opens when you finish signing in, and closing a window stops there`:""}. Sign in on the store's own page once; SpotLootWin never sees your password`:`Opened ${d.opened} sign-in ${d.opened===1?"page":"pages"} in a new window. Chrome fills in your saved passwords; press “Sign in” on each`):"You are already signed in to every store you use");
@@ -1342,6 +1420,12 @@ if(DESK){ try{ window.slwDesktop.info().then(i=>{ if(i){ appVer=i.version||""; a
 /* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
    one store at a time, after reading that store's rule. Steam is always one tap. */
 let apOk=false;
+/* One-tap queue: games skipped for now (this session only), and the LOOTED stamp when a store confirms a game you opened from here. */
+const otSkip=new Set(); let lootSeen=null;
+function lootedStamp(titles){ if(!titles.length) return; const el=document.createElement("div"); el.className="stamp"; el.setAttribute("role","status");
+  el.innerHTML=`<b>LOOTED</b><span>${esc(titles.slice(0,2).join(", "))}${titles.length>2?" +"+(titles.length-2):""}</span>`; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function checkLooted(now){ try{ const ids=collectTargets(now,true).filter(o=>owned(o)).map(o=>o.id); if(lootSeen===null){ lootSeen=new Set(ids); return; }
+  const fresh=ids.filter(id=>!lootSeen.has(id)); fresh.forEach(id=>lootSeen.add(id)); const mine=fresh.filter(id=>opened[id]); if(mine.length) lootedStamp(mine.map(id=>(offers.find(o=>o.id===id)||{}).title||"").filter(Boolean)); }catch(e){} }
 let auto=null, apAsk="", apBusy=false, lootHereOn=true;
 if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
@@ -1358,10 +1442,11 @@ function apBlock(now){
   if(!auto) return "";
   const can=auto.can||[], never=auto.never||[], on=auto.on||{}, runs=auto.runs||[], last=runs[0], anyOn=can.some(s=>on[s]);
   const sign=st=>{ const t=extStatus[st]; return !t?`<span class="aprule">Not checked</span>`:t.state==="in"?`<span class="ok">${esc(t.user||"Signed in")}</span>`:`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`; };
-  const row=(st,locked)=>`<tr><th scope="row">${esc(st)}</th><td>${sign(st)}</td><td>${locked?`<span class="aprule">One tap, always</span>`:`<span class="apseg" role="group" aria-label="How ${esc(st)} is looted"><button class="chip" data-act="${on[st]?"ap-toggle":"ap-noop"}" data-v="${esc(st)}" aria-pressed="${!on[st]}">One tap</button><button class="chip" data-act="${on[st]?"ap-noop":"ap-toggle"}" data-v="${esc(st)}" aria-pressed="${!!on[st]}">Autopilot</button></span>`}${!locked&&(auto.paused||{})[st]?`<small class="aprule" style="display:block">Autopilot paused: ${esc(auto.paused[st])}</small>`:""}</td><td class="aprule">${esc((auto.rules||{})[st]||"")}</td></tr>`;
+  const drop=st=>{ const t=(auto.times||{})[st]; return t?`<small>${t.at?(t.sure?"Adds games at ":"Often adds games at ")+esc(hhmm(t.at)):"Adds games at no fixed hour"}</small>`:""; };
+  const row=(st,locked)=>`<tr><th scope="row">${esc(st)}${drop(st)}</th><td>${sign(st)}</td><td>${locked?`<span class="aprule">One tap, always</span>`:`<span class="apseg" role="group" aria-label="How ${esc(st)} is looted"><button class="chip" data-act="${on[st]?"ap-toggle":"ap-noop"}" data-v="${esc(st)}" aria-pressed="${!on[st]}">One tap</button><button class="chip" data-act="${on[st]?"ap-noop":"ap-toggle"}" data-v="${esc(st)}" aria-pressed="${!!on[st]}">Autopilot</button></span>`}${!locked&&(auto.paused||{})[st]?`<small class="aprule" style="display:block">Autopilot paused: ${esc(auto.paused[st])}</small>`:""}</td><td class="aprule">${esc((auto.rules||{})[st]||"")}</td></tr>`;
   const chips=`<div class="aptable"><table><thead><tr><th>Store</th><th>Sign-in</th><th>How it is looted</th><th>The store's rule</th></tr></thead><tbody>${can.map(st=>row(st,false)).join("")}${never.map(st=>row(st,true)).join("")}</tbody></table></div>`;
   const ask=apAsk?`<div class="apask" role="dialog" aria-label="Autopilot for ${esc(apAsk)}"><span class="lbl">When you turn autopilot on</span><h3>Autopilot for ${esc(apAsk)}?</h3><p>${esc((auto.rules||{})[apAsk]||"")}</p>
-    <p class="meta">SpotLootWin will loot a new free ${esc(apAsk)} game by itself, in its own window signed in to ${esc(apAsk)}, soon after spotting it, and a daily catch-up run at 20:43 takes anything it missed and writes your report. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.</p>
+    <p class="meta">SpotLootWin will loot a new free ${esc(apAsk)} game by itself, in its own window signed in to ${esc(apAsk)}, soon after spotting it, and a daily catch-up run at ${esc(hhmm(auto.daily))} your time takes anything it missed and writes your report. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.</p>
     <button class="apok" role="checkbox" aria-checked="${apOk}" data-act="ap-ok" id="apok"><span aria-hidden="true">${apOk?"✓":""}</span>I read ${esc(apAsk)}'s rule and accept the risk for my account</button>
     <div class="row"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}" id="apgo"${apOk?"":" disabled"}>Turn on autopilot</button><button class="btn ghost slim" data-act="ap-cancel">Keep one tap</button></div></div>`:"";
   const line=x=>{ const [ic,say]=AP_SAY[x.r]||["?",x.r], o=offers.find(y=>y.id===x.id), act=x.r==="signed-out"?`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`:(x.r==="needs-you"||x.r==="failed"||x.r==="pressed"||x.r==="paused")&&o&&!owned(o)&&isLive(o,now)?`<a class="btn slim" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Loot it ↗</a>`:"";
@@ -1621,21 +1706,24 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.12";
+const EXT_WANT="0.9.14";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
   if(location.hostname==="localhost"){ try{ const s=await (await fetch("session.json",{cache:"no-store"})).json(); health.helper={ok:true,cur:s.clips===2}; }catch(e){ health.helper={ok:false}; } } else health.helper=null;
   try{ const r=await fetch("links.json",{cache:"force-cache"}); if(r.ok){ const m=(await r.text()).slice(0,200).match(/"at":"([^"]+)"/); health.links=m?m[1]:""; } }catch(e){}
   health.busy=false; health.at=Date.now(); if(ui.tab==="stats") render(); }
+/* The free-games list is rebuilt every 3 hours. After 8 hours without a new one, GitHub has skipped runs and new
+   giveaways may be missing: say so where the games are, not only on the health panel. */
+const QUIET=8*36e5;
 function healthRows(now){ const rows=[], add=(ok,what,say,todo)=>rows.push({ok,what,say,todo:todo||""}), age=t=>t?ago(t):"never";
   const up=status&&status.updatedAt?Date.parse(status.updatedAt):0, local=location.hostname==="localhost";
-  add(up&&now-up<36*36e5,"Free games list",up?"Updated "+age(status.updatedAt):"No list loaded",up&&now-up<36*36e5?"":local?"Set up automatic updates (below) so the list stays new by itself.":"The list should refresh every few hours. If it stays old, the project's refresh job has stopped.");
+  add(up&&now-up<QUIET,"Free games list",up?"Updated "+age(status.updatedAt)+(now-up>=QUIET?" (it should be every 3 hours)":""):"No list loaded",up&&now-up<QUIET?"":local?"Set up automatic updates (below) so the list stays new by itself.":"The list should refresh every few hours. If it stays old, the project's refresh job has stopped.");
   if(local){ const us=updSay(); add(!!upd&&!us,"Automatic updates",!upd?"Checking…":us?us[0].toUpperCase()+us.slice(1):"On · last checked "+(upd.at?ago(new Date(upd.at).toISOString()):"just now")+(updNew?" · a new version is waiting for a reload":""),us?"Updates come from GitHub through the PC helper. Set-up is once: double-click 'Set up automatic updates' in the SpotLootWin folder and sign in to GitHub in the browser page that opens. Then reload SpotLootWin Connector once in chrome://extensions.":""); }
   const bad=status&&status.sources?Object.entries(status.sources).filter(([,v])=>v&&v.ok===false).map(([k])=>k):[];
   if(status&&status.sources) add(!bad.length,"Sources of free games",bad.length?bad.length+" did not answer: "+bad.join(", "):Object.keys(status.sources).length+" sources answered",bad.length?"Usually this fixes itself at the next refresh. Offers from the other sources are still shown.":"");
   if(APP){ if(ext&&ext.inApp) add(true,"Store checks","Built into the SpotLootWin app: no Chrome add-on needed",""); else add(!!ext&&verNum(ext.version)>=verNum(EXT_WANT),"Connector (Chrome add-on)",ext?"Version "+ext.version:"Not found in this browser",!ext?"Without it SpotLootWin cannot see your sign-ins or your libraries. To add it: open chrome://extensions, switch on Developer mode, press Load unpacked and choose the extension folder inside the SpotLootWin folder.":verNum(ext.version)<verNum(EXT_WANT)?"A newer one is in the SpotLootWin folder (version "+EXT_WANT+"). It reloads itself within half an hour; to do it now, press Reload on SpotLootWin Connector in chrome://extensions.":"");
-    if(ext){ const st=Object.entries(extStatus||{}), inn=st.filter(([,v])=>v&&v.state==="in").length, out=st.filter(([,v])=>v&&v.state==="out").map(([k])=>k);
+    if(ext){ const st=Object.entries(extStatus||{}).filter(([k])=>!marks.off[k]), inn=st.filter(([,v])=>v&&v.state==="in").length, out=st.filter(([,v])=>v&&v.state==="out").map(([k])=>k);
       add(!out.length,"Store sign-ins",st.length?inn+" of "+st.length+" signed in"+(out.length?" · not signed in: "+out.join(", "):""):"Not checked yet",out.length?"Press Sign in next to the store in the side list. EA signs you out by itself after a short while.":"");
       const libs=Object.entries(extLib||{}).filter(([,L])=>L&&Array.isArray(L.games)), kept=libs.filter(([,L])=>L.stale).map(([k])=>k), newest=Math.max(0,...libs.map(([,L])=>L.at||0));
       add(libs.length>0&&!kept.length&&now-newest<3*864e5,"Your libraries",libs.length?libs.length+(libs.length===1?" store":" stores")+" read, last "+age(new Date(newest).toISOString())+(kept.length?" · could not read just now: "+kept.join(", "):""):"None read yet",kept.length?"SpotLootWin kept the last good list. Press Refresh in the side list. If one store keeps failing, that store changed its pages and its reader needs an update.":libs.length?"":"Sign in to a store, then press Refresh in the side list."); } }
@@ -1649,7 +1737,41 @@ function healthRows(now){ const rows=[], add=(ok,what,say,todo)=>rows.push({ok,w
 function healthHtml(now){ checkHealth(); const rows=healthRows(now), badN=rows.filter(r=>!r.ok).length;
   return `<div class="run"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Is everything working? ${badN?`<span class="tag need">${badN} to look at</span>`:`<span class="tag ok">All good</span>`}</h2><button class="btn ghost slim" data-act="health-copy">Copy report</button></div>
     ${rows.map(r=>`<div class="cmprow wide"><span><i class="recdot ${r.ok?"on":""}" style="${r.ok?"":"background:var(--warn)"}"></i> <b>${esc(r.what)}</b></span><span>${esc(r.say)}${r.todo?`<br><span class="meta">${esc(r.todo)}</span>`:""}</span><span></span></div>`).join("")}
-    <p class="foot" style="margin:8px 0 0">“Copy report” copies these lines, with no names, game titles or accounts, so you can paste them when you ask for help.</p></div>`; }
+    <p class="foot" style="margin:8px 0 0">“Copy report” copies these lines${DESK?", plus the app's version, update, autopilot and backup state and the last lines of its update log,":""} with no names, game titles or accounts, so you can paste them when you ask for help.</p></div>`; }
+/* "Your year of free games": a recap of the free games looted this year (store-confirmed, or marked by you), their
+   normal price, by store and by month, with a copyable line and a picture to share. In the first week of January it
+   shows the year that just ended. */
+function recapYear(now){ const d=new Date(now); return d.getMonth()===0&&d.getDate()<=7?d.getFullYear()-1:d.getFullYear(); }
+function recapData(now){
+  const y=String(recapYear(now)), seen={}, games=[];
+  const add=(id,t,s,p,c,at,how)=>{ if(!t||seen[id]) return; const yr=String(at||"").slice(0,4); if(yr!==y) return; seen[id]=1; games.push({id,t,s,p:Number(p)||0,c:c||"€",at:String(at),how}); };
+  for(const o of offers) if(o.kind==="game"&&owned(o)) add(o.id,o.title,o.store,o.price,o.cur,(marks.claimed[o.id]&&marks.claimed[o.id].at?new Date(marks.claimed[o.id].at).toISOString():o.from)||"","store");
+  for(const [id,m] of Object.entries(marks.claimed||{})) if(m&&m.at) add(id,m.t,m.s,m.p,m.c,new Date(m.at).toISOString(),"you");
+  const byStore={}, byMonth=Array(12).fill(0);
+  for(const g of games){ byStore[g.s]=(byStore[g.s]||0)+1; const mo=Number(g.at.slice(5,7))-1; if(mo>=0&&mo<12) byMonth[mo]++; }
+  const top=[...games].sort((a,b)=>b.p-a.p).filter(g=>g.p>0).slice(0,3);
+  return { y, games, n:games.length, value:money(games.map(g=>[g.c,g.p])), byStore:Object.entries(byStore).sort((a,b)=>b[1]-a[1]), byMonth, top, best:byMonth.indexOf(Math.max(...byMonth)) };
+}
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function recapLine(r){ return `My ${r.y} on SpotLootWin: ${r.n} free ${r.n===1?"game":"games"} looted, worth ${r.value}`+(r.byStore.length?" ("+r.byStore.slice(0,4).map(([s,n])=>s+" "+n).join(", ")+")":"")+(r.top[0]?". Best find: "+r.top[0].t:"")+". Spot it, Loot it, Win it!"; }
+function recapHtml(now){ const r=recapData(now); if(!r.n) return "";
+  const max=Math.max(1,...r.byMonth);
+  return `<div class="run recap"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Your ${esc(r.y)} haul</h2><span class="row" style="gap:6px"><button class="btn slim" data-act="recap-copy">Copy</button><button class="btn ghost slim" data-act="recap-png">Save picture</button></span></div>
+    <div class="statgrid">${[[r.n,"free games looted"],[esc(r.value),"their normal price"],[esc((r.byStore[0]||["–"])[0]),"where you looted most"],[esc(r.byMonth[r.best]?MONTHS[r.best]:"–"),"your best month"]].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="recapm" aria-label="Free games looted per month">${r.byMonth.map((v,i)=>`<span title="${MONTHS[i]}: ${v}"><i style="height:${Math.round(v/max*100)}%"></i><small>${MONTHS[i][0]}</small></span>`).join("")}</div>
+    ${r.top.length?`<p class="foot" style="margin:0">Most valuable: ${r.top.map(g=>`<b>${esc(g.t)}</b> (${esc(g.c)}${Math.round(g.p)})`).join(" · ")}</p>`:""}</div>`; }
+function recapPng(now){ const r=recapData(now), W=1200, H=630, cv=document.createElement("canvas"); cv.width=W; cv.height=H; const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,"#090b10"); g.addColorStop(1,"#141a26"); x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.fillStyle="#6fd6ff"; x.font="600 30px Barlow, sans-serif"; x.fillText("SPOT IT, LOOT IT, WIN IT!",64,88);
+  x.fillStyle="#eef1f6"; x.font="700 64px Barlow, sans-serif"; x.fillText("My "+r.y+" haul",64,170);
+  x.fillStyle="#ff5a2c"; x.font="700 120px Barlow, sans-serif"; x.fillText(String(r.n),64,320); const nw=x.measureText(String(r.n)).width;
+  x.fillStyle="#eef1f6"; x.font="500 36px Barlow, sans-serif"; x.fillText("free "+(r.n===1?"game":"games")+" looted",64+nw+20,316);
+  x.fillStyle="#55e0a0"; x.font="700 56px Barlow, sans-serif"; x.fillText(r.value,64,410); x.fillStyle="#8d97aa"; x.font="500 28px Barlow, sans-serif"; x.fillText("their normal price",64,452);
+  const st=r.byStore.slice(0,5), mx=Math.max(1,...st.map(s=>s[1]));
+  st.forEach(([s,n],i)=>{ const yy=230+i*62; x.fillStyle="#8d97aa"; x.font="500 26px Barlow, sans-serif"; x.fillText(s,700,yy); x.fillStyle="#262d3b"; x.fillRect(700,yy+12,420,16); x.fillStyle="#6fd6ff"; x.fillRect(700,yy+12,Math.max(8,420*n/mx),16); x.fillStyle="#eef1f6"; x.textAlign="right"; x.fillText(String(n),1120,yy); x.textAlign="left"; });
+  if(r.top[0]){ x.fillStyle="#8d97aa"; x.font="500 26px Barlow, sans-serif"; x.fillText("Best find: "+r.top[0].t.slice(0,60),64,560); }
+  x.fillStyle="#566074"; x.font="500 22px Barlow, sans-serif"; x.fillText("SpotLootWin · free and open source",64,600);
+  return cv; }
 function renderStats(now){
   const libs=Object.entries(extLib||{}).filter(([,L])=>L&&Array.isArray(L.games)), libTotal=libs.reduce((n,[,L])=>n+L.games.length,0);
   const verified=offers.filter(o=>owned(o)&&o.kind==="game"), said=offers.filter(o=>!owned(o)&&gotIt(o)&&o.kind==="game");
@@ -1659,7 +1781,7 @@ function renderStats(now){
   const byYear={}; for(const [st,L] of libs) for(const g of L.games){ const y=String(g.at||"").slice(0,4); if(/^\d{4}$/.test(y)) byYear[y]=(byYear[y]||0)+1; }
   const byStoreFree={}; verified.forEach(o=>{ byStoreFree[o.store]=(byStoreFree[o.store]||0)+1; });
   const card=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
-  $("stats").innerHTML=healthHtml(now)+`
+  $("stats").innerHTML=recapHtml(now)+healthHtml(now)+`
     <div class="statgrid">
       ${card(libTotal?libTotal.toLocaleString():"–","Games in your store libraries")}
       ${card(verified.length,"Free games verified in your accounts")}
@@ -1727,7 +1849,7 @@ function renderVer(){ const el=$("appver"); if(!el) return; const on=DESK&&!!app
   const ready=appUpd&&appUpd.state==="ready"&&appUpd.version&&appUpd.version!==appVer;
   el.textContent="v"+appVer+(ready?" → v"+appUpd.version+" ready":""); el.classList.toggle("new",!!ready);
   el.title=ready?"SpotLootWin "+appUpd.version+" is downloaded: restart to use it":"SpotLootWin version "+appVer+" is running"; }
-function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} if(gameOpen) renderGame(); refocus(f); }
+function render(){ if(pressing){ renderLater=true; return; } libSnap=null; peMemo=null; const f=focusKey(), typing=document.activeElement&&document.activeElement.id==="presetname"; renderCore(); try{ renderHub(Date.now()); }catch(e){ console.error(e); } renderVer(); renderLook(); renderWelcome(); renderRail(); renderWatch(); if(!typing) renderPresets(); if(ui.tab==="deals") renderDeals(); renderObs(); if(ui.tab==="clips") renderClips(); try{ pushRun(Date.now()); pushArt(); }catch(e){} renderMyStores(); try{ storeIcons(); }catch(e){} if(gameOpen) renderGame(); if(loaded) checkLooted(Date.now()); refocus(f); }
 function renderCore(){
   if(window.FGR_APP&&Object.keys(extLib).length&&offers.length&&!render.libDone){ applyLib(); render.libDone=offers.length; } else if(render.libDone&&render.libDone!==offers.length){ applyLib(); render.libDone=offers.length; }
   refreshOwn();
@@ -1750,13 +1872,14 @@ function renderCore(){
   $("s-saved").textContent=money([...Object.keys(marks.claimed).filter(id=>(marks.meta[id]||{}).got).map(id=>marks.claimed[id]).map(m=>[m.c||"€",Number(m.p)||0]),...offers.filter(o=>owned(o)&&!marks.claimed[o.id]).map(o=>[o.cur||"€",Number(o.price)||0])]);
   const need=offers.filter(o=>["needs-signin","needs-you"].includes(cst(o))&&isLive(o,now));
   const byClaude=offers.filter(o=>cst(o)==="claimed").sort((a,b)=>String(claims[b.id].at||"").localeCompare(String(claims[a.id].at||""))).slice(0,10);
-  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length);
-  ib.innerHTML=(need.length?`<div class="run warn"><div class="row" style="justify-content:space-between"><h2>Needs you: ${need.length} ${need.length===1?"game is":"games are"} waiting</h2><button class="btn slim" data-retryall="1">Try all again</button></div>
+  const quietFor=loaded&&status&&status.updatedAt?now-Date.parse(status.updatedAt):0, quiet=quietFor>=QUIET;
+  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length||quiet);
+  ib.innerHTML=(quiet?`<div class="banner quiet" role="status"><b>The free-games list has not refreshed for ${quietFor<48*36e5?Math.round(quietFor/36e5)+" hours":Math.round(quietFor/864e5)+" days"}.</b> It normally refreshes every 3 hours, so new giveaways may be missing. <button class="btn slim" data-act="quiet-refresh"${deskBusy?" disabled":""}>${DESK?"Get the newest list":"Reload"}</button></div>`:"")+(need.length?`<div class="run warn"><div class="row" style="justify-content:space-between"><h2>Needs you: ${need.length} ${need.length===1?"game is":"games are"} waiting</h2><button class="btn slim" data-retryall="1">Try all again</button></div>
       <p>Claude could not finish these. Sign in to the store in Chrome, or deal with what it asks for, then try again.</p>
       <div class="runlist">${need.map(o=>{ const p=platFor(o.store); return `<div class="runitem"><span>${esc(o.title)}<small>${esc(claims[o.id].note||(cst(o)==="needs-signin"?"Not signed in to "+o.store+".":"The store asked for you in person."))}</small></span>${p?`<a class="btn ghost slim" href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener">${esc(o.store)} ↗</a>`:""}</div>`; }).join("")}</div></div>`:"")
     +(byClaude.length?`<div class="row"><span class="lbl">Collected for you by Claude</span>${byClaude.map(o=>`<button class="chip" data-open="${esc(o.id)}">✓ ${esc(o.title)}</button>`).join("")}</div>`:"");
   $("s-lib").textContent=loaded?offers.length:"–";
-  const stale=!status||!status.updatedAt||now-Date.parse(status.updatedAt)>36*36e5;
+  const stale=!status||!status.updatedAt||now-Date.parse(status.updatedAt)>QUIET;
   $("sweep").innerHTML=`<span class="dot${stale?" stale":""}"></span>`+(status&&status.updatedAt?`Last sweep <b>${esc(ago(status.updatedAt))}</b>`:loaded?"No sweep recorded":"Connecting…")
     +(DESK?(deskBusy?` · <span class="meta">Checking GitHub…</span>`:appUpd&&appUpd.state==="ready"?` <button class="lnk" data-act="app-restart" title="Restart SpotLootWin to finish the update">Restart to update</button>`:appUpd&&appUpd.state==="downloading"?` · <span class="meta">${esc(appUpdSay(appUpd))}</span>`:` <button class="lnk" data-act="desk-update" title="Get the newest free-games list and the newest SpotLootWin version">Update</button>`)
       :location.hostname==="localhost"?(sweepBusy()?` · <span class="meta">${esc(sweepSay())}</span>`:` <button class="lnk" data-act="sweep-now" title="Ask GitHub to search for free games now, then bring the new list to this PC">Update</button>`):"");
@@ -1803,7 +1926,14 @@ function renderCore(){
         :"Open each store page and press its free “Get” button. Without the Connector this app cannot see your store accounts, so games you confirm show as “marked by you”. Add the Connector (Platforms tab) to have the stores confirm them."}</p>
       ${apBlock(now)}
       ${outStores.length?`<div class="banner">You are not signed in to ${esc(outStores.join(", "))}. <button class="btn slim" data-act="ext-connect">Sign in now</button> <button class="btn ghost slim" data-act="ext-check">Check again</button></div>`:""}
-      ${(()=>{ const nx=main.concat(extras,away).find(canOpen); return nx?`<div class="row"><a class="btn" style="flex:0 1 auto;padding:10px 18px;white-space:normal" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Open next: ${esc(nx.title)} ↗</a>${openAll(main,"main")}<span class="meta">Next: ${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span></div>`:targets.length&&nOpen?`<div class="banner">Every game has been opened. ${nOpen} ${nOpen===1?"is":"are"} not in your account yet: open ${nOpen===1?"it":"them"} again or mark ${nOpen===1?"it":"them"} “Not available”.</div>`:targets.length&&!outStores.length?`<div class="banner good">${nSaid?"Everything in this run is confirmed or marked by you.":"Every game in this run is confirmed in your accounts."}</div>`:""; })()}
+       ${(()=>{ const todo=main.concat(extras,away).filter(canOpen), q=todo.filter(o=>!otSkip.has(o.id)), nx=q[0]||todo[0];
+         if(!nx) return targets.length&&!main.some(o=>!owned(o))?`<p class="otdone">Nothing left to loot. ${nOk?`All ${nOk} looted.`:""}</p>`:"";
+         const at=todo.indexOf(nx)+1;
+         return `<div class="onetap"><span class="lbl">One-tap queue · ${at} of ${todo.length}</span>
+           <div class="otcard"><button class="otart${art(nx,true)?" has":""}" data-open="${esc(nx.id)}" style="${coverStyle(nx.title)}" aria-label="${esc(nx.title)}: details">${art(nx,false)}</button>
+           <div class="otbody"><h3>${esc(nx.title)}</h3><span class="meta">${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span>
+             <p class="meta">${DESK&&lootHereOn?`The store page opens in a SpotLootWin window; press ${esc(dest(nx))}'s own button and it comes back here.`:`Press ${esc(dest(nx))}'s own free button, then come back here.`}</p>
+             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div></div>`; })()}
       <div class="row"><span class="lbl">Stores in this run</span>${[...new Set(targets.map(o=>o.store))].sort().map(st=>{const p=platFor(st);return `<span class="chip" style="gap:8px">${(!APP&&p&&p.session==="in")||(APP&&ext&&extStatus[st]&&extStatus[st].state==="in")?"✓ ":""}${p?`<a href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener" style="color:inherit">${esc(st)}${APP&&ext&&extStatus[st]?(extStatus[st].state==="in"?" · signed in":extStatus[st].state==="out"?" · sign in ↗":" · not confirmed ↗"):" · sign in ↗"}</a>`:esc(st)}<button class="btn ghost slim" data-off="${esc(st)}" title="I don't use ${esc(st)}: hide it everywhere and leave it out of claim runs" style="padding:2px 8px">Not my store</button></span>`;}).join("")}</div>
       ${main.length?`<div class="runlist">${main.map(item).join("")}</div>`:""}
       ${extras.length?`<div class="row" style="justify-content:space-between"><span class="lbl">Keys and extras from other sites (${extras.length}). These sites are not stores, and SpotLootWin cannot confirm them</span>${openAll(extras,"extras")}</div><div class="runlist">${extras.map(item).join("")}</div>`:""}
@@ -1865,7 +1995,7 @@ function renderCore(){
     const needSetup=!DESK&&location.hostname==="localhost"&&upd&&!upd.down&&!upd.old&&(!upd.git||!upd.linked);
     $("msg").innerHTML=(needSetup?`<div class="banner"><b>Automatic updates are not switched on yet.</b> This copy only changes when you download the folder again. Setting it up takes a few minutes, once: a window opens, installs Git for Windows if needed, and GitHub asks you to sign in in your browser. <button class="lnk" data-act="upd-setup">Set up automatic updates</button></div>`:"")+(updNew?`<div class="banner good"><b>SpotLootWin was updated.</b> It reloads by itself when you leave it alone for two minutes. <button class="lnk" data-act="upd-reload">Reload now</button></div>`:"")
       +(DESK&&appUpd&&appUpd.state==="ready"?`<div class="banner good"><b>SpotLootWin ${esc(appUpd.version||"")} is ready.</b> It installs when you quit, or <button class="lnk" data-act="app-restart">restart now</button>.</div>`:"")
-      +(listOld&&location.hostname==="localhost"&&!DESK&&!updNew?`<div class="banner"><b>This free-games list is ${esc(ago(status.updatedAt))} old.</b> ${us?esc(us[0].toUpperCase()+us.slice(1))+".":"It updates by itself every 3 hours."} <button class="lnk" data-act="upd-now">Check for updates now</button></div>`:"")
+      +(listOld&&location.hostname==="localhost"&&!DESK&&!updNew?`<div class="banner"><b>This free-games list is ${esc(ago(status.updatedAt))} old.</b> ${us?esc(us[0].toUpperCase()+us.slice(1))+".":"It updates by itself every few hours."} <button class="lnk" data-act="upd-now">Check for updates now</button></div>`:"")
       +(problem?`<div class="banner">${esc(problem)}</div>`:"")+evs.map(e=>{ const on=Date.parse(e.from)<=now; return `<div class="banner good"><b>${esc(e.store)} · ${esc(e.title)}</b> · ${on?"on now, until "+esc(fmtDate(e.to,true)):"from "+esc(fmtDate(e.from,true))}. ${esc(e.desc||"")} <a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Read the announcement ↗</a></div>`; }).join(""); }
   $("live").innerHTML=rows.length?rows.map(o=>card(o,now)).join(""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
 
@@ -1895,10 +2025,10 @@ function renderCore(){
     :`<div class="run" style="grid-column:1/-1"><h2>Connect your stores</h2><p>To check which stores you are signed in to, add the SpotLootWin Connector to Chrome once: open <b>chrome://extensions</b>, switch on <b>Developer mode</b> (top right), press <b>Load unpacked</b> and choose the <b>extension</b> folder inside your SpotLootWin folder. Then reload this page.</p></div>`;
   const acctBar=!(APP&&ext&&ext.inApp&&acct)?"":`<div class="run" style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2>One account for PC and phone</h2><div class="row">${!acct.configured?"":acct.on?`<button class="btn ghost slim" data-act="acct-sync">Sync now</button><button class="btn ghost slim" data-act="acct-signout">Stop syncing</button>`:`<button class="btn slim" data-act="acct-signin"${acct.busy?" disabled":""}>${acct.busy?"Waiting for Google…":"Sign in with Google"}</button>`}</div></div><p>${!acct.configured?"Google sign-in is not set up in this version yet. Everything works on this PC on its own.":acct.on?`Signed in${acct.email?" as "+esc(acct.email):""}${acct.syncedAt?" · in step "+esc(hhmm(acct.syncedAt)):""}${(acct.devices||[]).length?" · also on "+esc(acct.devices.map(x=>x.name).join(", ")):""}. Games you loot and stores you switch off reach the SpotLootWin phone app through a hidden SpotLootWin file in your own Google Drive.`:"Sign in with the same Google account here and in the SpotLootWin phone app. What you loot and the stores you switch off are kept in a hidden SpotLootWin file in your own Google Drive; SpotLootWin sees only that file and has no server of its own. Each app keeps working on its own when the other is off."}${acct.problem?` <b style="color:var(--warn,#f5a524)">${esc(acct.problem)}</b>`:""}</p></div>`;
   $("plats").innerHTML=acctBar+connectBar+(ps.length?[...new Set(ps.map(p=>p.group||"Other"))].map(g=>`<div class="pgroup"><span class="lbl">${esc(g)}</span>${ps.filter(p=>(p.group||"Other")===g).map(p=>{
-    const n=live.filter(o=>(p.stores||[]).includes(o.store)).length, has=!!marks.accounts[p.name]||(!APP&&p.session==="in"), isOff=!!(p.stores||[]).length&&(p.stores||[]).every(x=>marks.off[x]);
-    return `<div class="plat"><div><h3>${esc(p.name)}</h3><p>${esc(p.blurb||"")}</p><div class="meta" style="margin-top:4px">${n?`<span class="tag new">${n} free now</span>`:""}${APP?(x=>!x?"":x.state==="in"?`<span class="tag ok" title="${esc(x.how||"")}">✓ Signed in${x.user?" as "+esc(x.user):""} · checked ${esc(hhmm(x.at))}</span>`:x.state==="out"?`<span class="tag need">Not signed in · checked ${esc(hhmm(x.at))}</span>`:`<span class="tag" title="${esc(x.how||"")}">Sign-in not confirmed yet</span>`)(ext?extOf(p):null)
+    const n=live.filter(o=>(p.stores||[]).includes(o.store)).length, has=!!marks.accounts[p.name]||(!APP&&p.session==="in"), isOff=isOffPlat(p);
+    return `<div class="plat"><div><h3>${esc(p.name)}</h3><p>${esc(p.blurb||"")}</p>${APP&&p.nocheck?`<p class="meta" style="margin-top:2px">${esc(p.nocheck)}</p>`:""}<div class="meta" style="margin-top:4px">${n?`<span class="tag new">${n} free now</span>`:""}${APP&&p.nocheck?`<span class="tag" title="${esc(p.nocheck)}">Sign-in can't be checked here</span>`:APP?(x=>!x?"":x.state==="in"?`<span class="tag ok" title="${esc(x.how||"")}">✓ Signed in${x.user?" as "+esc(x.user):""} · checked ${esc(hhmm(x.at))}</span>`:x.state==="out"?`<span class="tag need">Not signed in · checked ${esc(hhmm(x.at))}</span>`:`<span class="tag" title="${esc(x.how||"")}">Sign-in not confirmed yet</span>`)(ext?extOf(p):null)
   :p.session==="in"?`<span class="tag ok">Signed in in Chrome</span>`:p.session==="out"?`<span class="tag need">Not signed in</span>`:""}${isOff?`<span class="tag bad">Not my store: hidden, never collected</span>`:""}${p.sub?`<span class="tag need">${esc(p.sub)}</span>`:""}${p.ok===false?`<span class="tag bad">Link check failed</span>`:p.checked?`<span class="tag">Link checked ${esc(fmtDate(p.checked))}</span>`:""}</div></div>
-      <div class="row">${p.nosign?"":`<button class="btn ghost slim" data-acct="${esc(p.name)}" aria-pressed="${has}">${has?"✓ I have an account":"I have an account"}</button>${APP&&ext&&extOf(p)&&extOf(p).state==="in"?`<a class="btn ghost slim" href="${esc(safeUrl(extOf(p).library))}" target="_blank" rel="noopener">Open my account ↗</a>`:`<a class="btn ghost slim" href="${esc(safeUrl((APP&&ext&&extOf(p)&&extOf(p).login)||p.signin||p.free))}" target="_blank" rel="noopener">${p.session==="out"?"Sign in or sign up ↗":"Sign in ↗"}</a>`}${APP&&ext&&extOf(p)&&extOf(p).state==="unknown"?`<button class="btn ghost slim" data-act="ext-signedin" data-id="${esc((p.stores||[]).find(x=>extStatus[x]))}" title="Press after you signed in, so the Connector learns this store">I'm signed in now</button>`:""}`}<a class="btn slim" href="${esc(safeUrl(p.free))}" target="_blank" rel="noopener">${p.nosign?"Open ↗":"Free games ↗"}</a>${(p.stores||[]).length?`<button class="btn ghost slim" data-offplat="${esc(p.name)}" aria-pressed="${isOff}" title="Hide its offers everywhere and never put them in Collect all">${isOff?"Use this store again":"Not my store"}</button>`:""}</div></div>`;}).join("")}</div>`).join("")
+      <div class="row">${p.nosign?"":`<button class="btn ghost slim" data-acct="${esc(p.name)}" aria-pressed="${has}">${has?"✓ I have an account":"I have an account"}</button>${APP&&ext&&extOf(p)&&extOf(p).state==="in"?`<a class="btn ghost slim" href="${esc(safeUrl(extOf(p).library))}" target="_blank" rel="noopener">Open my account ↗</a>`:`<a class="btn ghost slim" href="${esc(safeUrl((APP&&ext&&extOf(p)&&extOf(p).login)||p.signin||p.free))}" target="_blank" rel="noopener">${APP&&p.nocheck?"Open the website ↗":p.session==="out"?"Sign in or sign up ↗":"Sign in ↗"}</a>`}${APP&&ext&&extOf(p)&&extOf(p).state==="unknown"?`<button class="btn ghost slim" data-act="ext-signedin" data-id="${esc((p.stores||[]).find(x=>extStatus[x]))}" title="Press after you signed in, so the Connector learns this store">I'm signed in now</button>`:""}`}<a class="btn slim" href="${esc(safeUrl(p.free))}" target="_blank" rel="noopener">${p.nosign?"Open ↗":"Free games ↗"}</a>${(p.stores||[]).length?`<button class="btn ghost slim" data-offplat="${esc(p.name)}" aria-pressed="${isOff}" title="Hide its offers everywhere and never put them in Collect all">${isOff?"Use this store again":"Not my store"}</button>`:""}</div></div>`;}).join("")}</div>`).join("")
     :`<div class="note">${loaded?"<b>No platforms on file yet.</b>":"Loading…"}</div>`);
 
   { const el=$("wishes"), keys=Object.keys(marks.wish).sort((x,y)=>marks.wish[x].t.localeCompare(marks.wish[y].t)); el.hidden=!keys.length;
@@ -1996,7 +2126,7 @@ document.addEventListener("click",e=>{
   else if(d.iplay){ const o=offers.find(x=>x.id===d.iplay); if(o){ const b=lootBase(o); marks.plays[ctitle(b)]=b; saveMarks(); toast("Noted: you play "+b+". Its free items are now under My games"); } }
   else if(d.unplay&&marks.plays[d.unplay]){ delete marks.plays[d.unplay]; saveMarks(); toast("Removed from the games you play"); }
   else if(d.offopen) ui.offOpen=!ui.offOpen;
-  else if(d.off){ if(marks.off[d.off]) delete marks.off[d.off]; else marks.off[d.off]=true; saveMarks(); toast(marks.off[d.off]?d.off+" is hidden everywhere except your library":d.off+" is shown again"); if(ext) extAsk("status",{keys:usedStores()}); }
+  else if(d.off){ setStoresOff([d.off],!marks.off[d.off]); toast(marks.off[d.off]?d.off+" is hidden everywhere except your library":d.off+" is shown again"); }
   else if(d.store) ui.store=d.store;
   else if(d.tier) ui.tier=d.tier;
   else if(d.state) ui.state=d.state;
@@ -2015,7 +2145,7 @@ document.addEventListener("click",e=>{
   else if(d.na){ (marks.meta[d.na]=marks.meta[d.na]||{}).na=true; delete marks.claimed[d.na]; delete opened[d.na]; saveOpened(); saveMarks(); toast("Left out of the run. It is listed under “Not available to you”"); }
   else if(d.unna){ if(marks.meta[d.unna]) delete marks.meta[d.unna].na; saveMarks(); }
   else if(d.notyet){ delete opened[d.notyet]; saveOpened(); const o=offers.find(x=>x.id===d.notyet); toast((o?o.title:"It")+" stays on the list to collect"); }
-  else if(d.offplat){ const p=platforms.find(x=>x.name===d.offplat), list=(p&&p.stores)||[], turnOff=!list.every(x=>marks.off[x]); list.forEach(x=>{ if(turnOff) marks.off[x]=true; else delete marks.off[x]; }); saveMarks(); toast(turnOff?d.offplat+" is hidden and left out of Collect all":d.offplat+" is shown again"); if(ext) extAsk("status",{keys:usedStores()}); }
+  else if(d.offplat){ const p=platforms.find(x=>x.name===d.offplat), list=(p&&p.stores)||[], turnOff=!list.every(x=>marks.off[x]); setStoresOff(list,turnOff); toast(turnOff?d.offplat+" is hidden and left out of Collect all":d.offplat+" is shown again"); }
   else if(d.gotit){ const o=offers.find(x=>x.id===d.gotit), m=marks.meta[d.gotit]=marks.meta[d.gotit]||{}; m.got=!m.got; if(m.got&&o&&!marks.claimed[d.gotit]) mark(o); saveMarks(); toast(m.got?"Marked by you as claimed":"No longer marked"); }
   else if(d.hide){ const m=marks.meta[d.hide]=marks.meta[d.hide]||{}; m.hide=!m.hide; saveMarks(); toast(m.hide?"Hidden from live drops and Collect all":"Back in live drops"); }
   else if(d.fav){ const m=marks.meta[d.fav]=marks.meta[d.fav]||{}; m.fav=!m.fav; saveMarks(); }
@@ -2053,6 +2183,28 @@ document.addEventListener("keydown",e=>{
     if(i>=0&&ids.length>1){ e.preventDefault(); ui.open=ids[(i+(e.key==="ArrowRight"?1:ids.length-1))%ids.length]; renderDossier(); const c=$("dossier-close"); if(c) c.focus(); } }
   else if(e.key==="/"&&!ui.open&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){ e.preventDefault(); ui.tab="library"; render(); $("q").focus(); }
 });
+
+/* Ctrl K: one search box for your games, the free games and the app's sections. */
+let kSel=0, kRes=[];
+function kResults(q){ q=q.trim().toLowerCase(); const hit=t=>!q||String(t||"").toLowerCase().includes(q), now=Date.now(), out=[];
+  [...document.querySelectorAll("#tabs .tab")].filter(t=>getComputedStyle(t).display!=="none").forEach(t=>{ const name=[...t.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim(); if(hit(name)) out.push({g:"Sections",t:name,sub:"Go to",run:()=>{ ui.tab=t.dataset.tab; render(); }}); });
+  if(hit("loot run")||hit("loot all")) out.push({g:"Sections",t:"Loot run",sub:"Start",run:()=>{ ui.tab="live"; ui.run=true; render(); }});
+  if(!q) return out;
+  playEntries().filter(g=>hit(g.t)).slice(0,8).forEach(g=>out.push({g:"My library",t:g.t,sub:g.store||"",run:()=>{ libById.set(g.id,g); ui.tab="play"; render(); openGame(g.id); }}));
+  offers.filter(o=>hit(o.title)&&isLive(o,now)&&!hidden(o)&&!(marks.off||{})[o.store]).slice(0,8).forEach(o=>out.push({g:"Free now",t:o.title,sub:o.store+(o.to?" · "+fmtLeft(left(o,now)).toLowerCase():""),run:()=>{ ui.open=o.id; renderDossier(); }}));
+  if(out.length<4) offers.filter(o=>hit(o.title)&&!isLive(o,now)).slice(0,5).forEach(o=>out.push({g:"Earlier offers",t:o.title,sub:o.store,run:()=>{ ui.tab="library"; render(); $("q").value=o.title; $("q").dispatchEvent(new Event("input",{bubbles:true})); }}));
+  return out; }
+function kDraw(){ kRes=kResults($("kq").value); if(kSel>=kRes.length) kSel=Math.max(0,kRes.length-1); let g="";
+  $("klist").innerHTML=kRes.length?kRes.map((r,i)=>(r.g!==g?`<div class="kgrp">${esc(g=r.g)}</div>`:"")+`<button class="kitem" role="option" id="ki${i}" data-ki="${i}" aria-selected="${i===kSel}">${esc(r.t)}<small>${esc(r.sub)}</small></button>`).join(""):`<div class="kempty">Nothing found for “${esc($("kq").value)}”.</div>`;
+  $("kq").setAttribute("aria-activedescendant",kRes.length?"ki"+kSel:""); const el=$("ki"+kSel); if(el) el.scrollIntoView({block:"nearest"}); }
+function kOpen(){ kSel=0; $("kveil").hidden=false; $("kq").value=""; kDraw(); $("kq").focus(); }
+function kClose(){ $("kveil").hidden=true; }
+function kGo(i){ const r=kRes[i]; if(!r) return; kClose(); r.run(); }
+$("kq").addEventListener("input",()=>{ kSel=0; kDraw(); });
+$("kq").addEventListener("keydown",e=>{ if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(kRes.length){ kSel=(kSel+(e.key==="ArrowDown"?1:kRes.length-1))%kRes.length; kDraw(); } }
+  else if(e.key==="Enter"){ e.preventDefault(); kGo(kSel); } else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); kClose(); } });
+$("kveil").addEventListener("click",e=>{ const b=e.target.closest("[data-ki]"); if(b) kGo(+b.dataset.ki); else if(e.target.id==="kveil") kClose(); });
+document.addEventListener("keydown",e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&(e.key==="k"||e.key==="K")){ e.preventDefault(); e.stopImmediatePropagation(); $("kveil").hidden?kOpen():kClose(); } },true);
 $("askform").addEventListener("submit",async e=>{
   e.preventDefault(); const q=$("askq").value.trim(); if(!q) return; const out=$("askout");
   const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
@@ -2275,6 +2427,19 @@ function renderPlay(now){
   all.forEach(g=>fo(g).tags.forEach(t=>{ gc[t]=(gc[t]||0)+1; })); const genres=Object.entries(gc).filter(([,n])=>n>=(all.length>150?3:1)).sort((a,b)=>b[1]-a[1]).slice(0,40).sort((a,b)=>a[0].localeCompare(b[0]));
   if(ui.pgenre!=="all"&&!gc[ui.pgenre]) ui.pgenre="all";
   $("pgenre").innerHTML=`<option value="all">All genres</option>`+genres.map(([t,n])=>`<option value="${esc(t)}">${esc(t)} (${n})</option>`).join(""); $("pgenre").value=ui.pgenre; $("pgenre").hidden=!genres.length; $("pmode").value=ui.pmode; $("pmode").hidden=!genres.length; $("pgroup").value=ui.pgroup; $("pgroup").hidden=!genres.length;
+  { /* Library sidebar (board 2): shelves, smart shelves (saved filters), stores and game size, each with a count. */
+    const on=(p)=>PKEYS.every(k=>String(ui[k]||"")===String(p[k]||"")), pn=Object.keys(presets).sort();
+    const grp=[["AAA","AAA"],["AA","AA"],["Indie","Indie"],["Retro","Retro"]].map(([v,t])=>[v,t,all.filter(g=>fo(g).group===v).length]).filter(x=>x[2]);
+    const btn=(attrs,label,n,pressed)=>`<button class="pside-i" ${attrs} aria-pressed="${pressed}"><span>${esc(label)}</span>${n===""?"":`<span class="c">${n}</span>`}</button>`;
+    const h=`<div class="pside-h">Shelves</div>`
+      +[["all","All games",all.length],["@playing","Playing now",all.filter(playing).length],...names.map(n=>[n,n,all.filter(g=>onShelf(g,n)).length])].map(([v,t,n])=>btn(`data-shelf="${esc(v)}"`,t,n,ui.shelf===v)).join("")
+      +`<div class="pside-h">Smart shelves</div>`
+      +(pn.length?pn.map(n=>`<div class="pside-row">${btn(`data-act="preset" data-v="${esc(n)}"`,n,"",on(presets[n]))}<button class="pside-x" data-act="delpreset" data-v="${esc(n)}" aria-label="Delete smart shelf ${esc(n)}">×</button></div>`).join(""):`<p class="meta pside-p">Set the filters, then save them here. The shelf keeps itself up to date.</p>`)
+      +`<form id="psideform" class="pside-form"><input type="text" id="psidename" placeholder="+ New shelf from these filters" aria-label="Name for a smart shelf from the filters you have set now" maxlength="30"></form>`
+      +(stores.length>1?`<div class="pside-h">Stores</div>`+btn(`data-act="pside-store" data-v="all"`,"Every store",all.length,ui.pstore==="all")+stores.map(st=>btn(`data-act="pside-store" data-v="${esc(st)}"`,st,all.filter(g=>inStore(g,st)).length,ui.pstore===st)).join(""):"")
+      +(grp.length?`<div class="pside-h">Size</div><div class="pside-chips">`+[["all","Any",""],...grp].map(([v,t,n])=>`<button class="chip" data-act="pside-group" data-v="${v}" aria-pressed="${ui.pgroup===v}">${t}${n?`<span class="c">${n}</span>`:""}</button>`).join("")+`</div>`:"")
+      +`<div class="pside-h">More filters</div>`;
+    const ps=$("pside"); if(ps&&document.activeElement!==$("psidename")&&ps.dataset.h!==h){ ps.dataset.h=h; ps.innerHTML=h; } }
   $("pnext").innerHTML=`<div class="row" style="justify-content:space-between"><h2>What to play next</h2>${ui.next?`<div class="row"><button class="btn ghost slim" data-act="next-shuffle">Shuffle</button><button class="btn ghost slim" data-act="next-close">Close</button></div>`:""}</div>
     <div class="row">${NEXT.map(([v,t])=>`<button class="chip" data-next="${v}" aria-pressed="${ui.next===v}">${t}</button>`).join("")}</div>`
     +(ui.next?(pk=>pk.length?`<div class="grid">${pk.map(x=>lcard(x.g,now)).join("")}</div><p class="foot" style="margin:6px 0 0">${pk.map(x=>`<b>${esc(x.g.t)}</b>: ${esc([x.why,whyOf(x.g,x.f)].filter(Boolean).join(" · ")||"from your library")}`).join(" &nbsp;·&nbsp; ")}</p>`:`<div class="banner">${ui.next==="foryou"&&!tasteProfile().any?"Choose your favourite genres below, or mark a few games as favourite, and SpotLootWin suggests games for you":"Nothing in your library fits that yet"}${Object.keys(extLib).length?"":". Add the Connector (Platforms tab) so your store libraries and their genres are known"}.</div>`)(pickNext(ui.next,ui.nseed,ui.next==="foryou"?6:3)):"")
@@ -2461,13 +2626,18 @@ async function appAct(a,d){
     if(a==="upd-reload"){ location.reload(); return; }
     if(a==="desk-update"){ deskUpdate(); return; }
     if(a==="app-restart"){ try{ window.slwDesktop.installUpdate(); }catch(e){} return; }
-    if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); try{ await navigator.clipboard.writeText(t); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }
+    if(a==="quiet-refresh"){ if(DESK) deskUpdate(); else location.reload(); return; }
+    if(a==="recap-copy"){ try{ await navigator.clipboard.writeText(recapLine(recapData(Date.now()))); toast("Copied. Paste it anywhere"); }catch(e){ toast("Could not copy here"); } return; }
+    if(a==="recap-png"){ const cv=recapPng(Date.now()); cv.toBlob(b=>{ if(!b) return; const u=URL.createObjectURL(b), l=document.createElement("a"); l.href=u; l.download="spotlootwin-"+recapYear(Date.now())+"-haul.png"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); },"image/png"); toast("Saving your picture"); return; }
+    if(a==="health-copy"){ const t="SpotLootWin report, "+new Date().toISOString().slice(0,16)+"Z\n"+healthRows(Date.now()).map(r=>(r.ok?"OK   ":"LOOK ")+r.what+": "+r.say).join("\n")+"\nBrowser: "+navigator.userAgent.replace(/\s+/g," ").slice(0,160); let app=""; if(DESK&&window.slwDesktop.diagnostics){ try{ app=await window.slwDesktop.diagnostics()||""; }catch(e){} } try{ await navigator.clipboard.writeText(t+(app?"\n\n"+app:"")); toast("Report copied"); }catch(e){ toast("Could not copy the report"); } return; }
   if(a==="rdone"){ ui.rdone=!ui.rdone; render(); return; }
   if(a==="saves-now"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=Object.assign({},savesSt,{running:true}); renderRail(); const r=await window.slwDesktop.saves.backup(); if(r&&r.ok) toast("Saves of "+r.last.games+" games backed up. Restore them in Ludusavi"); else if(r&&r.error==="not-found") toast("Ludusavi is not on this PC"); else toast("The backup did not finish. Open Ludusavi to see why"); savesSt=await window.slwDesktop.saves.state(); renderRail(); return; }
   if(a==="saves-auto"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.auto(!(savesSt&&savesSt.auto)); toast(savesSt&&savesSt.auto?"Your saves are backed up once a day":"Daily backup is off"); renderRail(); return; }
   if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
+  if(a==="kopen"){ kOpen(); return; }
+  if(a==="ot-skip"){ otSkip.add(d.v); const left1=collectTargets(Date.now()).filter(o=>!owned(o)&&!gotIt(o)&&!opened[o.id]&&!otSkip.has(o.id)); if(!left1.length) otSkip.clear(); render(); return; }
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }
   if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
     if((auto.on||{})[st]){ const r=await ap.set(st,false); if(r&&r.state) auto=r.state; toast("Autopilot is off for "+st+": one tap again"); render(); return; }
@@ -2498,8 +2668,11 @@ async function appAct(a,d){
   if(a==="mystore-del"){ myStores.splice(+d.v,1); saveMyStores(); render(); return; }
   if(a==="deal-big"){ ui.dbig=!ui.dbig; loadDeals(true); if(deals.cmp) renderDeals(); return; }
   if(a==="deal-aaa"||a==="deal-own"){ const k=a==="deal-aaa"?"daaa":"down"; ui[k]=!ui[k]; if(k==="daaa") loadDeals(true); else renderDeals(); return; }
+  if(a==="store-drop"){ const l=d.v.split("|"); setStoresOff([...new Set(l.flatMap(x=>[x,...((platFor(x)||{}).stores||[])]))],true); toast(l.join(" and ")+(l.length>1?" are":" is")+" hidden everywhere except your library. Press Show in the side list to undo"); render(); return; }
   if(a==="ext-signin"){ extAsk("connect",{keys:[d.v]}); toast("Opening the "+d.v+" sign-in…"); return; }
   if(a==="preset"){ const p=presets[d.v]; if(p){ for(const k of PKEYS) if(typeof p[k]==="string") ui[k]=p[k]; $("pq").value=ui.pq||""; ui.pmax=120; saveUi(); render(); } return; }
+  if(a==="pside-store"){ ui.pstore=d.v; ui.pmax=120; saveUi(); render(); return; }
+  if(a==="pside-group"){ ui.pgroup=d.v; ui.pmax=120; saveUi(); render(); return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
   if(a==="hubpick"){ hubPick=d.v; render(); return; }
@@ -2625,7 +2798,7 @@ setTimeout(()=>checkWatches(false),20000); setTimeout(()=>checkFollows(false),26
 if(location.hash==="#releases") ui.tab="releases";
 setTimeout(loadAutoRel,3000);
 $("dealform").addEventListener("submit",e=>{ e.preventDefault(); const q=$("dealq").value.trim(); if(q) findGame(q); });
-document.addEventListener("submit",e=>{ if(e.target.id!=="presetform") return; e.preventDefault(); const n=$("presetname").value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} $("presetname").value=""; $("presetname").blur(); toast("Filters saved as “"+n+"”"); render(); });
+document.addEventListener("submit",e=>{ if(e.target.id!=="presetform"&&e.target.id!=="psideform") return; e.preventDefault(); const inp=e.target.id==="psideform"?$("psidename"):$("presetname"), n=inp.value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} inp.value=""; inp.blur(); toast("Filters saved as “"+n+"”"); render(); });
 document.addEventListener("input",e=>{ if(e.target&&e.target.id==="csize"){ covers.size=+e.target.value; $("pgrid").style.setProperty("--cw",covers.size+"px"); } });
 document.addEventListener("change",e=>{ if(e.target&&e.target.id==="csize"){ saveCovers(); return; } const t=e.target.closest&&e.target.closest("[data-status]"); if(!t) return; const m=marks.meta[t.dataset.status]=marks.meta[t.dataset.status]||{}; if(t.value) m.st=t.value; else delete m.st; saveMarks(); render(); });
 $("hubveil").addEventListener("click",e=>{ if(e.target===$("hubveil")) closeHub(); });

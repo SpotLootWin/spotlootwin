@@ -107,7 +107,10 @@ export async function check(s, run = {}) {
       if ((r.status === 403 || r.status === 503 || r.status === 429) && (r.headers.get("cf-mitigated") || /cloudflare/i.test(r.headers.get("server") || ""))) {
         // the frequent quick checks keep the last answer instead of opening a window each time
         const last = ((await get("status")) || {})[s.key];
-        return run.quick && last && last.state !== "unknown" ? { state: last.state, how: last.how } : await pageInTab(s, run);
+        if (run.quick && last && last.state !== "unknown") return { state: last.state, how: last.how };
+        const t = await pageInTab(s, run);
+        // the human check kept the page shut: an earlier "signed in" (often confirmed in Chrome, which passes it) still stands
+        return t.state === "unknown" && last && last.state === "in" ? { ...last, how: last.how || t.how } : t;
       }
       if (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400) || r.status === 401 || r.status === 403) return { state: "out", how: "the store sent its account page to sign-in" };
       if (!r.ok) return { state: "unknown", how: "store did not answer (" + r.status + ")" };
@@ -142,11 +145,12 @@ async function runChecks(keys, opts) {
 
 // Connect: open the sign-in pages of the stores that are not signed in yet, one window, one tab each.
 // Before opening we note the cookie names already there; once the tab leaves the sign-in page we compare.
-async function connect(keys) {
+async function connect(keys, force) {
   // The last saved check decides which stores to open, so the first sign-in page opens at once (a fresh check of every
   // store first took up to a minute, and a Start pressed again meanwhile opened a second set of windows).
+  // force: open these stores' sign-in pages whatever the saved check says (the app could not confirm them).
   const saved = (await get("status")) || {};
-  const status = keys.some(k => !saved[k]) ? await checkAll(keys.filter(k => !saved[k])).then(st => ({ ...saved, ...st })) : saved;
+  const status = force ? {} : keys.some(k => !saved[k]) ? await checkAll(keys.filter(k => !saved[k])).then(st => ({ ...saved, ...st })) : saved;
   const todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
   if (!todo.length) return { opened: 0 };
   const pending = (await get("pending")) || {};
@@ -196,7 +200,7 @@ chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("p
    (never from the page or the web); only the app's ports on this PC; only that store's own cookies; nothing else. */
 // The sites whose cookies make up each store's sign-in (only sites this Connector may read).
 const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com"], "PlayStation": ["playstation.com"],
-  "Xbox": ["xbox.com"], "Microsoft Store": ["xbox.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
+  "Xbox": ["xbox.com", "live.com"], "Microsoft Store": ["xbox.com", "live.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
 export const handoffSites = key => HANDOFF_SITES[key] || (byKey(key) ? byKey(key).domains : []);
 export async function handoffCookies(key) {
   const out = new Map();
@@ -206,39 +210,55 @@ export async function handoffCookies(key) {
   }
   return [...out.values()].slice(0, 400);
 }
-const handoffRuns = new Set();
+const handoffRuns = new Map();   // the app's run token -> the stores still to hand over in it
 export async function handoff(sender, wait = 3000) {
   let origin = ""; try { const u = new URL(sender.tab.url); if ((u.hostname === "localhost" || u.hostname === "127.0.0.1") && ["8765", "8766", "8767", "8768"].includes(u.port)) origin = u.origin; } catch (e) {}
   if (!origin) return { ok: false, why: "not the SpotLootWin page" };
   const job = await fetch(origin + "/handoff.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!job || !/^\d{2,5}$/.test(String(job.port)) || !/^[A-Za-z0-9_-]{32,128}$/.test(String(job.token)) || !(job.until > now()) || !Array.isArray(job.keys)) return { ok: false, why: "the app is not asking for a sign-in" };
-  if (handoffRuns.has(job.token)) return { ok: true, already: true };
-  handoffRuns.add(job.token);
   const keys = job.keys.filter(k => byKey(k)), base = "http://127.0.0.1:" + job.port + "/";
+  const windowed = k => { const s = byKey(k); return !!(s.check.tab || (s.check.same && byKey(s.check.same).check.tab)); };
+  const state = async k => windowed(k) ? (((await get("status")) || {})[k] || {}).state : (await check(byKey(k))).state;
+  // Start pressed again while a run is going (the app keeps the same run and adds stores to it): take the new stores
+  // into the run, and open again the sign-in pages of every store not handed over yet. The user asked again because
+  // they saw nothing; answering "already running" and doing nothing left them with an empty page.
+  const running = handoffRuns.get(job.token);
+  if (running) {
+    for (const k of keys) if (!running.all.has(k)) { running.all.add(k); running.left.add(k); }
+    const again = [...running.left];
+    const r = again.length ? await connect(again, true).catch(() => ({ opened: 0 })) : { opened: 0 };
+    return { ok: true, keys, opened: r.opened || 0, waiting: again, inChrome: [] };
+  }
+  const run = { all: new Set(keys), left: new Set(keys) };
+  handoffRuns.set(job.token, run);
   const send = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-slw-token": job.token }, body: JSON.stringify(body) }).then(r => r.ok ? r.json().catch(() => ({})) : null).catch(() => null);
+  await send("hello", { version: chrome.runtime.getManifest().version, keys });
+  // Stores with a quick check are asked directly (not behind other checks that may be running); the ones that need a
+  // page opened go by the Connector's saved checks, which its sign-in tabs update.
+  const first = {};
+  for (const k of keys) first[k] = await state(k);
+  const saved = (await get("status")) || {};
+  for (const k of keys) if (!windowed(k) && first[k]) saved[k] = { ...(saved[k] || {}), state: first[k], at: now(), login: byKey(k).login, library: byKey(k).library };
+  await put("status", saved);
+  const opened = (await connect(keys.filter(k => first[k] !== "in")).catch(() => ({ opened: 0 }))).opened || 0;   // this Chrome's sign-in pages for the stores not signed in here
+  const inChrome = keys.filter(k => first[k] === "in");
   (async () => {
-    await send("hello", { version: chrome.runtime.getManifest().version, keys });
-    // Stores with a quick check are asked directly (not behind other checks that may be running); the ones that need a
-    // page opened go by the Connector's saved checks, which its sign-in tabs update.
-    const windowed = k => { const s = byKey(k); return !!(s.check.tab || (s.check.same && byKey(s.check.same).check.tab)); };
-    const state = async k => windowed(k) ? (((await get("status")) || {})[k] || {}).state : (await check(byKey(k))).state;
-    const first = {};
-    for (const k of keys) first[k] = await state(k);
-    const saved = (await get("status")) || {};
-    for (const k of keys) if (!windowed(k) && first[k]) saved[k] = { ...(saved[k] || {}), state: first[k], at: now(), login: byKey(k).login, library: byKey(k).library };
-    await put("status", saved);
-    connect(keys.filter(k => first[k] !== "in")).catch(() => {});   // opens this Chrome's sign-in pages for the stores not signed in here
-    const left = new Set(keys);
-    while (left.size && now() < job.until) {
-      for (const k of [...left]) {
-        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) === "in") { left.delete(k); await send("cookies", { key: k, cookies: await handoffCookies(k) }); }
+    const gave = new Set();
+    while (run.left.size && now() < job.until) {
+      for (const k of [...run.left]) {
+        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) !== "in") continue;
+        run.left.delete(k);
+        const r = await send("cookies", { key: k, state: "in", ua: navigator.userAgent, cookies: await handoffCookies(k) });
+        // The app could not confirm it (Chrome's saved check may be old): show this store's sign-in page here once,
+        // instead of nothing, and keep waiting for it.
+        if (r && r.ok === false && !gave.has(k)) { gave.add(k); run.left.add(k); await put("status", { ...((await get("status")) || {}), [k]: { ...(((await get("status")) || {})[k] || {}), state: "unknown", at: now() } }); await connect([k], true).catch(() => {}); }
       }
-      if (left.size) await new Promise(r => setTimeout(r, wait));
+      if (run.left.size) await new Promise(r => setTimeout(r, wait));
     }
-    await send("done", { left: [...left] });
+    await send("done", { left: [...run.left] });
     handoffRuns.delete(job.token);
   })();
-  return { ok: true, keys };
+  return { ok: true, keys, opened, inChrome, waiting: keys.filter(k => !inChrome.includes(k)) };
 }
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!m || m.fgr !== "handoff") return;
@@ -281,6 +301,11 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       const pending = (await get("pending")) || {}, entry = Object.entries(pending).find(([, p]) => p.key === m.key);
       if (entry) await learnFrom(m.key, entry[1].before);
       return reply({ status: await checkAll([m.key]) });
+    }
+    if (m.fgr === "vouch" && sender.id === chrome.runtime.id && byKey(m.key)) {    // the app: Chrome confirmed this sign-in and handed it over
+      const st = (await get("status")) || {}, cur = st[m.key] || {};
+      if (cur.state !== "out") { st[m.key] = { ...cur, state: "in", at: now(), how: "confirmed in your Chrome", login: byKey(m.key).login, library: byKey(m.key).library }; await put("status", st); await broadcast(st); }
+      return reply({ status: st });
     }
     if (m.fgr === "forget") { const l = (await get("learned")) || {}; delete l[m.key]; delete l[m.key + "@"]; await put("learned", l); return reply({ status: await checkAll([m.key]) }); }
     if (!LATER.includes(m.fgr)) reply({});

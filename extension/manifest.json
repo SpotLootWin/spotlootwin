@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SpotLootWin Connector",
-  "version": "0.9.12",
+  "version": "0.9.14",
   "description": "Opens SpotLootWin, runs a quick claim run, tells you about new free games, and shows which game stores you are signed in to. Never reads or stores passwords.",
   "icons": {
     "128": "icon.png"
@@ -38,6 +38,7 @@
     "https://*.ea.com/*",
     "https://*.meta.com/*",
     "https://*.xbox.com/*",
+    "https://*.live.com/*",
     "https://*.playstation.com/*",
     "https://displaycatalog.mp.microsoft.com/*",
     "https://itunes.apple.com/*",

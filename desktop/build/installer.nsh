@@ -352,3 +352,17 @@ Function un.slwSkipPage
   Abort
 FunctionEnd
 !endif
+
+; After the files and shortcuts are in place: tell Windows the icons changed, so a taskbar pin or Start menu
+; tile left from an earlier install does not keep a blank cached icon. ie4uinit -show rebuilds the icon cache
+; for this user (Windows 10 and 11); the installer is 32-bit, so the 64-bit copy is reached through Sysnative.
+!macro customInstall
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, p 0, p 0)'
+  ${If} ${FileExists} "$WINDIR\Sysnative\ie4uinit.exe"
+    nsExec::Exec '"$WINDIR\Sysnative\ie4uinit.exe" -show'
+    Pop $0
+  ${ElseIf} ${FileExists} "$SYSDIR\ie4uinit.exe"
+    nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
+    Pop $0
+  ${EndIf}
+!macroend

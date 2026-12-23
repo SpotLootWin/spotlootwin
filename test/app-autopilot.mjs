@@ -1,14 +1,14 @@
 // Autopilot (desktop/autopilot.js) and its store steps (desktop/claimers.js), run against stand-ins.
 // What the user would notice: it is off until switched on with the store's rule agreed, never touches Steam, claims each
 // new game once, calls a game "looted" only when the store's library lists it, hands captchas and odd pages to the user,
-// and the daily catch-up runs once a day at 20:43.
+// and the daily catch-up runs once a day, late if the PC was off at its time.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 const require = createRequire(import.meta.url);
-const { createAutopilot, plan, nextDaily } = require("../desktop/autopilot.js");
+const { createAutopilot, plan } = require("../desktop/autopilot.js");
 const claimers = require("../desktop/claimers.js");
 const { claimable, ownedIn } = await import("../extension/claims.js");
 
@@ -109,13 +109,29 @@ const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || 
   assert.equal(calls.length, 0); assert.equal(r.items.length, 0);
 }
 
-/* plan(): ended, demo and old offers are left out; nextDaily is 20:43 local. */
+/* plan(): ended, demo and old offers are left out. */
 {
   const offers = [offer("a", "Epic Games", "A"), offer("b", "Epic Games", "B", { to: new Date(T0 - 1).toISOString() }), offer("c", "Epic Games", "C Demo"), offer("d", "Epic Games", "D", { platform: "Android" })];
   const p = plan({ offers, now: T0, library: {}, on: { "Epic Games": true, Steam: true }, tried: {}, claimable: (o, n) => claimable(o, n), ownedIn });
   assert.deepEqual(p.map(x => x.id), ["a"]);
-  const n = new Date(nextDaily(T0)); assert.equal(n.getHours(), 20); assert.equal(n.getMinutes(), 43); assert.ok(n.getTime() > T0);
-  const late = Date.parse("2026-12-21T21:00:00"); assert.equal(new Date(nextDaily(late)).getDate(), 22);
+}
+
+/* The daily catch-up: once a day, at once when the PC was off at its time, and not right after switching on. */
+{
+  const real = [globalThis.setTimeout, globalThis.clearTimeout]; let wait = null, fn = null, clock = Date.parse("2026-12-22T10:00:00Z");
+  globalThis.setTimeout = (f, ms) => { fn = f; wait = ms; return {}; }; globalThis.clearTimeout = () => {};
+  try {
+    const file = tmp(), opts = { file, offers: async () => [], library: async () => ({}), readLibraries: async () => ({}), claimable, ownedIn, steps: {}, now: () => clock };
+    const a = createAutopilot(opts); a.set("Epic Games", true, true); a.schedule();
+    assert.equal(wait, 36e5, "just switched on: nothing was missed");
+    assert.equal(new Date(a.state().next).toISOString(), "2026-12-22T19:30:00.000Z");
+    clock = Date.parse("2026-12-22T19:31:00Z"); a.schedule(); assert.equal(wait, 2 * 60000, "due");
+    await a.run("daily"); a.schedule(); assert.equal(wait, 36e5, "done for today"); a.stop();
+    clock = Date.parse("2026-12-24T06:00:00Z"); const b = createAutopilot(opts); b.schedule();
+    assert.equal(wait, 2 * 60000, "the PC was off at the last one: catch up now"); b.stop();
+    fs.writeFileSync(file, JSON.stringify({ on: { GOG: true }, lastDaily: "2026-12-23", runs: [{ at: Date.parse("2026-12-23T19:40:00Z"), why: "daily", items: [] }] }));
+    const c = createAutopilot(opts); c.schedule(); assert.equal(wait, 36e5, "settings from an older version count their last report"); c.stop();
+  } finally { [globalThis.setTimeout, globalThis.clearTimeout] = real; }
 }
 
 /* The settings survive a restart, and a broken file is kept aside. */
@@ -193,5 +209,45 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
 }
 assert.equal((await claimers.epic({ open: async () => { throw new Error("x"); }, url: "https://evil.example/p", tick: 1 })).r, "needs-you", "only Epic store pages");
 assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
+
+/* Epic, several games: one checkout for all of them; if it does not open, each game on its own page. */
+{
+  const NS = "a".repeat(32), ID1 = "b".repeat(32), ID2 = "c".repeat(32);
+  const withIds = [offer("e1", "Epic Games", "Alpha Quest", { epic: { ns: NS, id: ID1 } }), offer("e2", "Epic Games", "Beta Run", { epic: { ns: NS, id: ID2 } })];
+  const mk = (batchRes) => { const calls = [];
+    const ap = createAutopilot({ file: tmp(), offers: async () => withIds, library: async () => ({}), readLibraries: async () => ({ "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } }),
+      claimable: (o, n) => claimable(o, n), ownedIn, now: () => T0,
+      steps: { "Epic Games": async ({ url }) => { calls.push(["one", url]); return { r: "pressed" }; }, "Epic Games:batch": async ({ items }) => { calls.push(["batch", items.map(x => x.id)]); return batchRes; } } });
+    ap.set("Epic Games", true, true); return { ap, calls }; };
+  { const { ap, calls } = mk({ r: "pressed", ordered: true }); const r = await ap.run("manual");
+    assert.deepEqual(calls, [["batch", ["e1", "e2"]]], "one checkout for both"); assert.deepEqual(r.items.map(x => x.r), ["looted", "looted"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic's checkout did not open", ordered: false }); const r = await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch", "one", "one"], "falls back to one page per game"); assert.deepEqual(r.items.map(x => x.r), ["looted", "looted"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic shows a captcha", ordered: false }); const r = await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch"], "no second knock after a captcha"); assert.deepEqual(r.items.map(x => x.r), ["needs-you", "needs-you"]); }
+  { const { ap, calls } = mk({ r: "needs-you", note: "Epic's checkout showed an error", ordered: true }); await ap.run("manual");
+    assert.deepEqual(calls.map(c => c[0]), ["batch"], "an order was placed: no second order, the library decides"); }
+  assert.equal(claimers.epicCheckoutUrl(withIds.map(o => ({ epic: o.epic }))), `https://store.epicgames.com/purchase?offers=1-${NS}-${ID1}&offers=1-${NS}-${ID2}&showNavigation=true`);
+  assert.equal(claimers.epicCheckoutUrl([{ epic: { ns: "x", id: "y" } }]), "", "only real Epic ids");
+  const page = (states, frames = []) => { let i = 0; return { open: async () => ({ main: async () => states[Math.min(i++, states.length - 1)], frames: () => frames, close() {} }) }; };
+  const items = withIds.map(o => ({ epic: o.epic }));
+  assert.deepEqual(await claimers.epicBatch({ ...page([{ order: true, clicked: "order" }, { thanks: true }]), items, tick: 1 }), { r: "pressed", ordered: true });
+  assert.equal((await claimers.epicBatch({ ...page([{ login: true }]), items, tick: 1 })).r, "signed-out");
+  assert.equal((await claimers.epicBatch({ ...page([{ captcha: true }]), items, tick: 1 })).note, "Epic shows a captcha");
+  const slow = await claimers.epicBatch({ ...page([{}]), items, tick: 1, limit: 20 });
+  assert.equal(slow.r, "needs-you"); assert.equal(slow.ordered, false);
+}
+
+/* Pause for 24 h from the tray: no runs on their own (spotted or daily) until then; Loot now still runs; resume clears it. */
+{
+  const { ap, calls, tick } = rig({ "Epic Games": async () => ({ r: "pressed" }), GOG: async () => ({ r: "pressed" }) });
+  ap.set("Epic Games", true, true);
+  const st = ap.pauseFor(24 * 36e5); assert.equal(st.pauseUntil, T0 + 24 * 36e5);
+  const r = await ap.run("spotted"); assert.equal(r.paused, true); assert.equal(calls.length, 0, "paused: nothing runs on its own");
+  await ap.run("manual"); assert.ok(calls.length > 0, "Loot now still runs while paused");
+  tick(25 * 36e5); assert.equal(ap.state().pauseUntil, 0, "the pause ends by itself");
+  ap.pauseFor(36e5); assert.ok(ap.state().pauseUntil > 0); ap.pauseFor(0); assert.equal(ap.state().pauseUntil, 0, "resume");
+  ap.stop();
+}
 
 console.log("autopilot: all checks passed");

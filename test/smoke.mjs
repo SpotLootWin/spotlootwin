@@ -58,7 +58,16 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.keyboard.press("1"); await page.waitForTimeout(300);
   check(await page.$$eval("#live .card", l => l.length) > 0, `${scheme}: free games are listed`);
   await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
+  await page.keyboard.press("Control+k"); await page.waitForTimeout(150);
+  check(await page.$eval("#kveil", e => !e.hidden), `${scheme}: Ctrl K opens the search`);
+  await page.keyboard.type("my lib"); await page.keyboard.press("Enter"); await page.waitForTimeout(250);
+  check(await page.evaluate(() => ui.tab === "play" && $("kveil").hidden), `${scheme}: Ctrl K search goes to a section`);
+  await page.keyboard.press("1"); await page.evaluate(() => { ui.run = true; render(); }); await page.waitForTimeout(300);
   check(await page.$eval("#run", e => !e.hidden && /Loot run/.test(e.textContent)), `${scheme}: the loot run opens`);
+  { const t1 = await page.$eval(".onetap h3", e => e.textContent).catch(() => "");
+    check(!!t1, `${scheme}: the one-tap queue shows a game`);
+    if (await page.$('[data-act="ot-skip"]')) { await page.click('[data-act="ot-skip"]'); await page.waitForTimeout(200);
+      check(await page.$eval(".onetap h3", e => e.textContent) !== t1, `${scheme}: Skip moves the one-tap queue on`); } }
   await page.evaluate(() => { ui.run = false; render(); });
   await page.click("#live .card .cover, #live .card"); await page.waitForTimeout(500);
   check(await page.$$eval(".x", l => l.some(e => e.offsetParent)), `${scheme}: a game's details open`);
@@ -70,6 +79,9 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(await page.evaluate(() => { const v = document.getElementById("gameveil"); return !v.hidden && /Where you own it/.test(v.textContent); }), `${scheme}: a library game opens its game page`);
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check(await page.evaluate(() => document.getElementById("gameveil").hidden), `${scheme}: Escape closes the game page`);
+  const sizes = await page.evaluate(async () => { const r = document.getElementById("csize"), w = () => document.querySelector("#pgrid .lcard").getBoundingClientRect().width, out = [];
+    for (const v of [150, 260]) { r.value = v; r.dispatchEvent(new Event("input", { bubbles: true })); await new Promise(f => setTimeout(f, 50)); out.push(Math.round(w())); } return out; });
+  check(sizes[0] === 150 && sizes[1] === 260, `${scheme}: the cover size slider resizes the covers (${sizes.join(" → ")})`);
   // "Hidden" must mean hidden: a store switched off, a game marked "not for me" and one marked "not available" may not appear in any list.
   const leak = await page.evaluate(async () => {
     const now = Date.now(), t = collectTargets(now), a = t[0], b = t[1]; if (!a || !b) return ["no offers to test with"];
@@ -171,6 +183,14 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(!!(await page.$(".apbox")), "app: the autopilot panel shows in the loot run");
   check(!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has no autopilot switch");
   check(/12 games backed up 2 h ago/.test(await page.$eval("#railstores", e => e.textContent).catch(() => "")), "app: the rail shows the last save backup");
+  // The side list: stores to sign in to come first, stores sharing one account are one row, a store whose check failed says so.
+  const rail = await page.evaluate(() => {
+    const keep = extStatus; extStatus = { Steam: { state: "in", how: "" }, Xbox: { state: "unknown", how: "store did not answer (503)" }, "Microsoft Store": { state: "unknown", how: "same account as Xbox" }, Stove: { state: "out", how: "" } };
+    renderRail(); const rows = [...document.querySelectorAll("#railstores .srow")].map(e => ({ name: e.querySelector(".sttl").firstChild.textContent, text: e.textContent, btn: !!e.querySelector('[data-act="ext-signin"]') }));
+    const all = !!document.querySelector('#railstores [data-act="ext-connect"]'); extStatus = keep; renderRail(); return { rows, all }; });
+  check(rail.rows.map(r => r.name).join() === "Stove,Xbox,Steam", "app: the side list puts stores to sign in to first (" + rail.rows.map(r => r.name).join() + ")");
+  check(rail.all && rail.rows.length === 3 && rail.rows[0].btn && rail.rows[1].btn && !rail.rows[2].btn, "app: only stores that are not signed in have a Sign in button");
+  check(/With Microsoft Store/.test((rail.rows[1] || {}).text) && /Could not check/.test((rail.rows[1] || {}).text), "app: Xbox and Microsoft Store share one row");
   await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
   check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
   check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");
@@ -183,6 +203,24 @@ for (const scheme of ["dark", "light", "phone"]) {
     await page.waitForTimeout(250);
     check(!!(await page.$(`.apbox a[data-claim="${live.id}"]`)), "app: a game that needs you has a Loot it button in the report");
   }
+  // "I don't use this store" from the side list: gone from the list, from "Sign in to all" and from the loot run, and its autopilot is switched off.
+  const drop = await page.evaluate(async () => {
+    const keep = extStatus, keepAuto = auto, asked = [], hear = e => { if (e.data && e.data.fgrApp === true) asked.push([e.data.ask, e.data.keys]); }; window.addEventListener("message", hear); window.__ap.length = 0;
+    extStatus = { "Amazon Prime": { state: "out", how: "" }, Stove: { state: "out", how: "" }, "Epic Games": { state: "out", how: "" }, Xbox: { state: "out", how: "" }, "Microsoft Store": { state: "out", how: "same account as Xbox" } };
+    auto = { ...auto, on: { "Epic Games": true } }; const now = Date.now(); marks.subs["Needs Prime"] = true; render();
+    const inRun = () => ["Amazon Prime", "Epic Games"].map(s => collectTargets(now).filter(o => o.store === s).length), before = inRun();
+    for (const n of ["Amazon Prime", "Epic Games", "Xbox"]) document.querySelector(`#railstores [data-act="store-drop"][data-v^="${n}"]`).click();   // read before the stand-in Connector answers with its own, empty status
+    const rows = [...document.querySelectorAll("#railstores .srow .sttl")].map(e => e.firstChild.textContent), after = inRun(), foot = document.querySelector("#railstores").textContent;
+    window.slwConnectAt = 0; appAct("ext-connect", {}); await new Promise(r => setTimeout(r, 600)); const connect = asked.filter(a => a[0] === "connect").pop()[1], ap = [...window.__ap], shown = [...document.querySelectorAll("#live [data-open]")].filter(e => { const o = offers.find(x => x.id === e.dataset.open); return o && marks.off[o.store]; }).length;
+    window.removeEventListener("message", hear); for (const p of platforms) for (const s of p.stores || []) delete marks.off[s]; delete marks.subs["Needs Prime"]; saveMarks(); extStatus = keep; auto = keepAuto; window.__ap.length = 0; render(); return { rows, before, after, foot, connect, ap, shown }; });
+  check(drop.rows.join() === "Stove" && drop.connect.join() === "Stove", "app: a store you don't use leaves the side list and Sign in to all (" + drop.rows.join() + " / " + drop.connect.join() + ")");
+  check(drop.after.every(n => n === 0) && drop.shown === 0, "app: a store you don't use leaves the loot run and the lists (" + drop.before + " to " + drop.after + ")");
+  check(/4 hidden/.test(drop.foot), "app: the side list says how many stores are hidden");
+  check(JSON.stringify(drop.ap) === '[["Epic Games",false,null]]' || JSON.stringify(drop.ap) === '[["Epic Games",false]]', "app: hiding a store switches its autopilot off (" + JSON.stringify(drop.ap) + ")");
+  const quiet = await page.evaluate(() => { const was = status.updatedAt; status.updatedAt = new Date(Date.now() - 10 * 36e5).toISOString(); ui.tab = "live"; render(); const t = (document.querySelector("#inbox .banner.quiet") || {}).textContent || ""; status.updatedAt = was; render(); return { t, gone: !document.querySelector("#inbox .banner.quiet") }; });
+  check(/10 hours/.test(quiet.t) && quiet.gone, `app: an old free-games list is flagged on the free games, and the flag goes with a new list (${JSON.stringify(quiet).slice(0, 120)})`);
+  const recap = await page.evaluate(() => { marks.claimed["t-recap"] = { t: "Recap Quest", s: "GOG", p: 20, c: "€", at: Date.now() }; ui.tab = "stats"; render(); const r = recapData(Date.now()); return { card: !!document.querySelector("#stats .recap"), line: recapLine(r), png: recapPng(Date.now()).width }; });
+  check(recap.card && /Recap Quest/.test(recap.line) && recap.png === 1200, `app: the year recap shows, copies and draws (${JSON.stringify(recap).slice(0, 160)})`);
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
