@@ -147,6 +147,11 @@ input[type=search]{flex:1 1 240px}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 @media (max-width:700px){ .kbtn kbd{display:none} }
+/* Simple view, live drops: one button per card, store and price only. */
+html[data-view=simple] #live .cact [data-got]:not([aria-pressed="true"]){display:none}
+html[data-view=simple] #live .cbody .cgen,html[data-view=simple] #live .tag.tier,html[data-view=simple] #askbay,html[data-view=simple] .pagefoot{display:none!important}
+.simplemore{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font:600 15px var(--body);cursor:pointer}
+.simplemore small{font:500 13px var(--body);color:var(--muted)}.simplemore:hover{border-color:var(--ice)}
 #pside{display:none}
 @media (min-width:1100px){
   #pside{display:flex;flex-direction:column;gap:2px}
@@ -812,9 +817,9 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
     <p class="foot" id="clipfoot"></p>
   </section>
 
-  <p class="foot">Offer data comes from the open-source <a href="https://github.com/eikowagenknecht/lootscraper" target="_blank" rel="noopener">LootScraper</a> feed, GamerPower and the console makers' own announcements, and is refreshed automatically. Times are in your local time; list prices are shown in the currency the source gives. Claiming happens on each store with your own account, so confirm the price reads free before you check out.</p>
+  <p class="foot pagefoot">Offer data comes from the open-source <a href="https://github.com/eikowagenknecht/lootscraper" target="_blank" rel="noopener">LootScraper</a> feed, GamerPower and the console makers' own announcements, and is refreshed automatically. Times are in your local time; list prices are shown in the currency the source gives. Claiming happens on each store with your own account, so confirm the price reads free before you check out.</p>
   <p class="foot"><button class="chip" data-act="welcome-show">Show the welcome guide</button></p>
-  <p class="foot" id="appfoot" hidden>Follow the same list elsewhere: <a href="feed.xml">RSS feed</a> for a reader or a Discord bot, and a <a href="free-games.ics">calendar feed</a> you can subscribe to so every giveaway start and last day shows in your calendar. Your library is stored only on this device; use “Back up my library” in the Platforms tab to move it.</p>
+  <p class="foot pagefoot" id="appfoot" hidden>Follow the same list elsewhere: <a href="feed.xml">RSS feed</a> for a reader or a Discord bot, and a <a href="free-games.ics">calendar feed</a> you can subscribe to so every giveaway start and last day shows in your calendar. Your library is stored only on this device; use “Back up my library” in the Platforms tab to move it.</p>
   </div></div>
 </div>
 
@@ -1627,7 +1632,7 @@ function card(o,now){
       <span class="ctitle">${esc(o.title)}</span></div>
     <div class="cbody">
       ${art(o,false)?`<div class="t2">${esc(o.title)}</div>`:""}<div class="meta">${live&&o.kind==="game"&&tasteOf((o.genres||[]).map(tidyTag),o.title).why?`<span class="tag ok" title="${esc(tasteOf((o.genres||[]).map(tidyTag),o.title).why)}">♥ For you</span>`:""}${live&&o.kind==="loot"&&LOOTWHY[lootRank(o,now)]?`<span class="tag ok">${LOOTWHY[lootRank(o,now)]}</span>`:""}${live&&o.duration!=="always"&&o.from&&now-Date.parse(o.from)<36*36e5?`<span class="tag new">New</span>`:""}${wished(o)?`<span class="tag new">Watchlist</span>`:""}<span class="tag tier">${esc(tierOf(o))}</span><span class="tag">${esc(o.store)}</span>${(ALT[o.id]||[]).map(p=>`<span class="tag">+ ${esc(p)}</span>`).join("")}${(XALT[o.id]||[]).map(x=>`<a class="tag" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" data-claim="${esc(x.id)}" title="Also free on ${esc(x.store)}: open it there">+ ${esc(x.store)} ↗</a>`).join("")}${o.duration==="trial"?`<span class="tag need">Trial</span>`:""}${isDemo(o)?`<span class="tag">Demo</span>`:""}${mm(o.id).fav?`<span class="tag ok">★</span>`:""}${ST[mm(o.id).st]?`<span class="tag ok">${ST[mm(o.id).st]}</span>`:""}${o.platform&&o.platform!=="PC"&&o.platform!==o.store?`<span class="tag">${esc(o.platform)}</span>`:""}${o.needs?`<span class="tag need">${esc(o.needs)}</span>`:""}${o.trust==="third"?`<span class="tag need" title="This link goes to ${esc(o.host||"another site")}, not to a store. We have not checked that site">Third-party site</span>`:""}${o.kind==="loot"&&lootFor(o)?`<span class="tag ok">For your game</span>`:""}</div>
-      <div class="meta">${o.kind==="loot"&&live&&!lootFor(o)?`<button class="chip" data-iplay="${esc(o.id)}">I play ${esc(lootBase(o).slice(0,32))}</button>`:esc((o.genres||[]).slice(0,3).join(" · "))}</div>
+      <div class="meta cgen">${o.kind==="loot"&&live&&!lootFor(o)?`<button class="chip" data-iplay="${esc(o.id)}">I play ${esc(lootBase(o).slice(0,32))}</button>`:esc((o.genres||[]).slice(0,3).join(" · "))}</div>
       <div class="meta">${o.price?`<span class="price"><s>${esc(o.cur||"€")}${esc(Number(o.price).toFixed(2))}</s> <b>${live?"FREE":"was free"}</b></span>`:""}${o.rating?`<span class="score">${esc(o.rating)}% ${esc(o.ratingFrom||"")}</span>`:""}</div>
     </div>
     <div class="cact">
@@ -1964,7 +1969,11 @@ function renderCore(){
       +(DESK&&appUpd&&appUpd.state==="ready"?`<div class="banner good"><b>SpotLootWin ${esc(appUpd.version||"")} is ready.</b> It installs when you quit, or <button class="lnk" data-act="app-restart">restart now</button>.</div>`:"")
       +(listOld&&location.hostname==="localhost"&&!DESK&&!updNew?`<div class="banner"><b>This free-games list is ${esc(ago(status.updatedAt))} old.</b> ${us?esc(us[0].toUpperCase()+us.slice(1))+".":"It updates by itself every few hours."} <button class="lnk" data-act="upd-now">Check for updates now</button></div>`:"")
       +(problem?`<div class="banner">${esc(problem)}</div>`:"")+evs.map(e=>{ const on=Date.parse(e.from)<=now; return `<div class="banner good"><b>${esc(e.store)} · ${esc(e.title)}</b> · ${on?"on now, until "+esc(fmtDate(e.to,true)):"from "+esc(fmtDate(e.from,true))}. ${esc(e.desc||"")} <a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Read the announcement ↗</a></div>`; }).join(""); }
-  $("live").innerHTML=rows.length?rows.map(o=>card(o,now)).join(""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
+  /* Simple view: only games you can keep on this device, from a store, with no subscription you don't have.
+     Phones, consoles, playtests, key sites and subscription games wait behind one button. */
+  const simpleKeep=o=>o.kind==="game"&&onDevice(o)&&o.trust!=="third"&&o.trust!=="via"&&!isDemo(o)&&(!o.needs||marks.subs[o.needs]);
+  const simpleCut=look.view==="simple"&&!ui.simpleAll?rows.filter(o=>!simpleKeep(o)):[], shownRows=simpleCut.length?rows.filter(simpleKeep):rows;
+  $("live").innerHTML=rows.length?shownRows.map(o=>card(o,now)).join("")+(simpleCut.length?`<button class="simplemore" data-act="simple-all">Show ${simpleCut.length} more<small>${esc([...new Set(simpleCut.map(o=>o.platform&&!onDevice(o)?(/iOS|Android/.test(o.platform)?"phones":"consoles"):o.needs?"subscriptions":o.trust==="third"||o.trust==="via"?"key sites":"playtests and extras"))].join(", "))}</small></button>`:look.view==="simple"&&ui.simpleAll?`<button class="simplemore" data-act="simple-all">Show fewer<small>only games you can keep on this ${esc(DEV==="PC"?"PC":"device")}</small></button>`:""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
 
   const stOf=o=>isLive(o,now)?"live":"ended";
   const stMatch=(o,v)=>hidden(o)&&v!=="hidden"?false:v==="demo"?isDemo(o):isDemo(o)&&!["mine","fav","hidden"].includes(v)?false:v==="all"||(v==="mine"?has(o):v==="fav"?!!mm(o.id).fav:v==="hidden"?hidden(o):v==="yours"?(owned(o)||gotIt(o)):v==="notyours"?(stOf(o)==="live"&&!owned(o)&&!gotIt(o)&&(o.kind==="game"||o.kind==="loot")):["playing","backlog","done"].includes(v)?mm(o.id).st===v:stOf(o)===v);
@@ -2600,6 +2609,7 @@ async function appAct(a,d){
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
   if(a==="kopen"){ kOpen(); return; }
+  if(a==="simple-all"){ ui.simpleAll=!ui.simpleAll; render(); return; }
   if(a==="ot-skip"){ otSkip.add(d.v); const left1=collectTargets(Date.now()).filter(o=>!owned(o)&&!gotIt(o)&&!opened[o.id]&&!otSkip.has(o.id)); if(!left1.length) otSkip.clear(); render(); return; }
   if(a==="ap-ok"){ apOk=!apOk; render(); return; }
   if(a==="ap-toggle"&&auto){ const st=d.v, ap=window.slwDesktop.autopilot;
