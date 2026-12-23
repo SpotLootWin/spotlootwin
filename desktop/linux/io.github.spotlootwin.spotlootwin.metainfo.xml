@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 SpotLootWin -->
+<component type="desktop-application">
+  <id>io.github.spotlootwin.spotlootwin</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>SpotLootWin</name>
+  <summary>Free games, all in one place</summary>
+  <developer id="io.github.spotlootwin">
+    <name>SpotLootWin</name>
+  </developer>
+  <description>
+    <p>SpotLootWin shows every game the stores are giving away right now, how long each offer lasts, and takes you to the store's own page to claim it.</p>
+    <ul>
+      <li>Free games from Epic Games, GOG, Steam, itch.io and more in one list</li>
+      <li>The games you own and the games installed on this computer in one library</li>
+      <li>A simple view for quick visits and a detailed view with every filter</li>
+      <li>A full screen view for a controller, made to fit the Steam Deck</li>
+    </ul>
+    <p>It has no account of its own and no server. Your library stays on your computer. SpotLootWin is not connected with any of the stores.</p>
+  </description>
+  <launchable type="desktop-id">io.github.spotlootwin.spotlootwin.desktop</launchable>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#8fd8f7</color>
+    <color type="primary" scheme_preference="dark">#0b4f6c</color>
+  </branding>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">moderate</content_attribute>
+    <content_attribute id="violence-realistic">moderate</content_attribute>
+  </content_rating>
+  <url type="homepage">https://github.com/SpotLootWin/spotlootwin</url>
+  <url type="bugtracker">https://github.com/SpotLootWin/spotlootwin/issues</url>
+  <url type="vcs-browser">https://github.com/SpotLootWin/spotlootwin</url>
+</component>

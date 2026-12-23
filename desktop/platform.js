@@ -4,7 +4,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const APP_ID = "io.github.spotlootwin";
+const APP_ID = "io.github.spotlootwin.spotlootwin";   // the Linux name: app stores want owner, then repository
 const NAMES = { win32: "Windows", darwin: "macOS", linux: "Linux" };
 
 /* Steam's full-screen Game Mode (Steam Deck and other SteamOS handhelds): one app at a time, no tray, controller first. */

@@ -7,7 +7,7 @@
   "author": "SpotLootWin",
   "homepage": "https://github.com/SpotLootWin/spotlootwin",
   "main": "main.js",
-  "desktopName": "io.github.spotlootwin.desktop",
+  "desktopName": "io.github.spotlootwin.spotlootwin.desktop",
   "private": true,
   "scripts": {
     "prepare-files": "node copy-app.mjs",

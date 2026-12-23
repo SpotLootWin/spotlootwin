@@ -100,7 +100,7 @@ const by = (lib, s) => lib.games.filter(g => g.s === s).map(g => g.t).sort();
 { // the menu entry, start at sign-in, Game Mode, Add to Steam
   const home = tmp(), icon = put(home, "i.png", "png"), exe = '/home/u/My "Apps"/SpotLootWin.AppImage';
   const file = plat.linuxMenu({ home, exe, iconFrom: icon, env: {} }), e = desktopEntry(fs.readFileSync(file, "utf8"));
-  assert.equal(file, path.join(home, ".local/share/applications/io.github.spotlootwin.desktop")); assert.equal(e.Name, "SpotLootWin"); assert.ok(e.Exec.startsWith('"/home/u/My \\\\"Apps')); assert.ok(fs.existsSync(e.Icon));
+  assert.equal(file, path.join(home, ".local/share/applications/io.github.spotlootwin.spotlootwin.desktop")); assert.equal(JSON.parse(fs.readFileSync("desktop/package.json","utf8")).desktopName, plat.APP_ID + ".desktop"); assert.ok(fs.readFileSync("desktop/linux/" + plat.APP_ID + ".metainfo.xml","utf8").includes("<id>" + plat.APP_ID + "</id>")); assert.equal(e.Name, "SpotLootWin"); assert.ok(e.Exec.startsWith('"/home/u/My \\\\"Apps')); assert.ok(fs.existsSync(e.Icon));
   const login = plat.linuxLogin({ home, exe, icon: "x", env: {} });
   login.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] }); assert.match(fs.readFileSync(login.file, "utf8"), /AppImage" --hidden\n/);
   login.setLoginItemSettings({ openAtLogin: false }); login.setLoginItemSettings({ openAtLogin: false }); assert.equal(fs.existsSync(login.file), false);
