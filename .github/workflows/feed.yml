@@ -30,7 +30,7 @@ jobs:
         run: |
           git config user.name "spotlootwin"
           git config user.email "actions@users.noreply.github.com"
-          git add feed.json collection.json feed.xml free-games.ics data/cache.json
+          git add feed.json free-now.json collection.json feed.xml free-games.ics data/cache.json
           git diff --cached --quiet || git commit -m "Refresh feed"
           git pull --rebase origin main   # someone may have pushed while the feed was building
           git push

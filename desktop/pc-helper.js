@@ -74,7 +74,7 @@ function createPcHelper(o) {
     const own = "http://localhost:" + port, origin = req.headers.origin;
     // Another site that points its own name at this computer is turned away by the Host line.
     if (!["localhost:" + port, "127.0.0.1:" + port].includes(req.headers.host)) return answer(403);
-    const url = new URL(req.url, own), rel = decodeURIComponent(url.pathname).replace(/\\/g, "/").replace(/^\/+/, "") || "index.html", q = url.searchParams;
+    const url = new URL(req.url, own), rel = decodeURIComponent(url.pathname).replace(/\\/g, "/").replace(/^\/+/, "").replace(/(^|\/)$/, "$1index.html"), q = url.searchParams;
     const foreign = !!origin && origin !== own;
     if (rel === "session.json") return foreign ? answer(403) : answer(200, { token, launch: true, rescan: true, clips: 2, update: false });
     if (["launch", "rescan", "clips", "clipsdir", "clip", "clipmove"].includes(rel)) {

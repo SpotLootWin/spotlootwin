@@ -224,6 +224,27 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
+{ // the big screen and the TV screen, moved through with arrow keys only, as a remote or a controller does
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" }), page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await ctx.route("**/*", r => {
+    const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname));
+    if (u.host !== "localhost:8765" || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.abort();
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" });
+  });
+  await page.goto("http://localhost:8765/#big"); await page.waitForTimeout(1500);
+  check(await page.evaluate(() => document.body.classList.contains("tv") && document.documentElement.dataset.theme === "dark"), "big screen: #big opens it, dark");
+  await page.evaluate(() => document.getElementById("tvfree").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(1200);
+  check(/\/tv\/index\.html$/.test(page.url()), "big screen: Free games now opens the TV screen");
+  // The saved list may be old when the tests run: a game without an end date is always there to show.
+  const n = await page.$$eval(".card", l => l.length); check(n > 0, "tv: games are listed");
+  const first = await page.textContent("#title"); if (n > 1) { await page.keyboard.press("ArrowRight"); check(await page.textContent("#title") !== first, "tv: right moves to the next game"); }
+  check(await page.$$eval("#qr svg", l => l.length) === 1, "tv: the game has a code for the phone");
+  await page.keyboard.press("Enter"); check(await page.isVisible("#big"), "tv: OK shows the big code"); await page.keyboard.press("Escape"); check(!await page.isVisible("#big"), "tv: Back closes it");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(1200); check(await page.evaluate(() => document.body.classList.contains("tv")), "tv: Back again returns to the library on the big screen");
+  check(errs.length === 0, "big screen and tv: no page errors (" + errs.slice(0, 3).join(" | ") + ")");
+  await ctx.close();
+}
 await browser.close();
 if (fails.length) { console.error("FAILED:\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("browser check: all passed");

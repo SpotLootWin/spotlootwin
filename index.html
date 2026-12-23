@@ -296,6 +296,8 @@ body.locked{overflow:hidden}
 .markopt{background:var(--panel2);border:1px solid var(--line);padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font:500 12px var(--body);min-width:76px}
 .markopt[aria-pressed="true"]{border-color:var(--accent);color:var(--ink)} .markopt svg{width:44px;height:44px;display:block}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+#welcome .steps{display:grid;padding-left:0;max-width:none;gap:10px}
+@media (max-width:600px){ .top .row{gap:8px} .top .sweep{order:9;flex-basis:100%} }
 .step{background:var(--panel2);padding:12px 14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .step b{font:600 16px var(--display)} .step i{font:700 13px var(--mono);font-style:normal;color:var(--accent)}
 .step p{font-size:14px}
@@ -426,7 +428,8 @@ body:not([data-tab="live"]):not([data-tab="play"]) #askbay{display:none}
 #tvbar b{font:700 22px var(--display);letter-spacing:.01em} #tvbar .lbl{flex:1} #tvbar svg{width:30px;height:30px;display:block}
 body.tv .top,body.tv .rail,body.tv #askbay,body.tv #presets,body.tv #pfilters,body.tv #pcpanel,body.tv .foot,body.tv #run,body.tv #welcome,body.tv #lookpanel,body.tv #view-play>*:not(#plib){display:none!important}
 body.tv .wrap{max-width:none;padding:84px 28px 40px} body.tv .shell{display:block} body.tv #plib{display:block}
-body.tv #pgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px}
+body.tv #pgrid,body.tv #pgrid.tall{grid-template-columns:repeat(auto-fill,minmax(max(180px,15vw),1fr));gap:22px}
+body.tv #lcovers,body.tv #plibstat,body.tv #pgrid .lico{display:none!important} html:has(body.tv){scrollbar-width:none}
 body.tv .lcard .t2,body.tv .lcard .ctitle{font-size:22px} body.tv .lcard .btn.play{font-size:16px;padding:16px 18px}
 body.tv .lcard:focus-within{outline:3px solid var(--accent);outline-offset:4px;transform:scale(1.03)} body.tv .lcard .stsel,body.tv .lcard .chip{display:none}
 @media (prefers-reduced-motion:no-preference){ body.tv .lcard{transition:transform .12s} }
@@ -867,7 +870,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 <div class="veil" id="hubveil" hidden></div>
 <div id="gameveil" hidden></div>
 <div id="kveil" hidden><div class="kbox" role="dialog" aria-modal="true" aria-label="Search everything"><input type="search" id="kq" placeholder="Search your games, free games and sections" aria-label="Search everything" autocomplete="off" role="combobox" aria-controls="klist" aria-expanded="true"><div id="klist" role="listbox"></div><div class="khint meta">↑ ↓ to move · Enter to open · Esc to close</div></div></div>
-<div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><button class="btn ghost slim" data-act="tv">Leave big screen</button></div>
+<div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><span class="row"><a class="btn slim play" href="tv/index.html" id="tvfree">Free games now</a><button class="btn ghost slim" data-act="tv">Leave big screen</button></span></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="peek" id="peek" hidden></div>
 
@@ -1272,10 +1275,12 @@ function renderPresets(){ const el=$("presets"); if(!el) return; const names=Obj
     +`<form class="row" id="presetform" style="flex:1 1 260px"><input type="text" id="presetname" placeholder="Name the filters you have set now" aria-label="Name for these filters" maxlength="30" style="flex:1"><button class="btn ghost slim" type="submit">Save filters</button></form>`; }
 let nextEnd=0, nextEndTitle="";
 function f2pCount(now){ return offers.filter(o=>o.duration==="always"&&o.kind==="game"&&!isDemo(o)&&(!o.platform||o.platform==="PC")&&isLive(o,now)&&!gotIt(o)&&!elsewhere[o.id]&&!marks.off[o.store]&&!hidden(o)&&!mm(o.id).na&&!nsfw(o)).length; }
-function setTv(on){ document.body.classList.toggle("tv",on); $("tvbar").hidden=!on; if(on){ ui.tab="play"; $("mark2").innerHTML=BRAND_SVG; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
+/* What the arrows and the controller move through on this screen: the Play buttons, and on the big screen also Free games now. */
+const padBtns=()=>[...document.querySelectorAll("#view-play .play"+(document.body.classList.contains("tv")?",#tvfree":""))];
+function setTv(on){ document.body.classList.toggle("tv",on); applyLook();   /* the big screen is always dark, for a dark room */ $("tvbar").hidden=!on; if(on){ ui.tab="play"; $("mark2").innerHTML=BRAND_SVG; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
   else { try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} }
-  render(); scrollTo(0,0); if(on){ const b=document.querySelector("#view-play .play"); if(b) b.focus(); } else { const b=$("tvbtn"); if(b) b.focus(); } }
-function spatial(dir){ const btns=[...document.querySelectorAll("#view-play .play")]; if(!btns.length) return; const cur=btns.indexOf(document.activeElement); if(cur<0){ btns[0].focus(); return; }
+  render(); scrollTo(0,0); if(on){ const b=padBtns()[0]; if(b) b.focus(); } else { const b=$("tvbtn"); if(b) b.focus(); } }
+function spatial(dir){ const btns=padBtns(); if(!btns.length) return; const cur=btns.indexOf(document.activeElement); if(cur<0){ btns[0].focus(); return; }
   const c=btns[cur].getBoundingClientRect(), cx=c.left+c.width/2, cy=c.top+c.height/2; let best=null, bd=1e9;
   btns.forEach(x=>{ if(x===btns[cur]) return; const r=x.getBoundingClientRect(), dx=r.left+r.width/2-cx, dy=r.top+r.height/2-cy, along=dx*dir[0]+dy*dir[1], across=Math.abs(dx*dir[1])+Math.abs(dy*dir[0]); if(along>8){ const dist=along+across*3; if(dist<bd){ bd=dist; best=x; } } });
   if(best){ best.focus(); best.scrollIntoView({block:"center"}); } }
@@ -1284,7 +1289,7 @@ setInterval(()=>{ const el=$("s-clock"); if(!el) return; const ms=nextEnd-Date.n
   const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3), pad=n=>String(n).padStart(2,"0");
   el.innerHTML=`Next to end: ${esc(nextEndTitle)} · <b>${d?d+"d ":""}${pad(h)}:${pad(m)}:${pad(s)}</b>`; },1000);
 let openedFrom=null, look={skin:"cinema"}, lookOpen=false, welcomeOn=false;
-try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string") look={skin:l.skin,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; }catch(e){}
+try{ const l=JSON.parse(localStorage.getItem("fgr-look")||"null"); if(l&&typeof l.skin==="string") look={skin:l.skin,theme:l.theme==="light"||l.theme==="dark"?l.theme:"system",view:l.view==="simple"?"simple":"detailed"}; else if(/iphone|ipad|ipod|android/i.test(navigator.userAgent)) look.view="simple"; }catch(e){}   /* a phone starts in the Simple view; Look changes it */
 /* Dec 2026: the new Cinema look becomes the default. Anyone still on an earlier default (Strike or Console) moves to it once. Since 21 Dec 2026 it is the only look. */
 try{ if(!localStorage.getItem("fgr-look-v3")){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); localStorage.setItem("fgr-look-v3","1"); localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
 try{ if(!localStorage.getItem("fgr-look-v2")){ if(look.skin==="strike"||look.skin==="console"){ look.skin="cinema"; localStorage.setItem("fgr-look",JSON.stringify(look)); } localStorage.setItem("fgr-look-v2","1"); } }catch(e){}
@@ -1295,7 +1300,7 @@ const BRAND_SVG=`<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120"
 const darkMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
 const themeNow=()=>look.theme==="light"||look.theme==="dark"?look.theme:(darkMq&&!darkMq.matches?"light":"dark");
 if(darkMq&&darkMq.addEventListener) darkMq.addEventListener("change",()=>{ if(look.theme!=="light"&&look.theme!=="dark") applyLook(); });
-function applyLook(){ document.documentElement.dataset.theme=themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const el=$("mark"); if(el&&!el.firstChild) el.innerHTML=BRAND_SVG; }
+function applyLook(){ document.documentElement.dataset.theme=document.body.classList.contains("tv")?"dark":themeNow(); { const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute("content",themeNow()==="light"?"#f3f4f7":"#090b10"); } if(!SKINS.some(x=>x[0]===look.skin)) look.skin="cinema"; document.documentElement.dataset.skin=look.skin; document.documentElement.dataset.view=look.view==="simple"?"simple":"detailed"; try{ if(look.view==="simple"&&SIMPLE_OFF.includes(ui.tab)) ui.tab="live"; }catch(e){} const el=$("mark"); if(el&&!el.firstChild) el.innerHTML=BRAND_SVG; }
 function renderLook(){ const el=$("lookpanel"); if(!el) return; el.hidden=!lookOpen; const b=$("lookbtn"); if(b) b.setAttribute("aria-expanded",String(lookOpen)); if(!lookOpen){ if(el.innerHTML) el.innerHTML=""; return; }
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Look</h2><button class="btn ghost slim" data-act="look">Close</button></div>
     <span class="lbl">Colours</span>
@@ -1309,12 +1314,13 @@ function renderWelcome(){ const el=$("welcome"); if(!el) return; let seen=true; 
   if(!welcomeOn){ const w=signWalk(); el.hidden=!w; if(el.dataset.k!==w){ el.dataset.k=w; el.innerHTML=w; } return; }
   el.hidden=false;
   const key="w"+look.view+(APP?1:0)+(ext?1:0)+(typeof alertsOn==="function"&&alertsOn()?1:0); if(el.dataset.k===key) return; el.dataset.k=key;
+  const phone=(OS==="iOS"||OS==="Android")&&!ext, ios=OS==="iOS", home=navigator.standalone||matchMedia("(display-mode:standalone)").matches;   /* a phone browser can't run the Connector, so it gets steps that work there */
   el.innerHTML=`<h2>Welcome. Three things to know</h2>
     <div class="row wview"><span class="lbl">First, how much to show</span>${[["simple","Simple","just the free games, your stores and your library"],["detailed","Detailed","everything on: releases, deals, stats and every filter"]].map(([v,t,d])=>`<button class="wpick" data-act="view" data-v="${v}" aria-pressed="${look.view===v}"><b>${t}</b><small>${d}</small></button>`).join("")}<span class="meta">You can change it any time under Look.</span></div>
     <div class="steps">
       <div class="step"><i>1</i><b>The free games are right below</b><p>Every card shows how long the offer lasts. “Loot it” opens the store's own page, and there you press the store's Get button. This app never asks for your passwords.</p><button class="btn slim" data-act="welcome-close">Show me the games</button></div>
-      <div class="step"><i>2</i><b>Sign in to your stores (optional)</b><p>${ext&&ext.inApp?"Sign in once per store, on the store's own page, in a SpotLootWin window. Then the app confirms each game you loot and shows every game you own in one place. Everything else works without it.":ext?"The Connector is installed. It confirms that a game really reached your account and shows your whole library.":"With the Connector add-on for Chrome, the app can confirm that a game really reached your account, and show every game you own in one place."}</p>${ext&&ext.inApp?`<button class="btn ghost slim" data-act="ext-connect">Sign in to my stores</button>`:`<button class="btn ghost slim" data-act="go-tab" data-v="sources">Open Platforms</button>`}</div>
-      <div class="step"><i>3</i><b>Hear about new free games</b><p>${APP?"Switch on alerts and you get a notification with a Loot it button when a new game is given away.":"New free games appear here as soon as the stores announce them."}</p>${APP?`<button class="btn ghost slim" data-act="alerts-on">Switch on alerts</button>`:""}</div>
+      ${phone?`<div class="step"><i>2</i><b>Keep it on your Home Screen</b><p>${home?"Done. It opens like any other app and always shows the newest list.":!ios?"In your browser's menu, choose “Add to Home screen”. It then opens like any other app.":"In Safari, tap Share, then “Add to Home Screen”. It then opens like any other app."}</p></div>`:`<div class="step"><i>2</i><b>Sign in to your stores (optional)</b><p>${ext&&ext.inApp?"Sign in once per store, on the store's own page, in a SpotLootWin window. Then the app confirms each game you loot and shows every game you own in one place. Everything else works without it.":ext?"The Connector is installed. It confirms that a game really reached your account and shows your whole library.":"With the Connector add-on for Chrome, the app can confirm that a game really reached your account, and show every game you own in one place."}</p>${ext&&ext.inApp?`<button class="btn ghost slim" data-act="ext-connect">Sign in to my stores</button>`:`<button class="btn ghost slim" data-act="go-tab" data-v="sources">Open Platforms</button>`}</div>`}
+      <div class="step"><i>3</i><b>Hear about new free games</b><p>${APP&&!ios?"Switch on alerts and you get a notification with a Loot it button when a new game is given away.":ios?"Add the giveaway calendar, and every new free game and its last day shows up in your phone's own calendar.":"New free games appear here as soon as the stores announce them."}</p>${APP&&!ios?`<button class="btn ghost slim" data-act="alerts-on">Switch on alerts</button>`:ios&&/^http/.test(location.protocol)?`<a class="btn ghost slim" href="${esc(new URL("free-games.ics",location.href).href.replace(/^https?:/,"webcal:"))}">Add the calendar</a>`:""}</div>
     </div>
     <div class="row"><button class="btn ghost slim" data-act="welcome-close">Close this guide</button><span class="lbl">You can open it again at the bottom of the page</span></div>`; }
 /* Sign-in walk (app only): while some of your stores are signed out, a slim bar above the games offers to open their
@@ -2587,7 +2593,7 @@ function padLoop(){
     const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed), ax=gp.axes||[], st={l:b(14)||ax[0]<-0.6,r:b(15)||ax[0]>0.6,u:b(12)||ax[1]<-0.6,d:b(13)||ax[1]>0.6,a:b(0),bk:b(1)};
     const hit=k=>st[k]&&!padPrev[k];
     if(hit("bk")&&ui.open){ ui.open=null; renderDossier(); } else if(hit("bk")&&document.body.classList.contains("tv")) setTv(false);
-    const btns=[...document.querySelectorAll("#view-play .play")];
+    const btns=padBtns();
     if(btns.length&&!ui.open){
       let cur=btns.indexOf(document.activeElement);
       if(cur<0){ if(hit("l")||hit("r")||hit("u")||hit("d")||hit("a")) btns[0].focus(); }
