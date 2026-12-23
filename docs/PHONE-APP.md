@@ -59,6 +59,11 @@ share one user account, so a game looted on one shows as looted on the other.
 
 ## Claiming on the phone
 
+**Simple** (the default) shows big picture cards and one button, **Loot them all**: it opens each store page in
+turn, and "I got it" or "Skip" goes straight on to the next. Leaving a page without an answer asks "Did you get it?"
+once. A notification about several new games has the same "Loot them all" button. **Detailed** (Settings) adds
+platform, genres and description on each card, and the extra settings. The first start asks which stores you use.
+
 "Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
 storage. The user presses the store's button; the app presses nothing. "I got it" records the game as marked by
 you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play
@@ -71,22 +76,25 @@ browser.
 - The app needs the Android SDK; the "Android app" workflow builds it on every pull request and keeps the APK as a
   download on the run.
 
-## One-time Google set-up (for the maintainer)
+## One-time set-up (for the maintainer)
 
-Google sign-in in the phone app needs an OAuth client for the app. Free, done once:
+**Test-build key (2 minutes).** Repository → Settings → Secrets and variables → Actions → New repository secret,
+twice: `ANDROID_TEST_KEYSTORE` (a base64 key file) and `ANDROID_TEST_KEYSTORE_PASSWORD`. With them every test build
+has the same signature, so it installs over the last one and Google sign-in can match it. The key is kept out of the
+repository. Its SHA-1 is `1E:97:AD:E8:94:8C:A2:04:6C:43:80:18:9A:ED:7F:AA:C7:AB:E1:1E`.
 
-1. In Google Cloud Console, create a project "SpotLootWin" and enable the **Google Drive API**.
-2. OAuth consent screen: External, app name SpotLootWin, scope `.../auth/drive.appdata` only (non-sensitive, so no
-   paid review).
-3. Credentials → Create OAuth client → **Android**: package `io.github.spotlootwin`, SHA-1 of the signing key
-   (`keytool -list -v -keystore <key>`; the debug key for test builds, the release key for releases).
-4. Credentials → Create OAuth client → **Desktop app**, for the PC app. Save its id and secret as
-   `desktop/google-oauth.json`: `{ "client_id": "…apps.googleusercontent.com", "client_secret": "…" }`. Google
-   treats a desktop app's secret as not secret (it ships inside every copy), so this file may be committed.
-5. While the consent screen is in "Testing", add your own Google account as a test user; publish it for everyone.
+**Google (about 10 minutes, free)** at console.cloud.google.com, with any Google account:
 
-No client id goes into the Android code: Google matches the package name and signing key. Until the PC file exists,
-the PC app says sign-in is not set up and works on its own as before.
+1. New project "SpotLootWin". Search "Google Drive API", press Enable.
+2. Google Auth Platform: app name SpotLootWin, External. Data access: add the scope `.../auth/drive.appdata`
+   (non-sensitive, no review). Audience: Publish app, or add yourself as a test user.
+3. Clients → Create client → **Android**: package `io.github.spotlootwin`, SHA-1 as above. Nothing to copy back:
+   Google matches the package and the key.
+4. Clients → Create client → **Desktop app**, for the PC. Save its id and secret in the repository as
+   `desktop/google-oauth.json`: `{ "client_id": "…", "client_secret": "…" }`. Google treats a desktop app's
+   secret as not secret (it ships inside every copy).
+
+Releases on Google Play will need their own private key, and its SHA-1 added as a second Android client.
 
 ## Next
 

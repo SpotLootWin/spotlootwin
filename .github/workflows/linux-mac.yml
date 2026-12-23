@@ -22,7 +22,8 @@ jobs:
         include:
           - { name: Linux, os: ubuntu-24.04, script: "dist:linux", args: "--x64" }
           - { name: Linux on ARM, os: ubuntu-24.04-arm, script: "dist:linux", args: "--arm64" }
-          - { name: Mac, os: macos-latest, script: "dist:mac", args: "--arm64 --x64" }
+          - { name: Mac, os: macos-latest, script: "dist:mac", args: "--arm64", app: "mac-arm64" }
+          - { name: Mac Intel, os: macos-15-intel, script: "dist:mac", args: "--x64", app: "mac" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -58,7 +59,7 @@ jobs:
         timeout-minutes: 3
         working-directory: desktop
         run: |
-          app="dist/mac-arm64/SpotLootWin.app"
+          app="dist/${{ matrix.app }}/SpotLootWin.app"
           codesign --verify --deep --strict "$app"
           "$app/Contents/MacOS/SpotLootWin" --smoke-test 2>&1 | tee smoke.txt
           grep -q "smoke test: passed" smoke.txt

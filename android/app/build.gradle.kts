@@ -12,15 +12,29 @@ android {
         applicationId = "io.github.spotlootwin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // One fixed key for test builds, kept as repository secrets (ANDROID_TEST_KEYSTORE, base64, and
+    // ANDROID_TEST_KEYSTORE_PASSWORD) and handed in by the workflow. With it every test build installs over the last,
+    // and Google sign-in, which checks the key's SHA-1, can match it. Without it (a fork, a local build) Android's
+    // random debug key is used, as before.
+    val testKey = System.getenv("SLW_KEYSTORE")?.let { rootProject.file(it) }?.takeIf { it.isFile }
+    signingConfigs {
+        if (testKey != null) create("test") {
+            storeFile = testKey
+            storePassword = System.getenv("SLW_KEYSTORE_PASSWORD")
+            keyAlias = "test"
+            keyPassword = System.getenv("SLW_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
+        debug { if (testKey != null) signingConfig = signingConfigs.getByName("test") }
         release {
             isMinifyEnabled = false
-            // Signed with the debug key until a release key is set up (see docs/PHONE-APP.md).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (testKey != null) "test" else "debug")
         }
     }
     compileOptions {
@@ -39,4 +53,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.google.android.gms:play-services-auth:21.6.0")
+    // Cover art on the cards (fetched straight from the stores' image servers, cached on the phone).
+    implementation("io.coil-kt.coil3:coil-compose:3.6.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.0")
 }

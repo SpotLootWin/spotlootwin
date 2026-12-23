@@ -59,6 +59,7 @@ object Notify {
                 .setContentText(alertBody(list))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(alertBody(list)))
                 .setContentIntent(openApp(context))
+                .addAction(0, "Loot them all", PendingIntent.getActivity(context, channel.hashCode() + 1, StoreActivity.run(context, list), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true)
                 .build())
         } catch (e: SecurityException) { /* permission taken away meanwhile */ }

@@ -48,6 +48,16 @@ class FeedTest {
         assertEquals(emptyList(), endingSoon(list, now.plusSeconds(15 * 3600), emptySet(), setOf("epic-a")))
     }
 
+    @Test fun lootRunAndWorth() {
+        val list = phoneOffers(parseFeed(sample), now, PhonePrefs())
+        assertEquals(listOf("gog-b"), lootQueue(list, setOf("epic-a")).map { it.id })
+        assertEquals("€19.99", worthText(list))
+        assertEquals("", worthText(list.filter { it.id == "gog-b" }))
+        assertEquals("Epic Games · worth €19.99", alertBody(list.take(1)))
+        assertEquals("33 h left", leftText(list[0], now))
+        assertEquals("6 days left", leftText(list[1], now))
+    }
+
     /** The real feed in the repository parses, so a feed change that breaks the phone is caught here. */
     @Test fun realFeedParses() {
         val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "feed.json") }.firstOrNull { it.isFile } ?: return
