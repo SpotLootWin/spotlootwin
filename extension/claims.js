@@ -3,6 +3,7 @@
 const get = async k => (await chrome.storage.local.get(k))[k];
 const put = (k, v) => chrome.storage.local.set({ [k]: v });
 const APP_DEFAULT = "http://localhost:8765/";
+const FEED_ONLINE = "https://raw.githubusercontent.com/SpotLootWin/spotlootwin/main/feed.json";   // the same public list, for when SpotLootWin is not running here (or on a phone)
 const APP_TABS = ["http://localhost/*", "http://127.0.0.1/*"];
 const DEMO = /\b(demo|démo|demoversion|prolog|prologue|prólogo|prologo|prelude|playable teaser|teaser|first chapter|chapter (1|one)|trial version)\b/i;
 const ROMAN = { ii: 2, iii: 3, iv: 4, vi: 6, vii: 7, viii: 8, ix: 9, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16 };
@@ -31,7 +32,7 @@ export async function openApp(hash) {
   const tabs = await appTabs(), t = tabs[0];
   if (t) {
     await chrome.tabs.update(t.id, hash ? { active: true, url: new URL(hash, t.url).href } : { active: true });
-    if (t.windowId != null) chrome.windows.update(t.windowId, { focused: true }).catch(() => { });
+    if (t.windowId != null && chrome.windows) chrome.windows.update(t.windowId, { focused: true }).catch(() => { });
     return { ok: true };
   }
   const base = await appUrl(); let up = false;
@@ -61,7 +62,11 @@ export async function openRun(ids) {
 
 /* Look at the feed and tell the user once about each new free game they do not have yet. */
 export async function pollFeed() {
-  let offers; try { const r = await fetch((await appUrl()) + "feed.json", { cache: "no-store" }); if (!r.ok) return { ok: false }; offers = (await r.json()).offers; } catch (e) { return { ok: false }; }
+  let offers;
+  for (const u of [(await appUrl()) + "feed.json", FEED_ONLINE]) {
+    try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) offers = (await r.json()).offers; } catch (e) { }
+    if (Array.isArray(offers)) break;
+  }
   if (!Array.isArray(offers)) return { ok: false };
   const now = Date.now(), mine = await get("mine"), library = (await get("library")) || {};
   const list = offers.filter(o => claimable(o, now, mine) && !ownedIn(library, o));

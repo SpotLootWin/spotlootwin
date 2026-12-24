@@ -13,6 +13,7 @@ No account, no server, no AI needed: it is a static site plus one scheduled job.
    2. Switch on **Developer mode** (top right).
    3. Press **Load unpacked** and choose the `extension` folder inside the SpotLootWin folder.
    4. Reload the SpotLootWin page. The side list "Your stores" now shows where you are signed in.
+   **Firefox:** open `about:debugging#/runtime/this-firefox`, press **Load Temporary Add-on** and choose `manifest.json` in the `extension` folder. Firefox removes it when it closes: it keeps only add-ons signed by Mozilla, and this one is not signed yet.
 4. **Sign in to your stores** with the "Sign in" buttons. Each opens the store's own page. SpotLootWin never sees a password.
 
 **Using the SpotLootWin app for Windows instead?** It does steps 3 and 4 itself: it checks the stores in a hidden browser of its own, and "Sign in" opens each store's own page in a SpotLootWin window, one store at a time. You sign in there once per store. Chrome's saved passwords are not available in that window. Google does not allow its sign-in inside apps, so a store you sign in to only with Google needs its own password, or the Connector in Chrome. The Connector keeps working for SpotLootWin opened in Chrome; the app does not need it.
@@ -62,7 +63,7 @@ SpotLootWin reads one folder only, "SpotLootWin Clips" inside your Videos folder
 
 | Path | What it is |
 |---|---|
-| `extension/` | The Connector, a Chrome add-on that checks sign-ins and reads your store libraries. |
+| `extension/` | The Connector, a browser add-on (Chrome, Edge, Firefox) that checks sign-ins and reads your store libraries. |
 | `serve.ps1`, `scan-pc.ps1`, the two `.bat` files | The PC helper for Windows. |
 | `index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/`, `vendor/` | The app. Open `index.html` from any web server and it can be installed. |
 | `feed.json` | The list of offers the app reads. Rebuilt automatically. |

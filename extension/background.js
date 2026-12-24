@@ -1,5 +1,5 @@
 import { noteApp, cleanItems, runList, openApp, openRun, pollFeed, appUrl, onNotificationClick } from "./claims.js";
-// SpotLootWin Connector: tells the app which stores this Chrome is signed in to.
+// SpotLootWin Connector: tells the app which stores this browser (Chrome, Edge or Firefox) is signed in to.
 // It never sees, reads, fills or stores a password. Signing in happens on each store's own page, where Chrome's
 // password manager fills in what you saved. This worker only checks the result:
 //  - "json":   the store's own signed-in check (GOG's userData.json says isLoggedIn and the user name)
@@ -36,6 +36,13 @@ const now = () => Date.now();
 const get = async k => (await chrome.storage.local.get(k))[k];
 const put = (k, v) => chrome.storage.local.set({ [k]: v });
 
+/* Firefox on Android has tabs but no windows: there the work happens in a background tab instead of a minimized window. */
+async function openWin(o) {
+  if (chrome.windows) return chrome.windows.create(o);
+  return { tabs: [await chrome.tabs.create({ url: o.url, active: !!o.focused })] };
+}
+const closeWin = w => (chrome.windows ? chrome.windows.remove(w.id) : chrome.tabs.remove(w.tabs[0].id)).catch(() => {});
+
 async function cookieNames(domains) {
   const all = [];
   for (const d of domains) all.push(...(await chrome.cookies.getAll({ domain: d })));
@@ -44,7 +51,7 @@ async function cookieNames(domains) {
 
 /* A "page" store behind a human check: open its account page in the minimized window and look at what it settles on. */
 export async function pageInTab(s, run) {
-  if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+  if (!run.win) run.win = await openWin({ url: "about:blank", state: "minimized", focused: false });
   const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.page, active: false });
   try {
     for (let i = 0; i < 40; i++) {
@@ -64,7 +71,7 @@ export async function pageInTab(s, run) {
 }
 
 async function tabCheck(s, run) {
-  if (!run.win) run.win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+  if (!run.win) run.win = await openWin({ url: "about:blank", state: "minimized", focused: false });
   const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.tab, active: false });
   const c = s.check, rx = x => x && new RegExp(x, "i");
   try {
@@ -139,7 +146,7 @@ async function runChecks(keys, opts) {
       status[s.key] = { ...r, at: now(), login: s.login, library: s.library };
     }
     if (!quick && STORES.some(s => s.check.tab && (!keys || keys.includes(s.key)))) await put("lastTabRun", now());
-  } finally { if (run.win) chrome.windows.remove(run.win.id).catch(() => {}); }
+  } finally { if (run.win) closeWin(run.win); }
   await put("status", status); await broadcast(status); return status;
 }
 
@@ -157,7 +164,7 @@ async function connect(keys, force) {
   let win = null;
   for (const s of todo) {
     const before = (await cookieNames(s.domains)).map(c => c.name);
-    const tab = win ? await chrome.tabs.create({ windowId: win.id, url: s.login, active: false }) : (win = await chrome.windows.create(todo.length === 1 ? { url: s.login, type: "popup", width: 540, height: 780, focused: true } : { url: s.login, focused: true })).tabs[0];
+    const tab = win ? await chrome.tabs.create({ windowId: win.id, url: s.login, active: false }) : (win = await openWin(todo.length === 1 ? { url: s.login, type: "popup", width: 540, height: 780, focused: true } : { url: s.login, focused: true })).tabs[0];
     pending[tab.id] = { key: s.key, before, seenLogin: false, at: now() };
   }
   await put("pending", pending);
@@ -323,7 +330,7 @@ const strip = s => String(s || "").replace(/&amp;/g, "&").replace(/&#0?39;|&apos
 // (titles, dates, links; never a password or a sign-in key), close it. Nothing is typed or bought; only "next page" addresses are opened.
 export async function withTab(startUrl, fn, opts = {}) {
   // Minimized unless the site only draws its list in a window that can be seen (Xbox): then a small window that does not take focus.
-  const win = await chrome.windows.create(opts.visible ? { url: "about:blank", state: "normal", focused: false, width: 560, height: 480 } : { url: "about:blank", state: "minimized", focused: false });
+  const win = await openWin(opts.visible ? { url: "about:blank", state: "normal", focused: false, width: 560, height: 480 } : { url: "about:blank", state: "minimized", focused: false });
   try {
     const tab = await chrome.tabs.create({ windowId: win.id, url: startUrl, active: false });
     const go = async u => { await chrome.tabs.update(tab.id, { url: u }); await new Promise(r => setTimeout(r, 800)); };
@@ -331,7 +338,7 @@ export async function withTab(startUrl, fn, opts = {}) {
     const wait = async (func, ok, tries = 40, args = []) => { let v = null; for (let i = 0; i < tries; i++) { await new Promise(r => setTimeout(r, 500)); v = await read(func, args); if (ok(v)) return v; } return v; };
     const here = async () => { const x = await chrome.tabs.get(tab.id).catch(() => null); return x ? x.url || x.pendingUrl || "" : ""; };
     return await fn({ tab, go, read, wait, url: here });
-  } finally { chrome.windows.remove(win.id).catch(() => {}); }
+  } finally { closeWin(win); }
 }
 export const READERS = {
   async GOG() {
@@ -375,7 +382,7 @@ export const READERS = {
   // Stove builds its product list inside the page: open the profile in a minimized window, follow it to your member page,
   // open its Products tab and read the store links once they appear.
   async Stove() {
-    const win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+    const win = await openWin({ url: "about:blank", state: "minimized", focused: false });
     try {
       const tab = await chrome.tabs.create({ windowId: win.id, url: "https://profile.onstove.com/", active: false });
       let base = "";
@@ -391,7 +398,7 @@ export const READERS = {
         } catch (e) {}
       }
       return games;
-    } finally { chrome.windows.remove(win.id).catch(() => {}); }
+    } finally { closeWin(win); }
   },
   // IndieGala: claimed freebies are listed in Library → Showcase as links to freebies.indiegala.com/<game> (seen on a real account's
   // account, 22 Nov). Read them from the library page; if the page builds them in the browser, open it in a minimized window.
@@ -400,7 +407,7 @@ export const READERS = {
     const html = await fetch("https://www.indiegala.com/library", { credentials: "include" }).then(r => r.text());
     let games = pick([...html.matchAll(/href="(https:\/\/freebies\.indiegala\.com\/[^"?#]+)"[^>]*>\s*([^<]+?)\s*</g)].map(m => [m[1], m[2]]));
     if (games.length) return games;
-    const win = await chrome.windows.create({ url: "about:blank", state: "minimized", focused: false });
+    const win = await openWin({ url: "about:blank", state: "minimized", focused: false });
     try {
       const tab = await chrome.tabs.create({ windowId: win.id, url: "https://www.indiegala.com/library", active: false });
       for (let i = 0; i < 30; i++) {
@@ -411,7 +418,7 @@ export const READERS = {
         } catch (e) {}
       }
       return games;
-    } finally { chrome.windows.remove(win.id).catch(() => {}); }
+    } finally { closeWin(win); }
   },
   async Steam(prev) {
     // a broken or empty answer here is not the end: Steam's own page is asked next
