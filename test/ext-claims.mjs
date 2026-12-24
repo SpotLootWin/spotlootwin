@@ -3,7 +3,8 @@ const store={}, tabs=[], notes=[], sent=[]; let appTabs=[], feed=null, up=true;
 globalThis.chrome={ storage:{local:{ get:async k=>({[k]:store[k]}), set:async o=>{Object.assign(store,JSON.parse(JSON.stringify(o)));} }},
   tabs:{ query:async()=>appTabs, create:async o=>{tabs.push(o);}, update:async(id,o)=>{tabs.push({update:id,...o});}, sendMessage:(id,m)=>{sent.push(m); return Promise.resolve();} },
   windows:{update:()=>Promise.resolve()}, notifications:{ create:(id,o)=>notes.push(o), clear:()=>{} } };
-globalThis.fetch=async u=>{ if(!up) throw new Error("down"); if(u.endsWith("feed.json")) return {ok:!!feed,json:async()=>feed}; return {ok:true}; };
+let online=null;
+globalThis.fetch=async u=>{ if(u.startsWith("https://raw.githubusercontent.com/")){ if(!online) throw new Error("offline"); return {ok:true,json:async()=>online}; } if(!up) throw new Error("down"); if(u.endsWith("feed.json")) return {ok:!!feed,json:async()=>feed}; return {ok:true}; };
 const C=await import("../extension/claims.js");
 const now=Date.now(), iso=d=>new Date(now+d*864e5).toISOString();
 const G=(id,title,x={})=>({id,title,store:"Epic Games",platform:"PC",kind:"game",url:"https://store.epicgames.com/p/"+id,from:iso(-3),to:iso(5),trust:"official",...x});
@@ -30,3 +31,9 @@ r=await C.runList(); assert.equal(r.items[0].opened,true);
 r=await C.openApp("#run"); assert.ok(r.ok); assert.equal(tabs.at(-1).url,"http://localhost:8765/index.html#run");
 appTabs=[]; up=false; r=await C.openApp(""); assert.equal(r.ok,false); up=true; r=await C.openApp(""); assert.ok(r.ok); assert.equal(tabs.at(-1).url,"http://localhost:8765/");
 console.log("extension claims: all checks passed");
+// SpotLootWin is not running: the public list is read instead; with no connection either, nothing breaks
+up=false; assert.deepEqual(await C.pollFeed(),{ok:false}); online={offers:[G("z","Zeta")]}; r=await C.pollFeed(); assert.ok(r.ok); assert.equal(r.fresh,1); assert.deepEqual(store.feedRun.items.map(x=>x.id),["z"]); up=true;
+// the manifest suits Chrome and Firefox: both kinds of background, no ports in match patterns (Firefox refuses them)
+{ const m=JSON.parse((await import("node:fs")).readFileSync(new URL("../extension/manifest.json",import.meta.url),"utf8"));
+  assert.equal(m.background.service_worker,"background.js"); assert.deepEqual(m.background.scripts,["background.js"]); assert.ok(m.browser_specific_settings.gecko.id);
+  for(const p of [...m.host_permissions,...m.content_scripts.flatMap(c=>c.matches)]) assert.ok(!/:(\*|\d+)\//.test(p),p); }
