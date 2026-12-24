@@ -25,6 +25,8 @@ SpotLootWin sells nothing and takes no payment. When you buy or collect a game y
 
 The codes on the TV screen are drawn by QR Code Generator for JavaScript, copyright (c) 2009 Kazuhiko Arase, MIT licence (`vendor/qrcode.js`). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
 
+Install and Play fetches these programs when you first need them and runs them as they are, as separate programs. They are not part of SpotLootWin's installer: [Legendary](https://github.com/legendary-gl/legendary) (GPL-3.0), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) (GPL-3.0) and, on Linux, [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher) (GPL-3.0). How a GOG game's set-up steps are carried out follows [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher) (GPL-3.0).
+
 ## Fonts
 
 Chakra Petch, Barlow and JetBrains Mono, each under the SIL Open Font License.

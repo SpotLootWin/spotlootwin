@@ -150,6 +150,45 @@ input[type=search]{flex:1 1 240px}
 /* Simple view, My library: four picks, shelves and stores, one action per game. */
 html[data-view=simple] #pnext .nx-more,html[data-view=simple] #pnext .tasterow,html[data-view=simple] .pside-smart,html[data-view=simple] .pside-size,html[data-view=simple] .pside-more,
 html[data-view=simple] #pfilters>:not(#pside):not(#pcount),html[data-view=simple] #pcpanel,html[data-view=simple] #addbay,html[data-view=simple] #pgrid .stsel,html[data-view=simple] #pgrid .lico{display:none!important}
+/* Install and Play. One colour per moment: orange gets the game, ice is under way, green plays, amber is an update, red needs a repair. */
+.btn.inst,.lcard .cact .btn.play.inst{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.prog,.lcard .cact .btn.play.prog{background:color-mix(in srgb,var(--ice) 14%,transparent);border-color:var(--ice);color:var(--ice);font-variant-numeric:tabular-nums}
+.btn.fix,.lcard .cact .btn.play.fix{background:none;border-color:var(--hot);color:var(--hot)}
+.lcard .cact .btn.play.prog{box-shadow:inset 0 0 0 1px var(--ice)}.lcard .cact .btn.play.fix{box-shadow:inset 0 0 0 1px var(--hot)}
+.btn.upd,[data-skin=cinema] .btn.upd{background:none;border-color:var(--warn);color:var(--warn)} html[data-view=simple] #pgrid .lcard .cact .btn.play:has(+.upd){flex:1 1 60px;padding:0 8px} .lcard .cact .btn.upd{height:36px;padding:0 10px;font-size:13px;flex:none}
+.gp-play .btn:is(.inst,.prog,.fix){font-size:17px;padding:13px 30px}.gp-play .btn.go{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:9px;min-width:170px}.gp-play .btn.go svg{width:16px;height:16px;fill:currentColor;flex:none}html[data-theme=light] .gp-play .btn.go{color:#fff}
+.gp-play .btn.prog{background:#0b0d14cc;color:#6fd6ff;border-color:#6fd6ff}.gp-play .btn.fix{background:#0b0d14cc;color:#ff8fa0;border-color:#ff8fa0}.gp-play .btn.upd{background:#0b0d14cc!important;color:#ffc24d!important;border-color:#ffc24d!important;padding:13px 18px}
+.btn.sure,[data-skin=cinema] .btn.ghost.sure{border-color:var(--hot);color:var(--hot)}
+#pdl{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}#pdl[hidden]{display:none}
+.dlhead{display:flex;align-items:center;justify-content:space-between;gap:12px}.dlhead h2{margin:0;font:600 20px var(--display)}
+.dllist{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dlrow{display:flex;gap:14px;align-items:center;padding:12px 14px}.dlrow+.dlrow{border-top:1px solid var(--line)}
+.dlart{width:84px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;flex:none}.dlart .art{width:100%;height:100%;object-fit:cover;display:block}
+.dlin{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.dlt{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.dlt b{font:600 16px var(--body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dls{font:600 13px var(--body);white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}.s-running .dls{color:var(--ice)}.s-waiting .dls,.chk .dls{color:var(--warn)}.s-failed .dls{color:var(--hot)}
+.dlbar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.dlbar i{display:block;height:100%;border-radius:2px;background:var(--ice)}.s-paused .dlbar i,.s-queued .dlbar i{background:var(--muted)}.chk .dlbar i{background:var(--warn)}.s-failed .dlbar i{background:var(--hot)}
+@media (prefers-reduced-motion:no-preference){.dlbar i{transition:width .8s linear}}
+.dlh{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.dlb{display:flex;gap:8px;flex:none}
+@media (max-width:760px){.dlrow{flex-wrap:wrap}.dlin{flex:1 1 180px}.dlb{flex:1 1 100%}.dlb .btn{flex:1}}
+html[data-view=simple] :is(.dlart,.slwpath,.slwfix){display:none}
+.tick{display:flex;gap:10px;align-items:center;font:500 15px var(--body);cursor:pointer;min-height:28px}.tick input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ok)}
+.slwpath{margin:0;overflow-wrap:anywhere}#slwbox .meta{margin:0}#slwbox .row{gap:8px}
+.gp-own .btn{flex:none}
+#instveil{display:grid;place-items:center}#instveil[hidden]{display:none}
+.instp{width:min(620px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--ink);box-shadow:0 30px 80px #000a}
+.insthero{position:relative;aspect-ratio:16/6;min-height:170px;width:100%;display:flex;align-items:flex-end;overflow:hidden;color:#eef1f6}.insthero .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.insthero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#07080cf2,#07080c55 60%,transparent)}.insthero>div{position:relative;z-index:1;padding:18px 24px}.insthero .lbl{color:#55e0a0}
+.insthero h2{margin:4px 0 0;font:700 clamp(24px,4vw,34px)/1.05 var(--display)}.insthero .x{width:36px;height:36px;padding:0;border-radius:8px;color:#eef1f6;background:#0b0d14cc;border-color:#ffffff33}
+.instin{padding:20px 24px 24px;display:flex;flex-direction:column;gap:18px}.instin p{margin:0;line-height:1.5}
+.drives{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.drives button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:140px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;text-align:left}
+.drives b{font:600 15px var(--body)}.drives small{font:500 13px var(--body);color:var(--muted)}.drives button[aria-checked=true]{border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice);background:color-mix(in srgb,var(--ice) 10%,transparent)}.drives button:disabled{cursor:not-allowed;opacity:.6}.drives button:disabled small{color:var(--hot)}
+.ticks{display:flex;flex-direction:column;gap:8px}.instgo{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.instgo .btn{flex:0 0 auto;min-height:46px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center}.instgo .btn.inst{font-size:16px;padding:0 28px}.instgo .btn:disabled{opacity:.5;cursor:default}
+.btn.go2,[data-skin=cinema] .btn.go2{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.instask{display:flex;flex-direction:column;gap:10px}.instask h3{margin:0;font:600 21px var(--display)}.instask a{color:var(--ice)}.insterr{color:var(--hot);font-weight:600}
+.instfound{display:flex;flex-direction:column;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--ok);border-radius:12px}.instfound .btn{flex:none;min-height:42px}.instfound .btn.go2{background:var(--ok);border-color:var(--ok);color:#06140d}html[data-theme=light] .instfound .btn.go2{color:#fff}
+html[data-view=simple] .instfound .slwpath{display:inline}
+.instwait{display:flex;gap:12px;align-items:center;min-height:80px}.instwait i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ice);animation:instspin .9s linear infinite}@keyframes instspin{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.instwait i{animation:none}}
+.jtile .jnow{color:var(--ice)}
 /* Simple view, loot run: the one-tap queue is the run; the full list opens on request. */
 .runlistbtn{display:none;align-self:flex-start}
 html[data-view=simple] .runlistbtn{display:inline}
@@ -733,6 +772,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
   </section>
 
   <section class="bay" id="view-play" hidden>
+    <div id="pdl" hidden></div>
     <div id="phero"></div>
     <div class="row" id="shelfrow"></div>
     <div class="row"><input type="search" id="pq" placeholder="Search your games (title, store or genre)" aria-label="Search your games"><button class="btn ghost slim" data-act="tv" id="tvbtn">Big screen</button><span class="lbl" id="padhint" hidden>Controller connected: D-pad moves, A plays</span></div>
@@ -847,6 +887,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 
 <div class="veil" id="veil" hidden></div>
 <div class="veil" id="hubveil" hidden></div>
+<div class="veil" id="instveil" hidden></div>
 <div id="gameveil" hidden></div>
 <div id="kveil" hidden><div class="kbox" role="dialog" aria-modal="true" aria-label="Search everything"><input type="search" id="kq" placeholder="Search your games, free games and sections" aria-label="Search everything" autocomplete="off" role="combobox" aria-controls="klist" aria-expanded="true"><div id="klist" role="listbox"></div><div class="khint meta">↑ ↓ to move · Enter to open · Esc to close</div></div></div>
 <div id="tvbar" hidden><span id="mark2"></span><b class="wm"><span class="s">Spot</span><span class="l">Loot</span><span class="w">Win</span></b><span class="lbl">Arrows or D-pad to move · Enter or A to play · Esc or B to leave</span><span class="row"><a class="btn slim play" href="tv/index.html" id="tvfree">Free games now</a><button class="btn ghost slim" data-act="tv">Leave big screen</button></span></div>
@@ -1059,9 +1100,9 @@ function renderGame(){ const v=$("gameveil"); if(!gameOpen){ v.hidden=true; retu
   const pic={title:g.t,img:o.imgL||o.img||g.img,imgL:o.imgL||o.img||g.img}, vid={title:g.t,img:pic.imgL,imgL:pic.imgL,vid:d.vid||o.vid||""};
   const desc=d.desc||o.desc||g.desc||"", hasVid=okSrc(vid.vid);
   const ext1=u=>/^https:/i.test(u)?` target="_blank" rel="noopener"`:"";
-  const playBtn=`<a class="btn${r.direct?" go":" ghost"}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${ext1(r.url)} title="${esc(r.note||"")}">${r.direct?"▶ Play":esc(r.label)+" ↗"}</a>`;
+  const playBtn=`<a class="btn${routeCls(r)}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${ext1(r.url)} title="${esc(r.note||"")}">${routeText(r)}</a>${updBtn(r)}`;
   const withs=alts.map(a=>{ const ar=playRoute(a); return ar.launch?"":`<a href="${esc(ar.url)}"${ext1(ar.url)} title="${esc(ar.note||"")}">${esc(a.s)}: ${esc(ar.direct?"Play":ar.label)}</a>`; }).join("");
-  const own=[g,...alts].map(x=>`<div class="gp-own"><span>${esc(x.s)}<small>${x.inst===true?"Installed on this PC":x.inst===false?"Not installed":x.p&&x.p!=="PC"?esc(x.p):"In your library"}</small></span>${x.hours?`<span class="meta">${esc(x.hours)} h</span>`:""}</div>`).join("");
+  const own=[g,...alts].map(x=>`<div class="gp-own"><span>${esc(x.s)}<small>${x.inst===true?"Installed on this PC":x.inst===false?"Not installed":x.p&&x.p!=="PC"?esc(x.p):"In your library"}</small></span>${x.hours?`<span class="meta">${esc(x.hours)} h</span>`:""}${gst&&slwFits(x)&&x.inst!==true&&!slwOf(g)&&r.launch!=="slw:install:"+g.id?`<button class="btn ghost slim" data-launch="slw:install:${esc(x.s)}@${esc(g.id)}">Install</button>`:""}</div>`).join("");
   const loot=offers.filter(x=>x.kind==="loot"&&isLive(x,Date.now())&&!hidden(x)&&lootFor(x)&&lootFor(x)===ctitle(g.t)).slice(0,4);
   const now=Date.now(), links=hubLinks(g).flatMap(([,l])=>l).slice(0,5);
   const say=[f.score?f.score+"%":"",popOf(f)].filter(Boolean).join(" · ");
@@ -1084,7 +1125,7 @@ function renderGame(){ const v=$("gameveil"); if(!gameOpen){ v.hidden=true; retu
     <section><h2>About</h2><p>${esc(desc||(ext?"Getting the description…":"No description on file for this game yet."))}</p>${d.dev||o.developer?`<p class="meta">By ${esc(d.dev||o.developer)}</p>`:""}</section>
     ${loot.length?`<section><h2>Add-ons and loot for this game</h2>${loot.map(x=>`<div class="gp-loot"><span><span class="lbl" style="color:var(--ok)">FREE · ${esc(fmtLeft(left(x,now)))}</span><br><b>${esc(x.title)}</b><br><small class="meta">${esc(x.store)}</small></span><button class="btn slim" data-open="${esc(x.id)}">Loot it</button></div>`).join("")}</section>`:""}
   </div><aside class="gp-side">
-    <div class="gp-box"><span class="lbl">Where you own it</span>${own}</div>
+    ${slwBox(g)}<div class="gp-box"><span class="lbl">Where you own it</span>${own}</div>
     <div class="gp-box gp-facts">${f.group?`<div><span class="lbl">Tier</span><b>${esc(f.group)}</b></div>`:""}${f.year?`<div><span class="lbl">Released</span><b>${esc(f.year)}</b></div>`:""}${f.score?`<div><span class="lbl">Players like it</span><b>${esc(f.score)}%</b></div>`:""}<div><span class="lbl">Status</span><b><select class="stsel" data-status="${esc(g.id)}" aria-label="Status of ${esc(g.t)}">${STATUS.map(x=>`<option value="${x[0]}"${(m.st||"")===x[0]?" selected":""}>${x[0]?x[1]:"No status"}</option>`).join("")}</select></b></div></div>
     ${links.length?`<div class="gp-box"><span class="lbl">Community</span>${links.map(x=>`<a class="hublink" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)} ↗</b><small>${esc(x.n)}</small></a>`).join("")}</div>`:""}
   </aside></div></div>`;
@@ -1255,7 +1296,7 @@ function renderPresets(){ const el=$("presets"); if(!el) return; const names=Obj
 let nextEnd=0, nextEndTitle="";
 function f2pCount(now){ return offers.filter(o=>o.duration==="always"&&o.kind==="game"&&!isDemo(o)&&(!o.platform||o.platform==="PC")&&isLive(o,now)&&!gotIt(o)&&!elsewhere[o.id]&&!marks.off[o.store]&&!hidden(o)&&!mm(o.id).na&&!nsfw(o)).length; }
 /* What the arrows and the controller move through on this screen: the Play buttons, and on the big screen also Free games now. */
-const padBtns=()=>[...document.querySelectorAll("#view-play .play"+(document.body.classList.contains("tv")?",#tvfree":""))];
+const padBtns=()=>inst?[...$("instveil").querySelectorAll("a[href],button:not([disabled]),input")]:[...document.querySelectorAll("#view-play .play"+(document.body.classList.contains("tv")?",#tvfree":""))];
 function setTv(on){ document.body.classList.toggle("tv",on); applyLook();   /* the big screen is always dark, for a dark room */ $("tvbar").hidden=!on; if(on){ ui.tab="play"; $("mark2").innerHTML=BRAND_SVG; try{ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} }
   else { try{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); }catch(e){} }
   render(); scrollTo(0,0); if(on){ const b=padBtns()[0]; if(b) b.focus(); } else { const b=$("tvbtn"); if(b) b.focus(); } }
@@ -1427,6 +1468,117 @@ function appUpdSay(u){ if(!u) return ""; const v=u.version?" "+u.version:"";
   return u.state==="checking"?"Checking GitHub for a new SpotLootWin…":u.state==="newest"?"You have the newest SpotLootWin ("+(u.current||appVer)+")":u.state==="downloading"?"Downloading SpotLootWin"+v+(u.percent?" · "+u.percent+"%":"")+"…":u.state==="ready"?"SpotLootWin"+v+" is ready: restart to use it":u.state==="error"?(u.msg||"The update check did not work"):u.state==="off"?(u.msg||""):""; }
 if(DESK){ try{ window.slwDesktop.info().then(i=>{ if(i){ appVer=i.version||""; appUpd=i.update||null; render(); } }).catch(()=>{});
   window.slwDesktop.onUpdate(u=>{ const was=appUpd&&appUpd.state; appUpd=u; if(u.state==="ready"&&was!=="ready") toast(appUpdSay(u)); render(); }); }catch(e){} }
+/* ---- Install and Play (the app only, desktop/games.js): Epic and GOG games downloaded, updated and started from here.
+   gst is the app's own list of games and downloads; the page shows it and passes the presses on. ---- */
+let gst=null, gstShape="", gstMap=new Map(), inst=null, instFrom=null, slwSure="";
+const slwGame=()=>window.slwDesktop.games;
+const slwCan=s=>!!gst&&gst.stores.includes(s), gbOf=n=>n>=1e12?(n/1e12).toFixed(1)+" TB":n>=1e10?Math.round(n/1e9)+" GB":n>=1e9?(n/1e9).toFixed(1)+" GB":Math.max(1,Math.round(n/1e6))+" MB";
+const etaOf=s=>s<60?"less than a minute":s<3600?Math.round(s/60)+" min":Math.floor(s/3600)+" h "+Math.round(s%3600/60)+" min";
+function setGst(s){ if(!s||!Array.isArray(s.games)) return; const had=gst; gst=s; gstMap=new Map();
+  for(const x of [...s.jobs.filter(j=>j.state!=="done"),...s.games]) for(const t of [x.page,x.title]) if(t){ const k=x.store+"|"+ctitle(t), m=gstMap.get(k)||{}; m[x.kind?"job":"game"]=x; gstMap.set(k,m); }
+  if(had) for(const j of s.jobs) if(j.state==="done"&&j.kind==="install"){ const was=had.jobs.find(x=>x.key===j.key); if(was&&was.state!=="done") toast(j.title+" is ready to play"); }
+  // Only the numbers moved: write them in place. Anything else changed: draw again.
+  const shape=JSON.stringify([s.games,s.setting,s.jobs.map(j=>[j.key,j.kind,j.state,j.checking,j.error])]);
+  if(shape!==gstShape){ gstShape=shape; render(); if(inst) renderInst(); return; }
+  for(const j of s.jobs){ const k=CSS.escape(j.key); document.querySelectorAll(`[data-jp="${k}"]`).forEach(e=>{ e.textContent=Math.floor(j.pct)+"%"; }); document.querySelectorAll(`[data-jb="${k}"]`).forEach(e=>{ e.style.width=j.pct+"%"; }); document.querySelectorAll(`[data-jh="${k}"]`).forEach(e=>{ e.textContent=jobHow(j); }); } }
+if(DESK&&window.slwDesktop.games){ try{ slwGame().onState(setGst); slwGame().do("state").then(setGst).catch(()=>{});
+  slwGame().onEngine(p=>{ if(inst&&inst.phase==="fetch"){ inst.pct=p; const b=$("instbar"); if(b) b.style.width=p+"%"; } }); }catch(e){} }
+/* What the app knows about this game, in whichever of its stores it was installed from. */
+function slwOf(g){ if(!gst) return null; for(const x of [g,...(g.alts||[])]) if(slwCan(x.s)&&(!x.p||x.p==="PC")){ const m=gstMap.get(x.s+"|"+ctitle(x.t)); if(m) return m; } return null; }
+const slwFits=g=>slwCan(g.s)&&(!g.p||g.p==="PC")&&(g.o?g.o.kind==="game"&&g.o.duration!=="trial":(g.kind||"game")==="game");
+/* The main button of a game the app installs: Install, 42% · Pause, Play, Repair. Null when another way to play is better. */
+function slwRoute(g){ const m=slwOf(g); if(!m) return null; const j=m.job, w=m.game, r=(op,x,label,cls,note,more)=>({url:"#",here:true,launch:"slw:"+op+":"+x.key,label,cls,note,...more});
+  if(j&&(j.state==="running"||j.state==="queued"||j.state==="waiting")&&!(w&&j.state!=="running")){ const pc=`<span data-jp="${esc(j.key)}">${Math.floor(j.pct)}%</span>`;
+    return j.state==="running"?r("pause",j,"Pause","prog",j.checking?"Checking the files":"Downloading. Press to pause",{html:j.checking?"Checking "+pc:pc+" · Pause"}):j.state==="queued"?r("pause",j,"Next in line","prog","It starts when the download before it is done. Press to pause it"):r("resume",j,"Try now","prog",j.error+". SpotLootWin tries again by itself"); }
+  if(j&&!w) return j.state==="paused"?r("resume",j,"Paused · Go on","prog","It goes on from where it stopped",{html:`<span data-jp="${esc(j.key)}">${Math.floor(j.pct)}%</span> · Go on`}):r("resume",j,j.code==="signin"?"Sign in":"Try again","fix",j.error);
+  if(!w) return null;
+  if(gst.setting===w.key) return r("play",w,"Getting ready…","prog","Setting up what the game needs from Windows. This happens once");
+  if(w.trouble==="missing"||w.trouble==="start") return r("repair",w,"Repair","fix",w.trouble==="missing"?"Some of its files are missing":"It did not start last time");
+  if(w.trouble==="away") return r("play",w,"Drive not connected","prog","Connect the drive with this game to play it");
+  return r("play",w,"Play","go","Starts the game on this PC",{direct:true,update:w.update&&!(j&&j.state!=="failed")?w.key:""}); }
+const installRoute=g=>({url:"#",here:true,launch:"slw:install:"+g.id,label:"Install",cls:"inst",note:"Downloads it from "+g.s+", without its launcher"});
+/* A route's button: one place for its words and its attributes, used by the card, the game page, the hub and the details. */
+const PLAYTRI=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>`;
+const routeText=(r,tri)=>r.direct?(tri||PLAYTRI)+"Play":r.html||esc(r.label)+(r.here?"":" ↗");
+const routeCls=r=>r.here?" "+r.cls:r.direct?" go":" ghost";
+const updBtn=(r,cls)=>r.update?`<button class="btn slim upd${cls||""}" data-launch="slw:update:${esc(r.update)}" title="A new version is out. You can play without it">Update</button>`:"";
+const jobHow=j=>(look.view==="simple"&&j.state==="running"?[j.eta?etaOf(j.eta)+" left":""]:[j.store,j.state==="running"&&!j.checking&&j.size?gbOf(j.got||j.size*j.pct/100)+" of "+gbOf(j.size):j.size&&j.state!=="running"?gbOf(j.size):"",j.state==="running"&&!j.checking&&j.speed?gbOf(j.speed)+"/s":"",j.state==="running"&&j.eta?etaOf(j.eta)+" left":"",["waiting","failed"].includes(j.state)?j.error+(j.state==="waiting"?". Tries again by itself":""):""]).filter(Boolean).join(" · ");
+/* The downloads, at the top of My library while there are any. */
+function renderDl(){ const el=$("pdl"); if(!el) return; const l=gst?gst.jobs.filter(j=>j.state!=="done"):[]; el.hidden=!l.length; if(!l.length){ el.innerHTML=""; return; }
+  l.sort((a,b)=>(b.state==="running")-(a.state==="running")); const can=l.some(j=>["running","queued","waiting"].includes(j.state));
+  const say=j=>j.state==="running"?(j.checking?"Checking files ":j.kind==="update"?"Updating ":j.kind==="repair"?"Repairing ":"Downloading ")+`<span data-jp="${esc(j.key)}">${Math.floor(j.pct)}%</span>`:j.state==="queued"?"Next":j.state==="waiting"?"Waiting":j.state==="paused"?"Paused":"Stopped";
+  const row=j=>{ const g=playEntries().find(x=>[x,...(x.alts||[])].some(y=>y.s===j.store&&ctitle(y.t)===ctitle(j.page||j.title))), o=g?(g.o||{title:g.t,img:g.img}):{title:j.title}, k=esc(j.key), sure=slwSure==="cancel:"+j.key;
+    return `<div class="dlrow s-${esc(j.state)}${j.checking?" chk":""}"><div class="dlart" aria-hidden="true" style="${coverStyle(j.title)}">${art(o,false)}</div><div class="dlin"><div class="dlt"><b>${esc(j.title)}</b><span class="dls">${say(j)}</span></div>
+      <div class="dlbar" role="progressbar" aria-label="${esc(j.title)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(j.pct)}"><i data-jb="${k}" style="width:${j.pct}%"></i></div><span class="meta dlh" data-jh="${k}">${esc(jobHow(j))}</span></div>
+      <div class="dlb">${["running","queued"].includes(j.state)?`<button class="btn ghost slim" data-launch="slw:pause:${k}">Pause</button>`:`<button class="btn ghost slim" data-launch="slw:resume:${k}">${j.state==="paused"?"Go on":j.code==="signin"?"Sign in":"Try again"}</button>`}<button class="btn ghost slim${sure?" sure":""}" data-launch="slw:cancel:${k}">${sure?(j.kind==="install"?"Stop and delete it?":"Stop it?"):"Cancel"}</button></div></div>`; };
+  el.innerHTML=`<div class="dlhead"><h2>Downloads</h2>${l.length>1?`<button class="btn ghost slim" data-launch="slw:pause-all:${can?"on":"off"}">${can?"Pause all":"Go on with all"}</button>`:""}</div><div class="dllist">${l.map(row).join("")}</div>`; }
+/* The game page's box for a game the app installed. */
+function slwBox(g){ const m=slwOf(g), w=m&&m.game; if(!w) return ""; const k=esc(w.key), sure=slwSure==="uninstall:"+w.key;
+  return `<div class="gp-box" id="slwbox"><span class="lbl">On this PC</span><p class="meta slwpath">${esc(w.path)}${w.size?" · "+esc(gbOf(w.size)):""}</p>
+    <label class="tick"><input type="checkbox" data-slwauto="${k}"${w.auto?" checked":""}>Keep it up to date by itself</label>
+    ${w.trouble==="start"?`<button class="btn ghost slim" data-launch="slw:play:${k}">Try to play anyway</button>`:""}
+    <div class="row"><button class="btn ghost slim slwfix" data-launch="slw:repair:${k}">Check and repair</button><button class="btn ghost slim${sure?" sure":""}" data-launch="slw:uninstall:${k}">${sure?"Remove "+esc(gbOf(w.size||1))+" from this PC?":"Remove from this PC"}</button></div>${sure?`<p class="meta">It stays in your ${esc(w.store)} library, so you can install it again.</p>`:""}</div>`; }
+
+/* ---- The Install panel ---- */
+async function openInst(id,store){ let g=libById.get(id); if(!g){ const o=offers.find(x=>x.id===id); if(!o) return; g=entryOf(o); libById.set(id,g); }
+  const e=[g,...(g.alts||[])].find(x=>store?x.s===store:slwFits(x)&&!x.inst)||g; hidePeek();
+  if(!inst) instFrom=focusKey(); inst={g,e,phase:"load",auto:true,shortcut:false,saves:true,more:look.view!=="simple",pct:0}; renderInst(); await instPlan(); }
+async function instPlan(){ const me=inst; if(!me) return; me.phase="load"; renderInst(); let p=null; try{ p=await slwGame().do("plan",{store:me.e.s,title:me.e.t,gog:String(me.e.gog||"")}); }catch(e){}
+  if(inst!==me) return; me.plan=p||{ok:false,code:"failed",msg:"SpotLootWin did not answer. Try again"}; me.phase=!me.plan.ok?"bad":me.plan.need?"need":"ready";
+  if(me.phase==="ready"){ const ok=me.plan.drives.filter(d=>!d.small); me.base=(ok.find(d=>d.base===me.base)||ok.slice().sort((a,b)=>b.free-a.free)[0]||{}).base||""; } renderInst(); }
+function closeInst(){ if(!inst) return; inst=null; const v=$("instveil"); v.hidden=true; v.innerHTML=""; if(!ui.open&&!gameOpen) document.body.classList.remove("locked"); const f=instFrom; instFrom=null; refocus(f,true); }
+function renderInst(){ const v=$("instveil"); if(!inst) return; const {g,e,phase,plan:p}=inst, s=e.s.replace(/ Games$/,""), f=focusKey(), inside=v.contains(document.activeElement);
+  const o={title:g.t,img:(g.o&&(g.o.imgL||g.o.img))||g.img,imgL:(g.o&&g.o.imgL)||g.img}, b=(act,label,cls)=>`<button class="btn ${cls||"ghost"}" data-inst="${act}">${label}</button>`;
+  const old=playRoute(e,true), out=/^(#|)$/.test(old.url)?"":`<a class="btn ghost" data-inst="out" href="${esc(old.url)}"${/^https:/i.test(old.url)?` target="_blank" rel="noopener"`:""}>${/^com\.epic/.test(old.url)?"Use Epic's launcher":/^goggalaxy/.test(old.url)?"Use GOG Galaxy":esc(old.label)} ↗</a>`;
+  let body="";
+  if(phase==="load") body=`<p class="instwait" role="status"><i></i>Asking ${esc(s)} about this game…</p>`;
+  else if(phase==="need"){ const n=p.need[0], all=p.need.reduce((a,x)=>a+x.size,0), who=p.need.map(x=>x.name).join(" and ");
+    body=`<div class="instask"><span class="lbl">Only the first time</span><h3>Get the ${esc(s)} downloader?</h3><p>${esc(who)}${p.need.length>1?" are free, open-source programs that download "+esc(s)+" games and run them on Linux.":" is a free, open-source program that downloads "+esc(s)+" games."} ${esc(gbOf(all))}, fetched once and checked before it runs. ${esc(s)} may ask you to sign in.</p>${look.view!=="simple"?`<p class="meta">${p.need.map(x=>`<a href="${esc(safeUrl(x.home))}" target="_blank" rel="noopener">${esc(x.name)} ${esc(x.version)} ↗</a>`).join(" · ")}</p>`:""}${inst.err?`<p class="insterr" role="alert">${esc(inst.err)}</p>`:""}</div><div class="instgo">${b("get","Get it","go2")}${out}</div>`; }
+  else if(phase==="fetch") body=`<div class="instask"><h3>Getting the ${esc(s)} downloader…</h3><div class="dlbar"><i id="instbar" style="width:${inst.pct}%"></i></div></div>`;
+  else if(phase==="bad") body=`<p class="insterr" role="alert">${esc(p.msg||"That did not work")}</p><div class="instgo">${["thirdparty","platform","store"].includes(p.code)?"":b("again",p.code==="signin"?"Sign in to "+esc(s):"Try again","go2")}${p.code==="notfound"?b("lib","Refresh my library"):""}${out}</div>`;
+  else { const d=p.drives.find(x=>x.base===inst.base), saves=!!(savesSt&&savesSt.found&&!savesSt.auto);
+    body=(p.found?`<div class="instfound"><p><b>It is already on this PC</b> in <span class="slwpath">${esc(p.found)}</span>. No need to download it again.</p>${b("take","Use that copy","go2")}</div>`:"")
+      +(inst.more?`<div><span class="lbl">Where to put it${p.disk?" · needs "+esc(gbOf(p.disk)):""}</span><div class="drives" role="radiogroup" aria-label="Drive">${p.drives.map(x=>`<button role="radio" aria-checked="${x.base===inst.base}" data-inst="drive" data-v="${esc(x.base)}"${x.small?" disabled":""}><b>${esc(x.name)}</b><small>${esc(gbOf(x.free))} free${x.small?" · too small":""}</small></button>`).join("")}</div></div>`
+        :d?`<p class="instto">Goes on <b>${esc(d.name)}</b>, ${esc(gbOf(d.free))} free${p.drives.length>1?` · <button class="lnk" data-inst="more">Change</button>`:""}</p>`:"")
+      +(d?"":`<p class="insterr" role="alert">No drive has enough free space for this game.</p>`)
+      +`<div class="ticks"><label class="tick"><input type="checkbox" data-insttick="auto"${inst.auto?" checked":""}>Keep it up to date by itself</label>${saves?`<label class="tick"><input type="checkbox" data-insttick="saves"${inst.saves?" checked":""}>Back up my saves every day (Ludusavi)</label>`:""}${gst&&gst.os!=="darwin"&&inst.more?`<label class="tick"><input type="checkbox" data-insttick="shortcut"${inst.shortcut?" checked":""}>Desktop shortcut</label>`:""}</div>
+      ${p.proton?`<p class="meta">Made for Windows: it runs through Proton, which is fetched at the first start.</p>`:""}
+      <div class="instgo"><button class="btn ${p.found?"ghost":"inst"}" data-inst="go"${d&&!inst.busy?"":" disabled"}>${inst.busy?"Starting…":"Install"+(p.size?" · "+esc(gbOf(p.size)):"")}</button>${p.found?"":b("pick","It's already on this PC")}${p.seconds?`<span class="meta">about ${esc(etaOf(p.seconds))} at your speed</span>`:""}</div>${inst.err?`<p class="insterr" role="alert">${esc(inst.err)}</p>`:""}`; }
+  v.innerHTML=`<div class="instp" role="dialog" aria-modal="true" aria-label="Install ${esc(g.t)}"><div class="insthero" style="${coverStyle(g.t)}">${art(o,true)}<button class="x" id="instclose" data-inst="close" aria-label="Close">✕</button><div><span class="lbl">Yours on ${esc(e.s)}</span><h2>${esc(g.t)}</h2></div></div><div class="instin">${body}</div></div>`;
+  const fresh=v.hidden; v.hidden=false; document.body.classList.add("locked"); if(fresh) $("instclose").focus(); else if(inside){ refocus(f,true); if(!v.contains(document.activeElement)) $("instclose").focus(); } }
+async function instAct(a,v){ const me=inst; if(!me) return;
+  if(a==="close"||a==="out"){ closeInst(); return; }
+  if(a==="drive"){ me.base=v; renderInst(); return; }
+  if(a==="more"){ me.more=true; renderInst(); return; }
+  if(a==="again"){ instPlan(); return; }
+  if(a==="lib"){ closeInst(); appAct("lib-refresh",{}); return; }
+  if(a==="get"){ me.phase="fetch"; me.pct=0; me.err=""; renderInst(); let r=null; try{ r=await slwGame().do("engines",{store:me.e.s}); }catch(e){} if(inst!==me) return; if(r&&r.ok) return instPlan(); me.phase="need"; me.err=(r&&r.msg)||"The download did not work. Try again"; renderInst(); return; }
+  if(me.busy) return; me.busy=true; me.err=""; renderInst(); let r=null;
+  try{ r=a==="go"?await slwGame().do("install",{key:me.plan.key,base:me.base,auto:me.auto,shortcut:me.shortcut}):await slwGame().do("take-over",{key:me.plan.key,pick:a==="pick"}); }catch(e){}
+  me.busy=false; if(inst!==me) return; if(!r||!r.ok){ me.err=r?r.msg:"That did not work. Try again"; renderInst(); return; }
+  if(a==="go"&&me.saves&&savesSt&&savesSt.found&&!savesSt.auto) try{ savesSt=await window.slwDesktop.saves.auto(true); }catch(e){}
+  if(a!=="go"&&me.auto) slwGame().do("auto",{key:me.plan.key,on:true}).catch(()=>{});
+  closeInst(); toast(a==="go"?me.g.t+" is downloading. You can keep using SpotLootWin":me.g.t+" is ready to play from here"); }
+async function slwGo(op,x){
+  if(op==="install"){ const i=x.indexOf("@"); openInst(i<0?x:x.slice(i+1),i<0?"":x.slice(0,i)); return; }
+  if((op==="cancel"||op==="uninstall")&&slwSure!==op+":"+x){ slwSure=op+":"+x; render(); setTimeout(()=>{ if(slwSure===op+":"+x){ slwSure=""; render(); } },6000); return; }
+  slwSure=""; const w=gst&&gst.games.find(g=>g.key===x); if(op==="play"&&w) toast("Starting "+w.title+"…");
+  let r=null; try{ r=await slwGame().do(op,op==="pause-all"?{on:x==="on"}:{key:x}); }catch(e){}
+  if(op==="play"&&r&&r.ok&&w){ const g=playEntries().find(y=>{ const m=slwOf(y); return m&&m.game&&m.game.key===x; }); if(g){ const m=marks.meta[g.id]=marks.meta[g.id]||{}; m.lp=Date.now(); m.pc=(m.pc||0)+1; saveMarks(); } }
+  if(!r) toast("That did not work. Try again"); else if(r.ok===false&&r.msg) toast(r.msg); else if(r.note) toast(r.note); else if(op==="uninstall") toast("Removed from this PC. It is still in your library"); else if(op==="repair") toast("Checking its files and fetching what is missing");
+  render(); }
+document.addEventListener("click",e=>{ const t=e.target.closest&&e.target.closest('[data-launch^="slw:"],[data-inst]');
+  if(!t){ if(e.target===$("instveil")) closeInst(); return; }
+  if(t.dataset.inst){ if(t.dataset.inst!=="out") e.preventDefault(); e.stopPropagation(); instAct(t.dataset.inst,t.dataset.v||""); return; }
+  e.preventDefault(); e.stopPropagation(); const m=/^slw:([a-z-]+):(.*)$/s.exec(t.dataset.launch); if(m) slwGo(m[1],m[2]); },true);
+document.addEventListener("change",e=>{ const d=e.target.dataset||{}; if(d.insttick&&inst) inst[d.insttick]=e.target.checked; else if(d.slwauto) slwGame().do("auto",{key:d.slwauto,on:e.target.checked}).then(()=>toast(e.target.checked?"It updates by itself from now on":"It waits for you to press Update")).catch(()=>{}); });
+/* First in line for the keys while the panel is open. */
+document.addEventListener("keydown",e=>{ if(!inst) return; const v=$("instveil");
+  if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeInst(); return; }
+  if(e.key==="Tab"){ const l=[...v.querySelectorAll("a[href],button:not([disabled]),input")]; if(!l.length) return; const i=l.indexOf(document.activeElement); e.stopPropagation(); if(i<0||(e.shiftKey?i===0:i===l.length-1)){ e.preventDefault(); l[e.shiftKey&&i>=0?l.length-1:0].focus(); } return; }
+  const dir=document.body.classList.contains("tv")&&{ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(dir){ e.preventDefault(); e.stopPropagation(); spatial(dir); return; }
+  if(e.target&&e.target.getAttribute&&e.target.getAttribute("role")==="radio"&&/^Arrow/.test(e.key)){ const l=[...v.querySelectorAll('[role=radio]:not([disabled])')], n=l[(l.indexOf(e.target)+(/Right|Down/.test(e.key)?1:l.length-1))%l.length]; e.preventDefault(); const b=n.dataset.v; instAct("drive",b); const c=[...v.querySelectorAll('[role=radio]')].find(x=>x.dataset.v===b); if(c) c.focus(); }
+  e.stopPropagation(); },true);
 /* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
    one store at a time, after reading that store's rule. Steam is always one tap. */
 let apOk=false;
@@ -1447,7 +1599,7 @@ if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; freeNowOn=p.freeNow!==false; render(); } }).catch(()=>{});
   deskOff();
   window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
-  window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } });
+  window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } else if(v==="library"){ closeInst(); closeGame(); ui.tab="play"; render(); scrollTo(0,0); } });
 }catch(e){} }
 if(DESK&&window.slwDesktop.saves){ try{ window.slwDesktop.saves.state().then(st=>{ if(st){ savesSt=st; renderRail(); } }).catch(()=>{}); window.slwDesktop.saves.onState(st=>{ savesSt=st; renderRail(); }); }catch(e){} }
 const AP_SAY={looted:["✓","Looted: in your library"],already:["✓","Already yours"],pressed:["…","Claimed; waiting for the store's list"],"needs-you":["✋","Needs you"],"signed-out":["!","Not signed in"],paused:["⏸","Autopilot paused for this store"],ended:["–","Offer over"],failed:["✕","Did not work"]};
@@ -2092,7 +2244,7 @@ function renderDossier(){
         return `<div><span class="lbl">Add-ons and mods</span><div class="watch" style="margin-top:8px">${mine.map(x=>`<a href="${esc(safeUrl(x.url))}" data-claim="${esc(x.id)}" target="_blank" rel="noopener"><b>Free now: ${esc(x.title.slice(0,40))}</b><span>${esc(x.store)} · ${esc(fmtLeft(left(x,now2)).toLowerCase())}</span></a>`).join("")}${modLinks({t:o.title,steam:o.steam||""}).map(m=>`<a href="${esc(m.url)}" target="_blank" rel="noopener"><b>${esc(m.label)} ↗</b><span>${esc(m.note)}</span></a>`).join("")}</div></div>`; })():""}
       <div><span class="lbl">Play it</span>
         ${got?`<form class="row" data-linkform="${esc(o.id)}" style="margin-top:8px"><input type="text" name="link" value="${esc(mm(o.id).link||"")}" placeholder="Launch link for this game (optional)" aria-label="Launch link" maxlength="400"><button class="btn ghost slim" type="submit">Save link</button></form>`:""}
-        <div class="watch" style="margin-top:8px">${(got?[(r=>({label:(r.direct?"▶ Play now":"▶ "+r.label),url:r.url,note:r.note,play:o.id,direct:!!r.direct}))(playRoute(entryOf(o)))]:[]).concat(playOptions(o)).map(p=>p.play?`<a href="${esc(p.url)}" ${p.direct?"data-play":"data-go"}="${esc(p.play)}"${/^https:/i.test(p.url)?` target="_blank" rel="noopener"`:""}><b>${esc(p.label)}</b><span>${esc(p.note)}</span></a>`:null).filter(Boolean).join("")}${playOptions(o).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener"><b>${esc(p.label)}</b><span>${esc(p.note)}</span></a>`).join("")}</div></div>
+        <div class="watch" style="margin-top:8px">${(got?[(r=>({label:(r.direct?"▶ Play now":r.here?r.label:"▶ "+r.label),launch:r.launch,url:r.url,note:r.note,play:o.id,direct:!!r.direct}))(playRoute(entryOf(o)))]:[]).concat(playOptions(o)).map(p=>p.play?`<a href="${esc(p.url)}" ${p.direct?"data-play":"data-go"}="${esc(p.play)}"${p.launch?` data-launch="${esc(p.launch)}"`:""}${/^https:/i.test(p.url)?` target="_blank" rel="noopener"`:""}><b>${esc(p.label)}</b><span>${esc(p.note)}</span></a>`:null).filter(Boolean).join("")}${playOptions(o).map(p=>`<a href="${esc(p.url)}" target="_blank" rel="noopener"><b>${esc(p.label)}</b><span>${esc(p.note)}</span></a>`).join("")}</div></div>
       <div><span class="lbl">See it in motion</span>
         <div class="watch" style="margin-top:8px">
           ${/^\d+$/.test(String(o.steam||""))?`<a href="https://store.steampowered.com/app/${esc(o.steam)}/" target="_blank" rel="noopener"><b>▶ Steam page</b><span>Official trailer and screenshots</span></a>`:""}<a href="${esc(yt(o.title+" official trailer"))}" target="_blank" rel="noopener"><b>▶ Trailer</b><span>Opens YouTube in a new tab</span></a>
@@ -2299,6 +2451,7 @@ function playEntriesRaw(){
   mylib.slice(0,3000).forEach(g=>{ const k=(g.s||"")+"|"+ctitle(g.t); if(!ctitle(g.t)) return;
     /* Already listed (collected through SpotLootWin, or found on the PC): the store's own list still has the better picture and facts. */
     if(seen.has(k)){ const ex=seen.get(k); if(ex){ if(!ex.img&&g.img) ex.img=g.img; if(!ex.steam&&g.steam) ex.steam=g.steam; if(!ex.gog&&g.gog) ex.gog=g.gog; if(!(ex.tags&&ex.tags.length)&&g.tags) ex.tags=g.tags; } return; } seen.set(k,null); out.push({id:"m-"+slug(g.s+"-"+g.t),t:g.t,s:g.s||"",p:g.p||"PC",hours:g.h,img:g.img||"",steam:g.steam||"",gog:g.gog||"",url:g.link||"",kind:g.kind||"game",adult:!!g.adult,tags:g.tags||[],modes:g.modes||[],score:g.score||0,rc:g.rc||0,year:g.year||0,ctrl:!!g.ctrl,desc:g.desc||"",art:g.art||"",at:g.at||""}); });
+  if(gst) for(const e of out){ const m=slwOf(e); if(m&&m.game) e.inst=true; }
   // One card per game: the same title from several stores becomes one entry and the other stores are kept on it as "also on".
   { const kind=e=>e.o?(e.o.kind==="loot"?"dlc":"game"):(e.kind||"game"), rank=e=>(e.inst===true?8:0)+(e.x||e.link?4:0)+(e.o?2:0)+(e.s==="Steam"?1:0), by=new Map(), merged=[];
     for(const e of out){ const t=ctitle(e.t), k=t+"|"+(e.p||"PC")+"|"+kind(e), cur=t?by.get(k):null;
@@ -2315,12 +2468,14 @@ function playEntriesRaw(){
   return out;
 }
 /* The best single route for one game here. direct=true means the button starts the game (or its stream) itself. */
-function playRoute(g){
+function playRoute(g,outside){
+  if(!outside){ const r=slwRoute(g); if(r) return r; }
   const own=mm(g.id).link||"", link=own||(g.pcl&&DEV!=="PC"?"":g.link)||"";
   if(okLaunch(link)) return {url:link,label:"Play",direct:true,note:"Your saved launch link"};
   const pc=DEV==="PC";
   if(g.x&&APP&&pc&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return {url:"#",label:"Play",direct:true,launch:g.x,note:"Starts the game on this PC"};
   if(g.x) return {url:yt(g.t+" gameplay"),label:"On your PC",note:"Start it from the app running on that PC"};
+  if(!outside&&slwFits(g)) return installRoute(g);
   // A Play button, and a "played" record, only for a game the PC scan found installed. Otherwise say what will really happen.
   if(g.s==="Steam"&&g.steam&&pc&&g.inst!==true){ const sc=(marks.pc.stores||{}).Steam;
     return sc&&sc.ok?{url:"steam://install/"+g.steam,label:"Install in Steam",note:"Not installed on this PC. Steam opens its install window"}
@@ -2347,13 +2502,13 @@ function lcard(g,now){
   const a=sid?`<img class="art" src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${sid}/library_600x900.jpg" data-wide="${esc(okSrc(o.img)?o.img:"")}" alt="" loading="lazy">`:wide, lp=Math.max(m.lp||0,g.lp||0), alts=g.alts||[];
   const played=lp?"Played "+ago(new Date(lp).toISOString())+(m.pc>1?" · "+m.pc+" times":""):g.hours?g.hours+" h on record":"Not played yet";
   // One status word on the art (green = yours and ready, amber = needs you); the rest stays quiet under it.
-  const badge=g.inst===true?`<span class="lbadge ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Installed</span>`:g.inst===false?`<span class="lbadge need">Not installed</span>`:"";
+  const badge=r.cls==="fix"&&g.inst===true?`<span class="lbadge need">Needs repair</span>`:g.inst===true?`<span class="lbadge ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Installed</span>`:g.inst===false?`<span class="lbadge need">Not installed</span>`:"";
   const st=STATUS.find(x=>x[0]===(m.st||""));
   return `<article class="card lcard${r.direct?" canplay":""}" data-peek="${esc(g.id)}"${g.o?` data-open="${esc(g.id)}" tabindex="0" aria-label="${esc(g.t)}: details"`:""}>
     <div class="cover${a?" has":""}" style="${coverStyle(g.t)}" data-act="game" data-v="${esc(g.id)}" title="Open ${esc(g.t)}"><span class="ini" aria-hidden="true">${esc(initials(g.t))}</span>${a}${badge}${alts.length?`<span class="lmore" title="You also own it on ${esc(alts.map(x=>x.s).join(", "))}">+${alts.length}</span>`:""}${m.fav?`<span class="lfav" title="Favourite">★</span>`:""}<span class="ltitle">${esc(g.t)}</span></div>
     <div class="cbody"><div class="lsub"><span class="lstore">${esc(g.s)}${alts.length?" + "+esc(alts.map(x=>x.s).join(", ")):""}</span>${g.p&&g.p!=="PC"?`<span>${esc(g.p)}</span>`:""}${g.custom?`<span>Added by you</span>`:""}<span>${esc(played)}</span>${m.st?`<span class="lst">${esc(st?st[1]:m.st)}</span>`:""}</div>
     ${alts.length?`<div class="meta lalso">${alts.slice(0,3).map(a=>{ const ar=playRoute(a); return ar.launch?"":`<a class="chip" href="${esc(ar.url)}"${/^https:/i.test(ar.url)?` target="_blank" rel="noopener"`:""} title="${esc(ar.note||"")}">${esc(a.s)}: ${esc(ar.direct?"Play":ar.label)}</a>`; }).join("")}</div>`:""}</div>
-    <div class="cact"><a class="btn play${r.direct?" go":" ghost"}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""} title="${esc(r.note||"")}">${r.direct?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Play`:esc(r.label)+" ↗"}</a>
+    <div class="cact"><a class="btn play${routeCls(r)}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""} title="${esc(r.note||"")}">${routeText(r)}</a>${updBtn(r)}
       <select class="stsel" data-status="${esc(g.id)}" aria-label="Status of ${esc(g.t)}">${STATUS.map(x=>`<option value="${x[0]}"${(m.st||"")===x[0]?" selected":""}>${x[0]?x[1]:"Status"}</option>`).join("")}</select>${Object.keys(marks.shelves).length?`<select class="stsel" data-shelfsel="${esc(g.id)}" aria-label="Put ${esc(g.t)} on a shelf"><option value="">Shelf</option>${Object.keys(marks.shelves).sort().map(n=>`<option value="${esc(n)}">${(m.sh||[]).includes(n)?"✓ ":""}${esc(n)}</option>`).join("")}</select>`:""}
       <button class="lico" data-act="hub" data-v="${esc(g.id)}" title="Guides and community" aria-label="Guides and community for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 016.5 23H20v-5"/></svg></button>${`<button class="lico" data-act="game" data-v="${esc(g.id)}" title="Game page" aria-label="Game page for ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>`+(g.custom?`<button class="lico" data-rmlib="${esc(g.key)}" title="Remove" aria-label="Remove ${esc(g.t)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button>`:"")}</div></article>`;
 }
@@ -2490,11 +2645,12 @@ function renderPlay(now){
     { const ls=$("plibstat"); if(ls){ const h=libStatHtml(); if(ls.dataset.h!==h){ ls.dataset.h=h; ls.innerHTML=h; } } }
     $("pquick").innerHTML=Q.filter(x=>x[1]==="all"||x[3]).map(([k,v,t,n])=>`<button class="chip" data-act="pquick" data-v="${k}:${v}" aria-pressed="${v==="all"?ui.pshow==="all"&&ui.pmode==="all":k==="show"?ui.pshow===v:ui.pmode===v}">${t}<span class="c">${n}</span></button>`).join("")
       +(f2p?`<button class="chip" data-act="f2p" title="Always-free PC games you have not collected yet">Free to play, not yours yet<span class="c">${f2p}</span> ↗</button>`:""); }
+  renderDl();
   $("pcount").textContent=`${Math.min(list.length,ui.pmax)} of ${list.length} shown`+(hiddenAdult?` · ${hiddenAdult} hidden as 18+`:"");
   $("pmore").innerHTML=list.length>ui.pmax?`<button class="btn ghost" data-act="pmore">Show ${Math.min(240,list.length-ui.pmax)} more</button><button class="btn ghost" data-act="pall">Show all ${list.length}</button>`:"";
   const last=all.filter(g=>lp(g)).sort((a,b)=>lp(b)-lp(a))[0];
   if(last&&!q){ const r=playRoute(last), o=last.o||{title:last.t,img:last.img};
-    $("phero").innerHTML=`<div class="hero"><div class="cover${art(o,false)?" has":""}" style="${coverStyle(last.t)}">${art(o,false)}</div><div><span class="lbl">Continue playing</span><h2>${esc(last.t)}</h2><div class="row"><button class="btn ghost slim" data-unplay="${esc(last.id)}" title="Remove the played record for this game" style="order:9">I didn't play this</button><a class="btn big play" ${r.direct?"data-play":"data-go"}="${esc(last.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""}>${r.direct?"▶ Play":esc(r.label)+" ↗"}</a><span class="meta">${esc(last.s)} · played ${esc(ago(new Date(lp(last)).toISOString()))}</span></div></div></div>`; }
+    $("phero").innerHTML=`<div class="hero"><div class="cover${art(o,false)?" has":""}" style="${coverStyle(last.t)}">${art(o,false)}</div><div><span class="lbl">Continue playing</span><h2>${esc(last.t)}</h2><div class="row"><button class="btn ghost slim" data-unplay="${esc(last.id)}" title="Remove the played record for this game" style="order:9">I didn't play this</button><a class="btn big play${r.here?routeCls(r):""}" ${r.direct?"data-play":"data-go"}="${esc(last.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""}>${routeText(r,"▶ ")}</a><span class="meta">${esc(last.s)} · played ${esc(ago(new Date(lp(last)).toISOString()))}</span></div></div></div>`; }
   else $("phero").innerHTML="";
   { const pg=$("pgrid"); pg.classList.toggle("tall",covers.shape==="tall"); pg.style.setProperty("--cw",covers.size+"px"); const cs=$("csize"); if(cs){ cs.value=covers.size; cs.disabled=covers.shape!=="tall"; } document.querySelectorAll("#lcovers [data-act=covers]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===covers.shape)); }
   $("pgrid").innerHTML=list.length?list.slice(0,ui.pmax).map(g=>lcard(g,now)).join(""):`<div class="note" style="grid-column:1/-1">${all.length?"<b>No game matches.</b> Clear the search or change the filters"+(hiddenAdult?" (some matches are hidden as 18+)":"")+".":"<b>Your library is empty.</b> It shows games you can play: ones you claimed, ones found on this PC, and ones you add below. Collect a free game, or add one you already own below."}</div>`;
@@ -2574,7 +2730,7 @@ function padLoop(){
   if(gp&&ui.tab==="play"&&!document.hidden){
     const b=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed), ax=gp.axes||[], st={l:b(14)||ax[0]<-0.6,r:b(15)||ax[0]>0.6,u:b(12)||ax[1]<-0.6,d:b(13)||ax[1]>0.6,a:b(0),bk:b(1)};
     const hit=k=>st[k]&&!padPrev[k];
-    if(hit("bk")&&ui.open){ ui.open=null; renderDossier(); } else if(hit("bk")&&document.body.classList.contains("tv")) setTv(false);
+    if(hit("bk")&&inst) closeInst(); else if(hit("bk")&&ui.open){ ui.open=null; renderDossier(); } else if(hit("bk")&&document.body.classList.contains("tv")) setTv(false);
     const btns=padBtns();
     if(btns.length&&!ui.open){
       let cur=btns.indexOf(document.activeElement);
