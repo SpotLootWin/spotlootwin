@@ -127,12 +127,30 @@ function attach(win, ipc) {
       state.asking = true; state.lastAsk = Date.now();
       let r = null;
       try { r = await ipc.invoke("signin:fill") || null; } catch (e) {} finally { state.asking = false; }
-      if (r && r.off) { state.off = true; return; }          // "Remember store passwords" is off
+      if (r && r.off) { state.off = true; offer(); return; }  // "Remember store passwords" is off: offer it, once, on this page
       if (r && r.stop) { state.stop = true; return; }        // Windows Hello said no: leave this page to the user
       state.login = r;
     }
     fillOnce(doc, win, state);
   };
+  // A small bar at the top of the store's own page (top frame only, in its own shadow root so the page can't read it):
+  // "SpotLootWin can fill this in for you next time." Pressing it asks the app, which asks the user; nothing is kept
+  // until they agree, and then the sign-in they type here is offered for saving as usual.
+  function offer() {
+    if (win !== win.top || state.offered || !doc.body) return;
+    state.offered = true;
+    const host = doc.createElement("div"); host.style.cssText = "all:initial;position:fixed;left:0;right:0;top:0;z-index:2147483647;";
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = '<div style="font:14px/1.4 system-ui,Segoe UI,sans-serif;background:#16181f;color:#e8e8ee;padding:8px 12px;display:flex;gap:10px;align-items:center;justify-content:center;box-shadow:0 2px 8px #0006">'
+      + '<span>SpotLootWin can fill this sign-in in for you next time.</span><button id="on" style="font:inherit;border:0;border-radius:6px;padding:4px 10px;background:#ff7a1a;color:#111;cursor:pointer">Remember my store passwords</button><button id="no" style="font:inherit;border:0;background:none;color:#9aa;cursor:pointer">Not now</button></div>';
+    root.getElementById("no").addEventListener("click", () => host.remove());
+    root.getElementById("on").addEventListener("click", async () => {
+      let ok = false; try { ok = await ipc.invoke("signin:enable"); } catch (e) {}
+      if (!ok) return;
+      host.remove(); state.off = false; state.login = undefined; soon();
+    });
+    doc.documentElement.appendChild(host);
+  }
   let timer = null;
   const soon = () => { clearTimeout(timer); timer = setTimeout(look, 250); };
   const mo = new win.MutationObserver(soon);

@@ -11,7 +11,7 @@
 //     session, and checks the store again.
 // Chrome is the one sign-in path: the app never opens its own sign-in windows by itself next to it. A store that did
 // not come over yet is reported (tell), and pressing Sign in again opens Chrome again. Only when Chrome has no
-// Connector (nothing heard in 30 seconds) are the stores remembered (missed), so the next Start opens them in the
+// Connector (nothing heard in 45 seconds) are the stores remembered (missed), so the next Start opens them in the
 // app's own window instead. When Chrome saw a store signed in but the app's own check can't tell (a human check in
 // front of the page), Chrome's word is taken (vouch), and the app's store pages use Chrome's browser name (userAgent).
 // Nothing here is a password: Chrome keeps the passwords; only the stores' sign-in cookies move, on this PC only.
@@ -21,7 +21,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const VALID_FOR = 20 * 60000;
-const NO_WORD = 30000;
+const NO_WORD = 45000;
 const SAME_SITE = new Set(["unspecified", "no_restriction", "lax", "strict"]);
 
 /* Where Chrome is, to open the page in it. */
@@ -95,7 +95,7 @@ function createChromeSignIn(o) {
     if (req.method !== "POST" || !/^chrome-extension:\/\//.test(String(req.headers.origin || "")) || !job || job.until < now() || !same(req.headers["x-slw-token"], job.token)) return answer(res, 403, {});
     const what = String(req.url || "").replace(/^\//, "").replace(/\?.*$/, "");
     const body = await read(req);
-    if (what === "hello") { job.heard = true; clearTimeout(timer); timer = setTimeout(() => end(job ? job.keys.filter(k => !job.done.has(k)) : []), job.until - now()); tell({ kind: "chrome", step: "connected" }); return answer(res, 200, { ok: true }); }
+    if (what === "hello") { job.heard = true; missed.clear(); /* Chrome has the Connector now: no store goes to the app's window any more */ clearTimeout(timer); timer = setTimeout(() => end(job ? job.keys.filter(k => !job.done.has(k)) : []), job.until - now()); tell({ kind: "chrome", step: "connected" }); return answer(res, 200, { ok: true }); }
     if (what === "cookies") {
       const key = String(body.key || "");
       if (!job.keys.includes(key) || !Array.isArray(body.cookies)) return answer(res, 400, {});

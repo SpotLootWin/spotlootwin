@@ -43,6 +43,7 @@
     "https://*.xbox.com/*",
     "https://*.live.com/*",
     "https://*.playstation.com/*",
+    "https://*.sony.com/*",
     "https://displaycatalog.mp.microsoft.com/*",
     "https://itunes.apple.com/*",
     "http://localhost/*",
