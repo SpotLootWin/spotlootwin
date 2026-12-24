@@ -10,6 +10,13 @@ on:
       tag:
         type: string
         required: true
+  # Adds the Linux and Mac files to a release that already exists (Actions > Linux and Mac apps > Run workflow, on main).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release to add the Linux and Mac files to, e.g. v0.1.16"
+        type: string
+        required: true
 
 permissions:
   contents: write
@@ -79,5 +86,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(ls *.AppImage *.dmg latest-linux*.yml 2>/dev/null)
-          gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber
+          # A Linux machine has no .dmg and a Mac no .AppImage: a pattern that matches nothing must not end the step
+          # (with ls it did, and v0.1.16 went out without its Linux and Mac files).
+          shopt -s nullglob
+          files=(*.AppImage *.dmg latest-linux*.yml latest-mac*.yml)
+          if [ ${#files[@]} -eq 0 ]; then echo "No files to put on the release"; exit 1; fi
+          gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
