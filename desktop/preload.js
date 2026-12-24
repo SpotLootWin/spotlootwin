@@ -82,6 +82,15 @@ function exposeApp(win) {
       auto: on => ipcRenderer.invoke("saves:auto", on === true),
       onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:saves", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
     },
+    // Install and Play (desktop/games.js): Epic and GOG games downloaded, updated, started and removed by the app.
+    games: {
+      do: (op, a) => { a = a && typeof a === "object" ? a : {}; const out = {};
+        for (const k of ["key", "store", "title", "gog", "base"]) if (typeof a[k] === "string") out[k] = a[k].slice(0, 400);
+        for (const k of ["auto", "shortcut", "on", "pick"]) if (typeof a[k] === "boolean") out[k] = a[k];
+        return ipcRenderer.invoke("games:do", String(op || ""), out); },
+      onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:games", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
+      onEngine: fn => { if (typeof fn === "function") ipcRenderer.on("app:games-engine", (e, s) => fn(Number(s && s.pct) || 0)); },
+    },
     // Autopilot (desktop/autopilot.js): its state and loot reports, switching it per store, and a run now.
     autopilot: {
       state: () => ipcRenderer.invoke("autopilot:state"),

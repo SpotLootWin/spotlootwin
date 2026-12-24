@@ -15,9 +15,9 @@ const linuxExe = (env = process.env, exec = process.execPath) => env.APPIMAGE ||
 
 /* A path inside an Exec= line of a .desktop file (freedesktop.org's quoting rules). */
 const quote = p => '"' + String(p).replace(/(["`$\\])/g, "\\$1").replace(/\\/g, "\\\\").replace(/%/g, "%%") + '"';
-function entry({ exe, args = [], icon, hidden = false }) {
-  return ["[Desktop Entry]", "Type=Application", "Name=SpotLootWin", "Comment=Every free game, every game you own, one place",
-    "Exec=" + [quote(exe), ...args].join(" "), "Icon=" + icon, "Terminal=false", "Categories=Game;", "StartupWMClass=" + APP_ID, ...(hidden ? ["X-GNOME-Autostart-enabled=true"] : []), ""].join("\n");
+function entry({ exe, args = [], icon, hidden = false, name = "SpotLootWin" }) {
+  return ["[Desktop Entry]", "Type=Application", "Name=" + name, "Comment=" + (name === "SpotLootWin" ? "Every free game, every game you own, one place" : "Play it with SpotLootWin"),
+    "Exec=" + [quote(exe), ...args].join(" "), "Icon=" + icon, "Terminal=false", "Categories=Game;", ...(name === "SpotLootWin" ? ["StartupWMClass=" + APP_ID] : []), ...(hidden ? ["X-GNOME-Autostart-enabled=true"] : []), ""].join("\n");
 }
 function writeIfNew(file, text) {
   try { if (fs.readFileSync(file, "utf8") === text) return false; } catch (e) {}
