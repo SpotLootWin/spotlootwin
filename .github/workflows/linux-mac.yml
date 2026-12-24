@@ -11,6 +11,13 @@ on:
         type: string
         required: true
 
+  workflow_dispatch:   # adds the Linux and Mac files to a release that lacks them
+    inputs:
+      tag:
+        description: Release to add the files to, such as v0.1.16
+        type: string
+        required: true
+
 permissions:
   contents: write
 
@@ -31,6 +38,8 @@ jobs:
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -79,5 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=$(ls *.AppImage *.dmg latest-linux*.yml 2>/dev/null)
-          gh release upload "$TAG" $files --repo "$GITHUB_REPOSITORY" --clobber
+          shopt -s nullglob   # a Linux job has no .dmg and a Mac job no .AppImage
+          files=(*.AppImage *.dmg latest-linux*.yml)
+          gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
