@@ -50,9 +50,11 @@ and puts every game you own, from every store, on one screen with a Play button.
 
 ## Try it
 
+**In any browser, on a phone, or on a TV:** [spotlootwin.github.io/spotlootwin](https://spotlootwin.github.io/spotlootwin/), and [spotlootwin.github.io/spotlootwin/tv](https://spotlootwin.github.io/spotlootwin/tv/) for the big screen. It lists the free games; the apps below also check your stores and show your library.
+
 On a Windows PC: download this repository as a ZIP, unzip it, and double-click **Try it on this PC**. It opens in your browser, scans the PC for installed games and can be installed as an app from there. Full instructions, other systems and free hosting are in [docs/SETUP.md](docs/SETUP.md).
 
-The **SpotLootWin app for Windows** checks your store sign-ins and reads your libraries itself, in a hidden browser of its own: you sign in to each store once, in a SpotLootWin window, and nothing opens in Chrome. In the browser version, add the Connector for the same: Chrome → Extensions → Developer mode → "Load unpacked" → the `extension` folder.
+The **SpotLootWin app for Windows** ([download](https://github.com/SpotLootWin/spotlootwin/releases)) checks your store sign-ins and reads your libraries itself, in a hidden browser of its own: you sign in to each store once, in a SpotLootWin window, and nothing opens in Chrome. In the browser version, add the Connector for the same: Chrome → Extensions → Developer mode → "Load unpacked" → the `extension` folder.
 
 The same app also runs on **Linux, the Steam Deck and Mac**: how to start it on each is in [docs/SETUP.md](docs/SETUP.md#linux-steam-deck-and-mac).
 
