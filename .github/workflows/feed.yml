@@ -25,7 +25,7 @@ jobs:
       - name: Build feed
         run: node scripts/build-feed.mjs
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: ${{ vars.SITE_URL || (github.repository == 'SpotLootWin/spotlootwin' && 'https://spotlootwin.github.io/spotlootwin/') || '' }}
       - name: Publish
         run: |
           git config user.name "spotlootwin"
@@ -37,7 +37,7 @@ jobs:
       - name: Announce new free games (only after the new list is published, so a failed publish never repeats them)
         run: node scripts/build-feed.mjs --announce
         env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          SITE_URL: ${{ vars.SITE_URL || (github.repository == 'SpotLootWin/spotlootwin' && 'https://spotlootwin.github.io/spotlootwin/') || '' }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

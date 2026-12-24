@@ -549,7 +549,7 @@ export function merge(prev, found, okSources, now = NOW) {
 const xml = s => String(s ?? "").replace(/[<>&"']/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
 export function rss(feed, now = NOW) {
   const items = feed.offers.filter(o => o.kind === "game" && o.duration !== "always" && o.duration !== "trial" && o.flag !== "demo" && (!o.to || Date.parse(o.to) > now)).sort((a, b) => Date.parse(b.from || 0) - Date.parse(a.from || 0)).slice(0, 50);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Free Games Radar</title><link>${xml(SITE || "https://example.invalid/")}</link><description>Games the stores are giving away right now</description><lastBuildDate>${new Date(now).toUTCString()}</lastBuildDate>\n`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>SpotLootWin</title><link>${xml(SITE || "https://example.invalid/")}</link><description>Games the stores are giving away right now</description><lastBuildDate>${new Date(now).toUTCString()}</lastBuildDate>\n`
     + items.map(o => `<item><title>${xml(o.title + " is free on " + o.store)}</title><link>${xml(SITE ? SITE + "#g-" + encodeURIComponent(o.id) : o.url)}</link><guid isPermaLink="false">${xml(o.id + "@" + (o.from || ""))}</guid>${o.from ? `<pubDate>${new Date(o.from).toUTCString()}</pubDate>` : ""}<description>${xml((o.to ? "Free until " + new Date(o.to).toUTCString() + ". " : "") + (o.desc || "") + " " + o.url)}</description></item>`).join("\n")
     + `\n</channel></rss>\n`;
 }
@@ -564,7 +564,7 @@ export function ics(feed, now = NOW) {
   // calendar lines longer than 75 bytes are folded onto continuation lines that start with a space (RFC 5545)
   const fold = line => { const b = Buffer.from(line); if (b.length <= 75) return line; const out = []; let i = 0, w = 75;
     while (i < b.length) { let j = Math.min(i + w, b.length); while (j < b.length && (b[j] & 0xc0) === 0x80) j--; out.push(b.subarray(i, j).toString()); i = j; w = 74; } return out.join("\r\n "); };
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Free Games Radar//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Free Games Radar", ...evs, "END:VCALENDAR"].join("\r\n").split("\r\n").map(fold).join("\r\n") + "\r\n";
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Free Games Radar//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Free games (SpotLootWin)", ...evs, "END:VCALENDAR"].join("\r\n").split("\r\n").map(fold).join("\r\n") + "\r\n";
 }
 /* Phone alerts through ntfy (https://ntfy.sh): one push per new game, which opens the game when tapped. The topic is public
    (anyone who knows its name can subscribe), which suits a list of public giveaways. Topic names: letters, digits, - and _. */
