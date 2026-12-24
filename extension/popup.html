@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8">
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>
 body{margin:0;width:340px;font:13px system-ui,sans-serif;background:#0d1016;color:#e9ecf2}
 h1{font-size:14px;margin:12px 12px 4px}p{margin:0 12px 10px;color:#9aa3b2}
@@ -17,6 +17,8 @@ button.mini{padding:4px 8px;font-size:12px;background:#1d222c;color:#e9ecf2}
 button:disabled{opacity:.5;cursor:default}
 label{display:flex;gap:8px;align-items:center;margin:0 12px 10px;color:#9aa3b2}
 #msg{color:#ffb38f}
+/* Firefox on Android shows this as a full page, and there is no PC app to open there */
+html.phone body{width:auto}html.phone #openapp{display:none}html.phone .row{padding-top:12px;padding-bottom:12px}
 @media (prefers-color-scheme: light){
 body{background:#f3f4f7;color:#131722}p,label,.s small,.unknown{color:#566074}.head,.row{border-color:#cfd4de}
 button{background:#d63f17;color:#fff}button.quiet,button.mini{background:#e2e6ee;color:#131722}a{color:#c23a15}.in{color:#0b7d4c}.out{color:#c23a15}#msg{color:#a8330f}
@@ -29,8 +31,8 @@ button{background:#d63f17;color:#fff}button.quiet,button.mini{background:#e2e6ee
 <button class="wide" id="openall" hidden></button>
 <p id="msg" hidden></p>
 <label><input type="checkbox" id="alerts"> Tell me when there is a new free game</label>
-<h1>My stores in this Chrome</h1>
-<p>Passwords stay in Chrome's password manager. This only checks whether you are signed in.</p>
+<h1>My stores in this browser</h1>
+<p>Passwords stay in your browser's password manager. This only checks whether you are signed in.</p>
 <div id="list"></div>
 <button class="wide quiet" id="connect">Sign in to the stores I'm not signed in to</button>
 <script src="popup.js"></script>

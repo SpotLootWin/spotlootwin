@@ -4,7 +4,7 @@
   "version": "0.9.15",
   "description": "Opens SpotLootWin, runs a quick claim run, tells you about new free games, and shows which game stores you are signed in to. Never reads or stores passwords.",
   "icons": {
-    "128": "icon.png"
+    "192": "icon.png"
   },
   "action": {
     "default_popup": "popup.html",
@@ -13,6 +13,9 @@
   },
   "background": {
     "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ],
     "type": "module"
   },
   "permissions": [
@@ -49,13 +52,27 @@
   "content_scripts": [
     {
       "matches": [
-        "http://localhost:*/*",
-        "http://127.0.0.1:*/*"
+        "http://localhost/*",
+        "http://127.0.0.1/*"
       ],
       "js": [
         "bridge.js"
       ],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "connector@spotlootwin.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
 }

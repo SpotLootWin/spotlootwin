@@ -1,3 +1,4 @@
+if (/android/i.test(navigator.userAgent)) document.documentElement.classList.add("phone");
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const label = s => s.state === "in" ? "✓ Signed in" + (s.user ? " as " + s.user : "") : s.state === "out" ? "Not signed in" : "Can't tell yet";
@@ -10,7 +11,7 @@ const left = to => { const ms = Date.parse(to) - Date.now(); if (!to || !(ms > 0
 function showRun(r) {
   const items = (r && r.items) || [], todo = items.filter(x => !x.opened);
   $("runhead").textContent = "Claim run" + (items.length ? ": " + items.length + (items.length === 1 ? " game" : " games") + " to collect" : "");
-  $("runnote").textContent = !r || !r.src ? "No list yet. Open SpotLootWin once so the Connector can read the free games." : !items.length ? "Nothing new to collect right now."
+  $("runnote").textContent = !r || !r.src ? "No list yet. Check that you are online, then open this again in a minute." : !items.length ? "Nothing new to collect right now."
     : (r.src === "app" ? "From SpotLootWin. " : "From the free-games list. SpotLootWin knows best what you already own. ") + "Open a game, then press the store's own free “Get” button.";
   $("run").innerHTML = items.slice(0, 12).map(x => `<div class="row"><b title="${esc(x.t)}">${esc(x.t)}</b><span class="s"><small>${esc([x.s, left(x.to)].filter(Boolean).join(" · "))}</small> <button class="mini" data-id="${esc(x.id)}">${x.opened ? "Open again" : "Open"}</button></span></div>`).join("")
     + (items.length > 12 ? `<div class="row"><span class="s"><small>and ${items.length - 12} more</small></span></div>` : "");

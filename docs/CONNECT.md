@@ -44,9 +44,14 @@ rest:
 ## A TV, a console, or a spare screen
 
 The page `tv/` shows what is free now on the whole screen, moves with a remote or a controller, and has a code to claim
-the game on your phone. In the app: My library → **Big screen** → **Free games now**. On a TV or an Xbox, open the `tv/`
-page of any online copy of SpotLootWin in its browser ([how to put one online](SETUP.md#put-it-online-about-five-minutes-free)).
+the game on your phone. In the app: My library → **Big screen** → **Free games now**. On a TV or a
+console, open **https://spotlootwin.github.io/spotlootwin/tv/** in its browser.
 It also works as a browser source in OBS.
+
+## A phone
+
+Open **https://spotlootwin.github.io/spotlootwin/**. On iPhone: Share → **Add to Home Screen**. On Android: the browser menu → **Add to
+Home screen**. It opens in the Simple view.
 
 ## An AI assistant
 

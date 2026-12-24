@@ -224,6 +224,74 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(errs.length === 0, `app: no page errors (${errs.slice(0, 3).join(" | ")})`);
   await ctx.close();
 }
+for (const view of ["detailed", "simple"]) { // Install and Play in the app: the button's moments, the install panel, the downloads
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block", colorScheme: "dark" });
+  await ctx.route("**/*", r => {
+    const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname));
+    if (u.host !== "localhost:8765" || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.abort();
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" });
+  });
+  const page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await page.addInitScript(view => {
+    localStorage.setItem("fgr-welcome", "1"); localStorage.setItem("fgr-look-v3", "1"); localStorage.setItem("fgr-look-v2", "1"); localStorage.setItem("fgr-look", JSON.stringify({ skin: "cinema", theme: "dark", view }));
+    const game = (key, title, store, more) => ({ key, title, page: title, store, path: "D:\\Games\\" + title, size: 6e9, auto: true, update: false, trouble: "", at: 1, ...more });
+    let need = true; window.__do = [];
+    const st = window.__st = { stores: ["Epic Games", "GOG"], os: "win32", speed: 3e7, setting: "", jobs: [], games: [game("gog:22", "Ready Quest", "GOG"), game("gog:23", "Patch Quest", "GOG", { update: true }), game("gog:24", "Broken Quest", "GOG", { trouble: "missing" })] };
+    const push = window.__push = () => window.__on(JSON.parse(JSON.stringify(st)));
+    const drives = [{ name: "C:", base: "C:\\Users\\x\\Games", free: 12e10, small: false }, { name: "D:", base: "D:\\Games", free: 14e11, small: false }, { name: "E:", base: "E:\\Games", free: 2e9, small: true }];
+    window.slwDesktop = { info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({}), onLootClosed() {}, onOpen() {},
+      games: { onState(f) { window.__on = f; }, onEngine() {}, do: async (op, a) => { window.__do.push([op, a]);
+        if (op === "state") return JSON.parse(JSON.stringify(st));
+        if (op === "plan") return a.title === "Locked Quest" ? { ok: false, code: "thirdparty", msg: "This game installs through Another App, not through Epic" } : need ? { ok: true, need: [{ id: "legendary", name: "Legendary", version: "0.21.1", size: 12e6, home: "https://github.com/legendary-gl/legendary" }] } : { ok: true, key: "epic:Vale", title: a.title, size: 38.2e9, disk: 41e9, drives, found: "", seconds: 1273, proton: false, installed: false };
+        if (op === "engines") { need = false; return { ok: true }; }
+        if (op === "install") { st.jobs = [{ key: a.key, kind: "install", title: "Iron Vale", page: "Iron Vale", store: "Epic Games", state: "running", pct: 41.7, eta: 720, got: 16e9, size: 38.2e9, speed: 3.1e7, checking: false, error: "", code: "" }]; push(); return { ok: true }; }
+        if (op === "pause") { st.jobs[0].state = "paused"; push(); return st; }
+        if (op === "cancel") { st.jobs = []; push(); return st; }
+        return { ok: true }; } } };
+    const library = { "Epic Games": { at: Date.now(), games: [{ t: "Iron Vale", kind: "game" }, { t: "Locked Quest", kind: "game" }] }, GOG: { at: Date.now(), games: ["Ready Quest", "Patch Quest", "Broken Quest"].map((t, i) => ({ t, kind: "game", gog: String(22000 + i) })) } };
+    window.addEventListener("message", e => { const d = e.data; if (!d || d.fgrApp !== true) return; const reply = x => setTimeout(() => window.postMessage({ fgrExt: true, ...x }, location.origin), 50);
+      if (d.ask === "status" || d.ask === "check") reply({ kind: d.ask, status: {} }); if (d.ask === "library") reply({ kind: "library", library }); });
+    document.addEventListener("DOMContentLoaded", () => window.postMessage({ fgrExt: true, kind: "hello", version: "9.9.9", inApp: true }, location.origin));
+  }, view);
+  const V = "install (" + view + "): ", did = op => page.evaluate(op => window.__do.filter(x => x[0] === op).pop()?.[1] || null, op);
+  const btn = t => page.evaluate(t => { const c = [...document.querySelectorAll("#pgrid .lcard")].find(c => c.querySelector(".ltitle").textContent === t); return c ? c.querySelector(".cact .play").textContent.trim() + (c.querySelector(".upd") ? "+Update" : "") : ""; }, t);
+  await page.goto("http://localhost:8765/index.html"); await page.waitForTimeout(2000);
+  await page.evaluate(() => { ui.tab = "play"; render(); }); await page.waitForTimeout(300);
+  const seen = {}; for (const t of ["Iron Vale", "Ready Quest", "Patch Quest", "Broken Quest"]) seen[t] = await btn(t);
+  check(JSON.stringify(seen) === '{"Iron Vale":"Install","Ready Quest":"Play","Patch Quest":"Play+Update","Broken Quest":"Repair"}', V + "each game's button says what it does " + JSON.stringify(seen));
+  await page.click('.lcard:has-text("Iron Vale") .cact .play'); await page.waitForTimeout(200);
+  check(/Get the Epic downloader\?/.test(await page.textContent("#instveil")), V + "the first install asks before it gets the downloader");
+  check(!(await did("engines")), V + "nothing is fetched before the user agrees");
+  await page.click('[data-inst="get"]'); await page.waitForTimeout(250);
+  check(/Install · 38 GB/.test(await page.textContent("#instveil")) && /about 21 min/.test(await page.textContent("#instveil")), V + "the panel shows the size and the time");
+  if (view === "simple") { check(!(await page.$(".drives")), V + "one line for the drive"); await page.click('[data-inst="more"]'); }
+  check(await page.$$eval(".drives button", l => l.map(b => b.getAttribute("aria-checked") + b.disabled).join()) === "falsefalse,truefalse,falsetrue", V + "the roomiest drive is picked and a full one cannot be");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
+  check(await page.evaluate(() => document.getElementById("instveil").contains(document.activeElement)), V + "Tab stays in the panel");
+  await page.click(".drives button"); await page.click('[data-inst="go"]'); await page.waitForTimeout(250);
+  check(JSON.stringify(await did("install")) === JSON.stringify({ key: "epic:Vale", base: "C:\\Users\\x\\Games", auto: true, shortcut: false }), V + "Install sends the choices");
+  check(await page.$eval("#instveil", e => e.hidden) && await btn("Iron Vale") === "41% · Pause" && /41%/.test(await page.textContent("#pdl")), V + "the download shows on the card and at the top of the library");
+  await page.evaluate(() => { window.__card = document.querySelector("#pgrid .lcard"); window.__st.jobs[0].pct = 63.2; window.__push(); });
+  check(await btn("Iron Vale") === "63% · Pause" && await page.evaluate(() => window.__card.isConnected), V + "progress moves without redrawing the library");
+  await page.click('.lcard:has-text("Iron Vale") .cact .play'); await page.waitForTimeout(200);
+  check(await btn("Iron Vale") === "63% · Go on", V + "a paused download can go on");
+  await page.click('#pdl [data-launch^="slw:cancel"]'); await page.waitForTimeout(150); check(!(await did("cancel")), V + "Cancel asks once more");
+  await page.click('#pdl [data-launch^="slw:cancel"]'); await page.waitForTimeout(200); check(!!(await did("cancel")) && await page.$eval("#pdl", e => e.hidden) && await btn("Iron Vale") === "Install", V + "a cancelled download is gone");
+  await page.click('.lcard:has-text("Ready Quest") .cact .play'); await page.waitForTimeout(200);
+  check((await did("play"))?.key === "gog:22" && await page.evaluate(() => Object.values(marks.meta).some(m => m.lp)), V + "Play starts the game and is remembered");
+  await page.click('.lcard:has-text("Locked Quest") .cact .play'); await page.waitForTimeout(200);
+  check(/Another App/.test(await page.textContent("#instveil")) && !!(await page.$('#instveil a[data-inst="out"]')), V + "a game that cannot be installed here offers the store's launcher");
+  await page.keyboard.press("Escape"); check(await page.$eval("#instveil", e => e.hidden), V + "Escape closes the panel");
+  await page.click('.lcard:has-text("Patch Quest") .cover'); await page.waitForTimeout(300);
+  check(/Keep it up to date by itself/.test(await page.textContent("#slwbox")), V + "the game page can manage the game");
+  await page.click('#slwbox [data-launch^="slw:uninstall"]'); await page.waitForTimeout(150); check(!(await did("uninstall")), V + "Remove asks once more");
+  await page.click('#slwbox [data-launch^="slw:uninstall"]'); await page.waitForTimeout(150); check((await did("uninstall"))?.key === "gog:23", V + "Remove removes that game");
+  await page.keyboard.press("Escape"); await page.setViewportSize({ width: 390, height: 844 }); await page.click('.lcard:has-text("Iron Vale") .cact .play'); await page.waitForTimeout(250);
+  check(await page.evaluate(() => document.querySelector(".instp").getBoundingClientRect().right <= innerWidth), V + "the panel fits a narrow window");
+  check(errs.length === 0, V + "no page errors (" + errs.slice(0, 3).join(" | ") + ")");
+  await ctx.close();
+}
 { // the big screen and the TV screen, moved through with arrow keys only, as a remote or a controller does
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" }), page = await ctx.newPage(), errs = [];
   page.on("pageerror", e => errs.push(e.message));

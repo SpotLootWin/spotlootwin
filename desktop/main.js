@@ -25,6 +25,9 @@ const { createAccount } = require("./account-sync.js");
 const { createReleaseWatch } = require("./release-times.js");
 const digest = require("./digest.js");
 const plat = require("./platform.js");
+const { createEngines } = require("./engines.js");
+const { createGames } = require("./games.js");
+const { storeCode } = require("./store-code.js");
 
 const SMOKE = process.argv.includes("--smoke-test");
 const WIN = process.platform === "win32", MAC = process.platform === "darwin", OS_NAME = plat.NAMES[process.platform] || process.platform;
@@ -44,7 +47,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
-let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null, menuEntry = "";
+let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null, menuEntry = "", games = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
 const work = () => path.join(app.getPath("userData"), "app");
@@ -269,6 +272,16 @@ function appIpc() {
   ipcMain.handle("saves:state", e => fromApp(e) && saves ? saves.state() : null);
   ipcMain.handle("saves:backup", async e => fromApp(e) && saves ? saves.backup("manual") : null);
   ipcMain.handle("saves:auto", (e, on) => fromApp(e) && saves ? saves.setAuto(on === true) : null);
+  // Install and Play. The page names a game and one of the choices it was shown; folders and commands are decided here.
+  const doGame = { state: () => games.state(), plan: a => games.plan({ store: String(a.store || ""), title: String(a.title || "").slice(0, 200), gog: String(a.gog || "") }),
+    engines: a => games.getEngines(String(a.store || ""), pct => tellPage("app:games-engine", { pct })),
+    install: a => games.install(a.key, { base: String(a.base || ""), auto: a.auto === true, shortcut: a.shortcut === true }),
+    play: a => games.play(a.key), pause: a => games.pause(a.key), resume: a => games.resume(a.key), cancel: a => games.cancel(a.key), "pause-all": a => games.pauseAll(a.on === true),
+    update: a => games.update(a.key), repair: a => games.repair(a.key), uninstall: a => games.uninstall(a.key), auto: a => games.setAuto(a.key, a.on === true), "take-over": a => games.takeOver(a.key, a.pick === true) };
+  ipcMain.handle("games:do", (e, op, a) => {
+    a = a && typeof a === "object" ? a : {};
+    return fromApp(e) && games && Object.hasOwn(doGame, op) && (a.key === undefined || /^(epic|gog):[\w.-]{1,120}$/.test(String(a.key))) ? doGame[op](a) : null;
+  });
   ipcMain.handle("autopilot:state", e => fromApp(e) && autopilot ? autopilot.state() : null);
   ipcMain.handle("autopilot:set", (e, store, on, agreed) => fromApp(e) && autopilot ? autopilot.set(String(store || ""), on === true, agreed === true) : null);
   ipcMain.handle("autopilot:run", async e => fromApp(e) && autopilot ? autopilot.run("manual") : null);
@@ -310,6 +323,27 @@ function nextLoot() {
 }
 function openFromPage(url) {
   if (lootHere() && STORE_PAGE.test(url)) openLoot(url); else openOutside(url);
+}
+
+/* Install and Play (games.js): Epic and GOG games downloaded and started by the app itself. */
+const gameToPlay = argv => (argv.find(a => /^--play=(epic|gog):[\w.-]{1,120}$/.test(a)) || "").slice(7);
+function makeGames() {
+  const dir = path.join(app.getPath("userData"), "games"), net = u => electron.net.fetch(u, { signal: AbortSignal.timeout(10 * 60000) });
+  games = createGames({ dir, home: app.getPath("home"), spawn, fetch: net, engines: createEngines({ dir: path.join(dir, "engines"), fetch: net }), locale: app.getLocale(),
+    signIn: (store, quiet) => storeCode({ BrowserWindow, partition: PARTITION, icon: path.join(bundled(), "icons", "icon-512.png"), store, quiet }),
+    library: async () => ((await stores.storage.local.get("library")).library) || {},
+    pickFolder: async () => { const r = await dialog.showOpenDialog(win, { title: "Where is the game?", properties: ["openDirectory"] }); return r.canceled ? "" : r.filePaths[0] || ""; },
+    shortcut: g => gameShortcut(g), push: s => tellPage("app:games", s), notify: (title, body) => notice(title, body, () => tellPage("app:open", { view: "library" })) });
+}
+/* A shortcut on the desktop that opens SpotLootWin and starts the game. */
+function gameShortcut(g) {
+  const name = g.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80), desk = app.getPath("desktop"), icon = path.join(bundled(), "icons", "icon-512.png");
+  if (WIN) shell.writeShortcutLink(path.join(desk, name + ".lnk"), "create", { target: process.execPath, args: "--play=" + g.key, description: "Play " + name, icon: process.execPath, iconIndex: 0 });
+  else if (!MAC) fs.writeFileSync(path.join(desk, name + ".desktop"), plat.entry({ exe: plat.linuxExe(), args: ["--play=" + g.key], icon, name }), { mode: 0o755 });
+}
+function playFromShortcut(argv) {
+  const key = gameToPlay(argv); if (!key || !games) return false;
+  games.play(key).then(r => { if (!r.ok) { show(); notice("The game did not start", r.msg); } }, () => {}); return true;
 }
 
 /* A hidden window in the signed-in store session, for autopilot. Drawn off screen (store pages built in the browser only
@@ -547,7 +581,7 @@ async function checkUpdates(asked) {
   if (asked && updState.state === "newest") notice("SpotLootWin is up to date", "You have the newest version, " + app.getVersion() + ".");
   return updState;
 }
-function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (autopilot) autopilot.stop(); if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
+function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (autopilot) autopilot.stop(); if (games) games.stop(); if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
 
 /* --smoke-test: start everything, load the page, check it, quit. Used by the release job on GitHub's Windows machines.
    It also checks the store checks: the page found them (the page's own "ext" record says inApp), and a hidden and an
@@ -568,7 +602,7 @@ async function smoke() {
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
-  app.on("second-instance", show);
+  app.on("second-instance", (e, argv) => { if (!playFromShortcut(argv)) show(); });
   app.setAppUserModelId("io.github.spotlootwin");   // needed for Windows notifications
   app.whenReady().then(async () => {
     try {
@@ -577,6 +611,10 @@ else {
       await startHelper();
       await startStores();
       startAccount();
+      // Ready before the window: the page asks for their state once, as soon as it loads.
+      saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
+        run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
+      makeGames();
       appIpc();
       await createWindow();
       shownAt = Date.now();
@@ -590,9 +628,8 @@ else {
       bg = background.createBackground({ app: login, packaged: app.isPackaged, file: path.join(app.getPath("userData"), "background.json") });
       if (!GAME_MODE) createTray();
       if (bg.firstTime && app.isPackaged && !GAME_MODE) notice(WIN ? "SpotLootWin starts with Windows" : "SpotLootWin starts when you sign in", "It waits in the tray and looks for free games in the background. To stop that, right-click its tray icon and untick " + (WIN ? "Start with Windows." : "Start when I sign in, under Settings."));
-      saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
-        run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
       saves.schedule();
+      games.start(); playFromShortcut(process.argv);
       await startAutopilot().catch(e => console.error("autopilot did not start: " + String(e && e.message || e)));
       trayMenu();
       // Sunday summary: looked for twice an hour, and two minutes after start for a PC that was off on Sunday.
@@ -611,7 +648,7 @@ else {
       if (stores) stores.stop(); stopHelper(); app.exit(1);
     }
   });
-  app.on("before-quit", () => { quitting = true; if (releases) releases.stop(); if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
+  app.on("before-quit", () => { quitting = true; if (releases) releases.stop(); if (autopilot) autopilot.stop(); if (saves) saves.stop(); if (games) games.stop(); if (viaChrome) viaChrome.stop(); if (stores) stores.stop(); stopHelper(); });
   app.on("activate", show);                          // a click on the Dock icon (Mac)
   app.on("window-all-closed", () => { /* stays in the tray */ });
 }

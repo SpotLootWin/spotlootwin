@@ -1,5 +1,5 @@
 /* SpotLootWin service worker: offline shell, fresh feed, and background alerts for new free games. */
-const SHELL = "fgr-shell-v102";
+const SHELL = "fgr-shell-v104";
 const DATA = "fgr-data";                                                           // last good lists: kept across app versions, so the first offline start after an update still has games
 const FILES = ["./", "index.html", "app.js", "manifest.webmanifest", "vendor/hls.light.min.js", "icons/icon-192.png", "icons/icon-512.png",
   ...["barlow-latin-400", "barlow-latin-500", "barlow-latin-600", "chakra-petch-latin-500", "chakra-petch-latin-600", "chakra-petch-latin-700", "jetbrains-mono-latin-500", "jetbrains-mono-latin-700"].map(f => "fonts/" + f + "-normal.woff2")];
