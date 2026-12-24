@@ -1,6 +1,6 @@
 # SpotLootWin: roadmap
 
-Updated 21 December 2026. Goal: one free, open-source home for PC games that spots every free game, loots it into your
+Updated 24 December 2026. Goal: one free, open-source home for PC games that spots every free game, loots it into your
 store accounts, and puts every game you own on one screen with a Play button. *Spot it, Loot it, Win it!*
 
 ## Ground rules
@@ -23,6 +23,7 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 | Store sign-in and libraries | Inside the app: a SpotLootWin window per store, libraries read in the background (Steam, GOG, Epic, itch.io, IndieGala, Stove and more) |
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
 | Autopilot | Epic and GOG, off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
+| Install and Play | Epic and GOG games download, update, repair and start from the app, without the stores' launchers. The downloaders ([Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl)) are fetched once, after you agree. On Linux games run through Proton ([umu](https://github.com/Open-Wine-Components/umu-launcher)). New: still to be proven on more PCs |
 | Chrome Connector | Same store checks for people using SpotLootWin in Chrome instead of the app |
 | Android app | In review: alerts and one-tap claiming on the phone, same account as the PC through your own Google Drive |
 
@@ -34,8 +35,7 @@ store accounts, and puts every game you own on one screen with a Play button. *S
    Amazon Prime codes (routed to Epic and GOG) and itch.io. One Epic checkout for several free games at once.
 3. **Phone alerts without the phone app.** The free-games job posts each new game to a public ntfy topic.
 4. **Save-game backup** with Ludusavi, shown on each game's page.
-5. **Install and Play** for Epic, GOG and Amazon games without their launchers (Legendary, gogdl, Nile), one short
-   install sheet.
+5. **Install and Play, wider**: Amazon games (Nile), a speed limit, cloud saves.
 6. **Android app** released, then the same account on the PC (already built, waiting on a Google Cloud project).
 7. **Lite mode and the Sunday digest**: a tray-only edition, and one weekly message (spotted, looted, missed, coming).
 
@@ -44,6 +44,8 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 - Clicking anything on Steam for you.
 - Any server or account of ours.
 - Paid keys, gambling-style "free" offers and casino apps in the free lists.
-- Downloading or updating games in the background on its own. Installs start only when you press Install.
-- A Windows service or anything that runs as administrator. SpotLootWin runs as you, in the tray.
+- Installing a game you did not ask for. A download starts only when you press Install; after that, a game updates by
+  itself only while its "Keep it up to date by itself" box is ticked.
+- A Windows service, or SpotLootWin running as administrator. It runs as you, in the tray. Only a game's own set-up
+  (Visual C++ and the like) asks Windows for permission, once, the first time you play it.
 - Unattended AI clicking or captcha solving.

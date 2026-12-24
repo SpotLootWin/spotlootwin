@@ -10,6 +10,7 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 
 - your choices in the app: games you marked, statuses, favourites, favourite genres, filters, look, price watches, stores you added, the 18+ PIN setting;
 - in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
+- in the SpotLootWin app, once you install a game with it: which games it installed and where, and the sign-in keys the two downloaders (Legendary for Epic, gogdl for GOG) got from the store. They are made with a one-time code from the store's own sign-in page, never with your password, and stay in the `games` folder inside the app's own folder;
 - if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC;
 - in the SpotLootWin app for Windows, only if you turn on "Remember store passwords" in its tray menu (it is off until you do): the game-store sign-ins (user name and password) you typed into a SpotLootWin sign-in window and chose to save, so the app can fill them in on that store's own sign-in page after a Windows Hello check (PIN, fingerprint or face). Each password is encrypted by Windows for your Windows account, kept in `sign-ins.json` in the app's folder, never sent anywhere, and only ever filled into its own store's page. Turning the setting off forgets them all.
 
@@ -23,6 +24,7 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 - **CheapShark**, for prices, when you open the Deals tab, compare a game or watch a price. The request says which game.
 - **Steam's public services**, for game facts and news.
 - **The place SpotLootWin is served from**, for the app itself and the list of free games.
+- **For games you install with the app**: Epic's and GOG's own download servers, with your sign-in; GitHub, once, for the downloaders; Legendary's own server (`api.legendary.gl`), which Legendary asks for its settings; and on Linux the open-source umu project, which is told the store's number for the game to find the right Proton fixes, and GitHub for Proton.
 - **Links you press** (store pages, YouTube, Reddit, upload pages) open those sites in a new tab.
 
 ## What SpotLootWin never does
