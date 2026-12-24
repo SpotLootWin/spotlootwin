@@ -199,7 +199,7 @@ chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("p
    Where and what: the app's address comes from handoff.json, which the app writes next to the page in its own folder
    (never from the page or the web); only the app's ports on this PC; only that store's own cookies; nothing else. */
 // The sites whose cookies make up each store's sign-in (only sites this Connector may read).
-const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com"], "PlayStation": ["playstation.com"],
+const HANDOFF_SITES = { "Steam": ["steampowered.com", "steamcommunity.com"], "PlayStation Plus": ["playstation.com", "sony.com"], "PlayStation": ["playstation.com", "sony.com"],
   "Xbox": ["xbox.com", "live.com"], "Microsoft Store": ["xbox.com", "live.com"], "Ubisoft": ["ubisoft.com"], "Amazon Prime": ["amazon.com"] };
 export const handoffSites = key => HANDOFF_SITES[key] || (byKey(key) ? byKey(key).domains : []);
 export async function handoffCookies(key) {
@@ -748,7 +748,10 @@ ensureAlarm("feed", 30);
 export const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 export async function selfUpdate() {
   try {
-    const m = await fetch((await appUrl()) + "extension/manifest.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null);
+    // The folder Chrome loaded the Connector from is updated in place by the app: its own manifest on disk shows a newer
+    // version before Chrome runs it. Otherwise ask the app page's copy.
+    const disk = await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const m = disk && newer(disk.version, chrome.runtime.getManifest().version) ? disk : await fetch((await appUrl()) + "extension/manifest.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null);
     // Reload once per version: if the folder Chrome loaded from is not the one the helper serves, reloading cannot bring the new version, and would loop
     if (m && /^\d+\.\d+\.\d+$/.test(String(m.version)) && newer(m.version, chrome.runtime.getManifest().version) && (await get("reloadedFor")) !== m.version) { await put("reloadedFor", m.version); chrome.runtime.reload(); return true; }
   } catch (e) {}

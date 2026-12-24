@@ -78,10 +78,15 @@ const post = (port, what, body, headers = {}) => new Promise((resolve, reject) =
 {
   // no Connector in Chrome: nothing is heard, so after a while the app's own windows open
   const r = setup(); const real = global.setTimeout;
-  global.setTimeout = (f, ms) => real(f, ms === 30000 ? 20 : ms);
+  global.setTimeout = (f, ms) => real(f, ms === 45000 ? 20 : ms);
   try { await r.cs.start(["GOG", "EA"]); await new Promise(res => real(res, 80)); } finally { global.setTimeout = real; }
   assert.deepEqual(r.fellBack, [], "no app windows by themselves"); assert.ok(r.told.some(e => e.step === "no-connector"));
   assert.deepEqual(r.cs.missed().sort(), ["EA", "GOG"]);
+  // the Connector added later: the next run hears it, and no store is sent to the app's window any more
+  await r.cs.start(["GOG"]);
+  const job = JSON.parse(fs.readFileSync(path.join(tmp, "handoff.json"), "utf8"));
+  await post(job.port, "hello", {}, { origin: "chrome-extension://abcdefghijklmnop", "x-slw-token": job.token });
+  assert.deepEqual(r.cs.missed(), [], "Chrome has the Connector now");
   r.cs.stop();
 }
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -207,6 +207,18 @@ async function startStores() {
   const hello = passwords.createHello((file, args, env) => new Promise(resolve =>
     execFile(file, args, { env, windowsHide: true, timeout: 120000 }, (err, out) => resolve(String(out || "")))));
   autofill = passwords.attachAutofill({ ipcMain, dialog, vault, isSignIn: wc => stores.isSignIn(wc), hello });
+  // The sign-in window's own offer ("Fill this in for me next time?"): the same question as the tray's switch, asked
+  // over that window, so turning it on needs no trip to the tray.
+  ipcMain.handle("signin:enable", async e => {
+    if (!WIN || !vault || !e || !e.sender || !stores.isSignIn(e.sender)) return false;
+    if (vault.isOn()) return true;
+    const parent = electron.BrowserWindow.fromWebContents(e.sender) || undefined;
+    const r = await dialog.showMessageBox(parent, { type: "question", title: "SpotLootWin", message: "Remember store passwords?",
+      detail: "SpotLootWin keeps the store sign-ins you type in its windows and fills them in next time, after a Windows Hello check (PIN, fingerprint or face).\n\nPasswords stay on this PC, encrypted by Windows for your Windows account. They are never sent anywhere. You can turn this off in the tray menu, which forgets them all.",
+      buttons: ["Turn on", "Not now"], defaultId: 0, cancelId: 1, noLink: true }).catch(() => ({ response: 1 }));
+    if (r.response !== 0) return false;
+    vault.setOn(true); trayMenu(); return true;
+  });
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
   ipcMain.handle("store-host:hello", e => ready && fromApp(e) ? { version: stores.chrome.runtime.getManifest().version } : null);

@@ -24,10 +24,10 @@
 // to the stores here, where Chrome fills in the saved passwords, and to hand each sign-in to the app on this PC.
 // The Connector reads what the app asked for from handoff.json itself; this page only starts it and shows progress.
 (function () {
-  const WANT = "0.9.14";
   const $ = id => document.getElementById(id);
   const newer = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-  let heard = false;
+  const LATEST = "0.9.15";
+  let heard = false, answered = false, old = false;
   const steps = (title, say, list) => {
     $("title").textContent = title; $("say").textContent = say;
     const ol = $("steps"); ol.textContent = ""; ol.hidden = !list.length;
@@ -51,10 +51,16 @@
     const d = e.data;
     if (d.kind === "hello" && !heard) {
       heard = true;
-      if (newer(WANT, d.version)) { needConnector(true); return; }
+      // An older Connector (0.9.11 and up) still signs in here: ask it, and only mention the update below. Stopping here
+      // left the app waiting for Chrome, and it then fell back to its own sign-in windows.
+      if (newer("0.9.11", d.version)) { needConnector(true); return; }
+      old = newer(LATEST, d.version);
       window.postMessage({ fgrApp: true, ask: "handoff" }, location.origin);
+      setTimeout(() => { if (!answered) needConnector(true); }, 15000);
     }
     if (d.kind === "handoff") {
+      answered = true;
+
       if (d.ok) {
         const names = a => (a || []).join(", "), opened = Number(d.opened) || 0, inChrome = d.inChrome || [], waiting = d.waiting || [];
         if (opened) steps("Sign in here, in Chrome", "Opened " + (opened === 1 ? "the sign-in page" : opened + " sign-in pages") + (waiting.length ? " for " + names(waiting) : "") + ". Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes." + (inChrome.length ? " Already signed in here, and handed over now: " + names(inChrome) + "." : ""), []);
@@ -62,7 +68,8 @@
         else if (d.opened === undefined) steps("Sign in here, in Chrome", "Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes. You can close this tab.", []);
         else steps("No sign-in page opened", "Chrome did not open a sign-in page" + (waiting.length ? " for " + names(waiting) : "") + ".", ["Press Sign in in SpotLootWin again.", "If this page comes back the same, open chrome://extensions, press the reload arrow on the SpotLootWin Connector, and try once more."]);
       }
-      else { $("title").textContent = "Nothing to sign in to"; $("say").textContent = "SpotLootWin is not waiting for a sign-in right now. Press Start in the app to begin."; }
+      if (d.ok && old) { const p = document.createElement("p"); p.className = "warn"; p.textContent = "When you have a moment: open chrome://extensions and press the round reload arrow on the SpotLootWin Connector, so Chrome runs its new version."; document.querySelector("main").append(p); }
+      else if (!d.ok) { $("title").textContent = "Nothing to sign in to"; $("say").textContent = "SpotLootWin is not waiting for a sign-in right now. Press Start in the app to begin."; }
     }
   });
   setTimeout(() => { if (!heard) needConnector(false); }, 3000);
