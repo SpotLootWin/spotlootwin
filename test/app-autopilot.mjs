@@ -250,4 +250,21 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   ap.stop();
 }
 
+// The hand-off after a stuck run: one Epic checkout for the Epic games with ids, then the other games' own pages.
+{
+  const ns = "a".repeat(32), id = n => String(n).repeat(32).slice(0, 32);
+  const items = [
+    { s: "Epic Games", r: "needs-you", u: "https://store.epicgames.com/p/one", epic: { ns, id: id(1) } },
+    { s: "Epic Games", r: "pressed", u: "https://store.epicgames.com/p/two", epic: { ns, id: id(2) } },
+    { s: "Epic Games", r: "needs-you", u: "https://store.epicgames.com/p/three" },
+    { s: "GOG", r: "failed", u: "https://www.gog.com/en/game/four" },
+    { s: "Epic Games", r: "looted", u: "https://store.epicgames.com/p/five", epic: { ns, id: id(5) } },
+    { s: "GOG", r: "signed-out", u: "https://www.gog.com/en/game/six" },
+  ];
+  assert.deepEqual(claimers.handOffUrls(items), [
+    "https://store.epicgames.com/purchase?offers=1-" + ns + "-" + id(1) + "&offers=1-" + ns + "-" + id(2) + "&showNavigation=true",
+    "https://store.epicgames.com/p/three", "https://www.gog.com/en/game/four"], "hand-off pages");
+  assert.deepEqual(claimers.handOffUrls([]), []); assert.deepEqual(claimers.handOffUrls(null), []);
+}
+
 console.log("autopilot: all checks passed");

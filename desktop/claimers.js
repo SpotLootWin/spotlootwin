@@ -143,6 +143,18 @@ function epicCheckoutUrl(items) {
   if (!offers.length) return "";
   return "https://store.epicgames.com/purchase?" + offers.map(x => "offers=1-" + x.epic.ns + "-" + x.epic.id).join("&") + "&showNavigation=true";
 }
+/* The hand-off: the pages to open for the games autopilot could not finish (a captcha, an age check, a checkout that did
+   not complete), so the person lands where only they can act. Every Epic game with offer ids shares one checkout, which
+   shows Epic's captcha once and one Place Order. The other games open on their own store page. A store that needs a
+   sign-in is not here: the sign-in comes first. */
+const HAND_OFF = ["needs-you", "failed", "pressed"];
+function handOffUrls(items) {
+  const left = (Array.isArray(items) ? items : []).filter(x => x && HAND_OFF.includes(x.r));
+  const epic = left.filter(x => x.s === "Epic Games" && x.epic), checkout = epicCheckoutUrl(epic), inCheckout = new Set(checkout ? epic.slice(0, 10) : []);
+  const urls = checkout ? [checkout] : [];
+  for (const x of left) if (!inCheckout.has(x) && typeof x.u === "string" && /^https:\/\//.test(x.u) && !urls.includes(x.u)) urls.push(x.u);
+  return urls;
+}
 async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
   const url = epicCheckoutUrl(items);
   if (!url) return { r: "needs-you", note: "No Epic offer ids" };
@@ -182,4 +194,4 @@ const RULES = {
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 
-module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK };
+module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK };

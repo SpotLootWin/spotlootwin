@@ -391,8 +391,11 @@ async function startAutopilot() {
       if (account) account.handOver(you.filter(x => x.r === "needs-you").map(x => ({ id: x.id, t: x.t, s: x.s, why: x.note || "" }))).catch(() => {});
       if (!electron.Notification || !electron.Notification.isSupported()) return;
       const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
-        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
-      n.on("click", () => { show(); tellPage("app:open", { view: "run" }); });
+        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? (lootHere() && claimers.handOffUrls(report.items).length ? "Click to finish: the store opens signed in, at the step only you can do." : "Open the loot report to finish them with one tap.") : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
+      // A click takes you straight to what only you can do: the checkout with the captcha, in the signed-in window.
+      // The loot report stays open behind it, and closing the window checks your library again.
+      const pages = lootHere() ? claimers.handOffUrls(report.items) : [];
+      n.on("click", () => { show(); tellPage("app:open", { view: "run" }); for (const u of pages) if (STORE_PAGE.test(u)) openLoot(u); });
       n.show();
     },
   });
