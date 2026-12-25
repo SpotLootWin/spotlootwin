@@ -18,10 +18,12 @@ import io.github.spotlootwin.core.alertTitle
 object Notify {
     private const val NEW = "new-games"
     private const val ENDING = "ending-soon"
+    private const val NEEDS = "needs-you"
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(NEW, "New free games", NotificationManager.IMPORTANCE_HIGH).apply { description = "A game just became free to keep" })
+        nm.createNotificationChannel(NotificationChannel(NEEDS, "Needs you", NotificationManager.IMPORTANCE_HIGH).apply { description = "A claim stopped at a captcha or a sign-in: one tap opens it here" })
         nm.createNotificationChannel(NotificationChannel(ENDING, "Ending soon", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "A free game you have not looted ends within a day" })
     }
 
@@ -35,6 +37,27 @@ object Notify {
         PendingIntent.getActivity(context, 0, context.packageManager.getLaunchIntentForPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
 
     fun newGames(context: Context, list: List<Offer>) = post(context, NEW, list) { "Free now: ${it.title}" }
+
+    /** Games another device could not finish (a captcha, a sign-in): one notification each, one tap opens it here. */
+    fun needsYou(context: Context, list: List<Triple<String, io.github.spotlootwin.core.Need, Offer?>>) {
+        if (list.isEmpty() || !allowed(context)) return
+        val nm = NotificationManagerCompat.from(context)
+        try {
+            for ((id, n, o) in list.take(5)) {
+                val code = (NEEDS + id).hashCode()
+                val open = PendingIntent.getActivity(context, code, if (o != null) StoreActivity.intent(context, o) else StoreActivity.forId(context, id, n.t, n.s), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                nm.notify(code, NotificationCompat.Builder(context, NEEDS)
+                    .setSmallIcon(R.drawable.ic_notify)
+                    .setColor(0xFF7FD8FF.toInt())
+                    .setContentTitle("${n.s.substringBefore(' ')} needs you for ${n.t}")
+                    .setContentText((n.why.ifBlank { "The claim stopped on the PC" }) + ". Tap to finish it here.")
+                    .setContentIntent(open)
+                    .addAction(0, "Finish it", open)
+                    .setAutoCancel(true)
+                    .build())
+            }
+        } catch (e: SecurityException) { }
+    }
     fun endingSoon(context: Context, list: List<Offer>) = post(context, ENDING, list) { "Last chance: ${it.title}" }
 
     private fun post(context: Context, channel: String, list: List<Offer>, title: (Offer) -> String) {
@@ -47,7 +70,7 @@ object Notify {
                     .setSmallIcon(R.drawable.ic_notify)
                     .setColor(0xFFFF7A1A.toInt())
                     .setContentTitle(title(o))
-                    .setContentText(alertBody(listOf(o)))
+                    .setContentText(alertBody(listOf(o)) + if (o.store == "Epic Games") ". One tap opens the checkout" else "")
                     .setContentIntent(lootIntent(context, o, code))
                     .addAction(0, "Loot it", lootIntent(context, o, code + 1))
                     .setAutoCancel(true)

@@ -31,6 +31,12 @@ object Radar {
             val soon = endingSoon(list, now, claimed, local.reminded)
             Notify.endingSoon(context, soon)
             local.reminded = (local.reminded + soon.map { it.id }).intersect(list.map { it.id }.toSet())
+            // Handed over by the PC (a captcha, a sign-in): tell once per hand-over.
+            val open = local.account().openNeeds()
+            val fresh = open.filter { (id, n) -> "$id@${n.u}" !in local.needsTold }
+            val byId = feed.offers.associateBy { it.id }
+            Notify.needsYou(context, fresh.map { (id, n) -> Triple(id, n, byId[id]) })
+            local.needsTold = (local.needsTold + fresh.map { (id, n) -> "$id@${n.u}" }).filter { k -> open.any { (id, n) -> k == "$id@${n.u}" } }.toSet()
         }
         return problem
     }

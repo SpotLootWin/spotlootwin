@@ -23,13 +23,13 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 
 /* ---------- the file and its merge (same rules as android/core/Account.kt) ---------- */
 
-const empty = () => ({ v: 1, kind: KIND, claimed: {}, off: {}, devices: {} });
+const empty = () => ({ v: 1, kind: KIND, claimed: {}, off: {}, devices: {}, needs: {} });
 
 function readAccount(text) {
   const f = JSON.parse(text);
   if (!f || f.kind !== KIND) throw new Error("not a SpotLootWin account file");
   if (f.v !== 1) throw new Error("account file version " + f.v + " is newer than this app");
-  return { v: 1, kind: KIND, claimed: obj(f.claimed), off: obj(f.off), devices: obj(f.devices) };
+  return { v: 1, kind: KIND, claimed: obj(f.claimed), off: obj(f.off), devices: obj(f.devices), needs: obj(f.needs) };
 }
 const obj = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 const sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
@@ -49,6 +49,8 @@ function merge(a, b) {
     claimed: pick(a.claimed, b.claimed, newer),
     off: pick(a.off, b.off, (x, y) => x.u !== y.u ? (x.u > y.u ? x : y) : { v: !!(x.v && y.v), u: x.u }),
     devices: pick(a.devices, b.devices, (x, y) => x.seen >= y.seen ? x : y),
+    // Games one device could not finish (a captcha, a sign-in), for whichever device the user is at; newest wins.
+    needs: pick(obj(a.needs), obj(b.needs), (x, y) => x.u !== y.u ? (x.u > y.u ? x : y) : (x.done ? x : y)),
   };
 }
 
@@ -63,7 +65,7 @@ const liveIds = f => Object.keys(f.claimed).filter(k => !f.claimed[k].gone);
  * page: { claimed: {id: {t,s,p,c,at}}, off: {store: true}, owned: [ids the stores confirmed] }
  */
 function fromPage(acct, page, base, now, device) {
-  const out = { ...acct, claimed: { ...acct.claimed }, off: { ...acct.off } };
+  const out = { ...acct, claimed: { ...acct.claimed }, off: { ...acct.off }, needs: { ...obj(acct.needs) } };
   const was = new Set(base.claimed || []), mine = obj(page.claimed);
   for (const [id, m] of Object.entries(mine)) {
     const cur = out.claimed[id];
@@ -72,6 +74,7 @@ function fromPage(acct, page, base, now, device) {
     out.claimed[id] = { t: String(m.t || id), s: String(m.s || ""), p: Number(m.p) || 0, c: String(m.c || "€"), at: Number(m.at) || now, u: now, by: device };
   }
   for (const id of was) if (!(id in mine) && out.claimed[id] && !out.claimed[id].gone) out.claimed[id] = { ...out.claimed[id], gone: true, u: now, by: device };
+  for (const id of Object.keys(mine)) { const n = out.needs[id]; if (n && !n.done) out.needs[id] = { ...n, done: true, u: now, by: device }; }
   for (const id of page.owned || []) { const c = out.claimed[id]; if (c && !c.gone && !c.confirmed) out.claimed[id] = { ...c, confirmed: true, u: now, by: device }; }
   const baseOff = obj(base.off), pageOff = obj(page.off);
   for (const s of new Set([...Object.keys(baseOff), ...Object.keys(pageOff)])) {
@@ -218,6 +221,26 @@ function createAccount({ dir, client, open, fetch = globalThis.fetch, protect = 
     return { state: state(), ...view };
   }
 
+  /* Hand games to the phone: autopilot stopped at something only a person can do. Sent with the next sync, at once
+     when signed in. items: [{ id, t, s, why }] */
+  function handOver(items) {
+    const t = now(); let changed = false;
+    const needs = { ...obj(st.account.needs) };
+    for (const x of Array.isArray(items) ? items.slice(0, 30) : []) {
+      if (!x || typeof x.id !== "string" || (st.account.claimed[x.id] && !st.account.claimed[x.id].gone)) continue;
+      const n = needs[x.id];
+      if (n && !n.done && n.why === String(x.why || "")) continue;
+      needs[x.id] = { t: String(x.t || x.id).slice(0, 200), s: String(x.s || "").slice(0, 60), why: String(x.why || "").slice(0, 120), u: t, by: st.device };
+      changed = true;
+    }
+    // Forget finished hand-overs after a month, so the file stays small.
+    for (const [k, n] of Object.entries(needs)) if (n.done && t - n.u > 30 * 864e5) { delete needs[k]; changed = true; }
+    if (!changed) return Promise.resolve({ state: state() });
+    st.account = { ...st.account, needs };
+    save();
+    return ask({ op: "sync" });
+  }
+
   async function ask(m) {
     const op = m && m.op;
     const run = async () => {
@@ -239,7 +262,7 @@ function createAccount({ dir, client, open, fetch = globalThis.fetch, protect = 
     const p = busy.then(run, run); busy = p.catch(() => {}); return p;
   }
 
-  return { ask, state, _st: () => st };
+  return { ask, handOver, state, _st: () => st };
 }
 
 module.exports = { createAccount, merge, readAccount, fromPage, toPage, signIn, driveFolder, syncWith, empty, FILE_NAME };

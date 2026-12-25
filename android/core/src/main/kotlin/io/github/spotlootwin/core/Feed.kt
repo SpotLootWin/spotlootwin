@@ -28,6 +28,9 @@ data class Offer(
     val trust: String,
     val trial: Boolean,
     val genres: List<String>,
+    /** Epic's namespace and offer id, when the feed has them: enough for a direct checkout. */
+    val epicNs: String? = null,
+    val epicId: String? = null,
 ) {
     fun msLeft(now: Instant): Long = to?.let { it.toEpochMilli() - now.toEpochMilli() } ?: Long.MAX_VALUE
     fun isLive(now: Instant): Boolean = msLeft(now) > 0 && (from == null || !from.isAfter(now))
@@ -36,6 +39,7 @@ data class Offer(
 data class Feed(val updatedAt: Instant?, val offers: List<Offer>)
 
 private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+private val HEX32 = Regex("^[0-9a-fA-F]{32}$")
 private val SAFE_URL = Regex("^https://[^\\s]+$", RegexOption.IGNORE_CASE)
 
 private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -66,6 +70,8 @@ fun parseFeed(text: String): Feed {
             trust = o.str("trust") ?: "official",
             trial = o.str("duration") == "trial",
             genres = (o["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+            epicNs = (o["epic"] as? JsonObject)?.str("ns")?.takeIf { HEX32.matches(it) },
+            epicId = (o["epic"] as? JsonObject)?.str("id")?.takeIf { HEX32.matches(it) },
         )
     }
     return Feed(time(status?.str("updatedAt")), offers)
