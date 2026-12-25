@@ -391,15 +391,34 @@ async function startAutopilot() {
       if (account) account.handOver(you.filter(x => x.r === "needs-you").map(x => ({ id: x.id, t: x.t, s: x.s, why: x.note || "" }))).catch(() => {});
       if (!electron.Notification || !electron.Notification.isSupported()) return;
       const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
-        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? (lootHere() && claimers.handOffUrls(report.items).length ? "Click to finish: the store opens signed in, at the step only you can do." : "Open the loot report to finish them with one tap.") : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
+        body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? (lootHere() && claimers.handOffUrls(report.items).length ? "Click to finish: the store opens signed in, at the step only you can do." : you.some(x => x.r === "signed-out") ? "Click to sign in again, then the next run loots it." : "Open the loot report to finish them with one tap.") : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });
       // A click takes you straight to what only you can do: the checkout with the captcha, in the signed-in window.
       // The loot report stays open behind it, and closing the window checks your library again.
       const pages = lootHere() ? claimers.handOffUrls(report.items) : [];
-      n.on("click", () => { show(); tellPage("app:open", { view: "run" }); for (const u of pages) if (STORE_PAGE.test(u)) openLoot(u); });
+      // A store that signed you out: the click starts its sign-in (through Chrome first, as Start does), so the next run
+      // can loot there again.
+      const signIn = [...new Set(report.items.filter(x => x.r === "signed-out").map(x => x.s))];
+      n.on("click", () => { show(); tellPage("app:open", { view: "run" }); for (const u of pages) if (STORE_PAGE.test(u)) openLoot(u);
+        if (signIn.length && stores) connectStores({ fgr: "connect", keys: signIn }).then(() => watchSignIn(signIn)).catch(() => {}); });
       n.show();
     },
   });
   autopilot.schedule();
+}
+
+/* After a sign-in started from a notification: look every 30 seconds, for up to 15 minutes, and as soon as a store
+   is signed in, autopilot loots what it could not before. */
+function watchSignIn(keys) {
+  let left = [...keys], tries = 0;
+  const t = setInterval(async () => {
+    tries++;
+    try {
+      const status = ((await stores.ask({ fgr: "status" })) || {}).status || {};
+      for (const k of left.filter(k => status[k] && status[k].state === "in")) { left = left.filter(x => x !== k); if (autopilot) autopilot.signedIn(k).catch(() => {}); }
+    } catch (e) {}
+    if (!left.length || tries >= 30) clearInterval(t);
+  }, 30000);
+  if (t.unref) t.unref();
 }
 
 /* One look for every message the app shows on its own: a Windows notification with the sharp 512 px icon

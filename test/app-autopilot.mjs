@@ -267,4 +267,16 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   assert.deepEqual(claimers.handOffUrls([]), []); assert.deepEqual(claimers.handOffUrls(null), []);
 }
 
+// Signed out: the games wait until the store is signed in again, then go straight away, not hours later.
+{
+  let out = true;
+  const { ap, calls, tick } = rig({ GOG: async () => out ? { r: "signed-out" } : { r: "pressed" } });
+  ap.set("GOG", true, true);
+  await ap.run("spotted"); assert.equal(calls.length, 1);
+  tick(60000); await ap.run("spotted"); assert.equal(calls.length, 1, "a signed-out game waits");
+  out = false; tick(60000); await ap.signedIn("GOG"); assert.equal(calls.length, 2, "signed in again: tried at once");
+  assert.equal(await ap.signedIn("Epic Games"), null, "a store with autopilot off is left alone");
+  ap.stop();
+}
+
 console.log("autopilot: all checks passed");

@@ -19,14 +19,16 @@ const RETRY_AFTER = { pressed: 20 * 36e5, failed: 6 * 36e5, "needs-you": 20 * 36
 const DONE = new Set(["looted", "already"]);
 
 /* A free game this PC can loot on its own: the same rule as the claim run (extension/claims.js), applied by the caller. */
-function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
+function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {} }) {
   const out = [];
   for (const o of Array.isArray(offers) ? offers : []) {
     if (!o || !on[o.store] || !CLAIMERS[o.store] || NEVER.includes(o.store)) continue;
     if (!claimable(o, now)) continue;
     if (ownedIn(library, o)) continue;
     const t = tried[String(o.id)];
-    if (t && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < RETRY_AFTER[t.r]))) continue;
+    // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
+    const back = t && t.r === "signed-out" && (signedInAt[o.store] || 0) > t.at;
+    if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < RETRY_AFTER[t.r]))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
   }
@@ -48,7 +50,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn }) {
  */
 function createAutopilot(o) {
   const now = o.now || Date.now;
-  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDailyAt: 0, pauseUntil: 0 };
+  let data = { on: {}, agreed: {}, tried: {}, runs: [], lastDailyAt: 0, pauseUntil: 0, signedInAt: {} };
   try { data = { ...data, ...JSON.parse(fs.readFileSync(o.file, "utf8")) }; } catch (e) { if (fs.existsSync(o.file)) try { fs.copyFileSync(o.file, o.file + ".bad"); } catch (x) {} }
   for (const s of NEVER) delete data.on[s];
   // Older settings kept the day as text: take the moment from the reports, or start counting from now.
@@ -80,7 +82,7 @@ function createAutopilot(o) {
   async function runOnce(why) {
     const started = now();
     const [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn });
+    const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
     const items = [];
     const byStore = {};
     for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
@@ -165,7 +167,13 @@ function createAutopilot(o) {
 
   function stop() { stopped = true; clearTimeout(timer); save(); }
 
-  return { state, set, run, schedule, stop, pauseFor, _data: () => data };
+  /* The store is signed in again: the games it signed you out of are looted now, not hours later. */
+  function signedIn(store) {
+    if (typeof store !== "string" || !data.on[store]) return Promise.resolve(null);
+    data.signedInAt = { ...(data.signedInAt || {}), [store]: now() }; save();
+    return run("spotted");
+  }
+  return { state, set, run, schedule, stop, pauseFor, signedIn, _data: () => data };
 }
 
 module.exports = { createAutopilot, plan, RETRY_AFTER };
