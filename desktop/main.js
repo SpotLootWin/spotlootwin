@@ -47,6 +47,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
+let account = null;                                  // the shared account file (account-sync.js)
 let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, autofill = null, vault = null, viaChrome = null, releases = null, menuEntry = "", games = null;
 
 const bundled = () => app.isPackaged ? path.join(process.resourcesPath, "app-files") : path.join(__dirname, "app-files");
@@ -174,7 +175,7 @@ function startAccount() {
   let client = null;
   try { client = JSON.parse(fs.readFileSync(path.join(__dirname, "google-oauth.json"), "utf8")); } catch (e) { /* not set up */ }
   const { safeStorage } = electron, enc = safeStorage.isEncryptionAvailable();
-  const account = createAccount({
+  account = createAccount({
     dir: app.getPath("userData"), client, deviceName: os.hostname() || "PC",
     open: url => shell.openExternal(url),
     protect: s => enc ? safeStorage.encryptString(s).toString("base64") : s,
@@ -385,6 +386,9 @@ async function startAutopilot() {
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {
       const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");
+      // Hand what needs a person to the phone too (through the shared account file, once Google sign-in is set up):
+      // it can open the same checkout, already signed in, and the person answers the store's check there.
+      if (account) account.handOver(you.filter(x => x.r === "needs-you").map(x => ({ id: x.id, t: x.t, s: x.s, why: x.note || "" }))).catch(() => {});
       if (!electron.Notification || !electron.Notification.isSupported()) return;
       const n = new electron.Notification({ title: got.length ? "Looted: " + got.map(x => x.t).slice(0, 2).join(", ") + (got.length > 2 ? " and " + (got.length - 2) + " more" : "") : you.length + (you.length === 1 ? " free game needs you" : " free games need you"),
         body: (got.length && you.length ? you.length + " more need you. " : "") + (you.length ? "Open the loot report to finish them with one tap." : "Confirmed in your store accounts."), icon: path.join(bundled(), "icons", "icon-512.png") });

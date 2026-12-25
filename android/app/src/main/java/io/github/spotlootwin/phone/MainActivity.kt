@@ -160,6 +160,22 @@ private fun FreeNow(local: Local, reload: () -> Unit) {
                 Button(onClick = { local.storesPicked = true; reload() }, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Color.Black)) { Text("Done") }
             }
         }
+        val needs = account.openNeeds().entries.toList()
+        if (needs.isNotEmpty()) item {
+            Card {
+                Text(if (needs.size == 1) "1 game needs you" else "${needs.size} games need you", color = Slw.spot, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                Text("The PC stopped at a check only a person can answer. One tap opens it here, already signed in.", color = Slw.dim, fontSize = 13.sp)
+                for ((id, n) in needs.take(5)) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(n.t, color = Slw.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(n.s + (if (n.why.isNotBlank()) " · " + n.why else ""), color = Slw.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    val o = feed.offers.firstOrNull { it.id == id }
+                    Button(onClick = { ctx.startActivity(if (o != null) StoreActivity.intent(ctx, o) else StoreActivity.forId(ctx, id, n.t, n.s)) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Color.Black)) { Text("Finish it", fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
         item {
             Card {
                 if (todo.isEmpty()) {
@@ -174,7 +190,7 @@ private fun FreeNow(local: Local, reload: () -> Unit) {
                         onClick = { ctx.startActivity(StoreActivity.run(ctx, todo)) }, modifier = Modifier.fillMaxWidth().height(52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black), shape = RoundedCornerShape(12.dp),
                     ) { Text(if (todo.size == 1) "Loot it" else "Loot them all", fontWeight = FontWeight.Black, fontSize = 17.sp) }
-                    Text("Opens each store page in turn. You press the store's button, then \"I got it\".", color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Opens each store page in turn, all Epic games in one checkout. You press the store's button; SpotLootWin sees when the store took it.", color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }

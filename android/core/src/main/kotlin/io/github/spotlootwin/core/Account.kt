@@ -23,6 +23,8 @@ data class AccountFile(
     /** Stores switched off, by store name, the PC's marks.off. */
     val off: Map<String, Switch> = emptyMap(),
     val devices: Map<String, Device> = emptyMap(),
+    /** Games a device could not finish on its own (a captcha, a sign-in), handed to whichever device the user is at. */
+    val needs: Map<String, Need> = emptyMap(),
 ) {
     /** Offer ids the user looted (or marked as looted) and has not taken back. */
     fun claimedIds(): Set<String> = claimed.filterValues { !it.gone }.keys
@@ -33,6 +35,10 @@ data class AccountFile(
         claimed[id]?.let { copy(claimed = claimed + (id to it.copy(gone = true, u = now, by = device))) } ?: this
     fun withStore(store: String, isOff: Boolean, now: Long): AccountFile = copy(off = off + (store to Switch(isOff, now)))
     fun seenBy(id: String, device: Device): AccountFile = copy(devices = devices + (id to device))
+
+    /** Handed over and not finished yet: not done, and not looted since. */
+    fun openNeeds(): Map<String, Need> = needs.filter { (id, n) -> !n.done && (claimed[id]?.gone != false) }
+    fun withNeedDone(id: String, now: Long): AccountFile = needs[id]?.let { copy(needs = needs + (id to it.copy(done = true, u = now))) } ?: this
 
     companion object { const val KIND = "spotlootwin-account" }
 }
@@ -55,6 +61,10 @@ data class Claim(
     /** Taken back (unmarked). Kept so the removal reaches the other devices. */
     val gone: Boolean = false,
 )
+
+/** One game handed over: what it is, why (shown to the user), and when; done once someone finished it. */
+@Serializable
+data class Need(val t: String, val s: String, val why: String = "", val u: Long, val by: String = "", val done: Boolean = false)
 
 @Serializable
 data class Switch(val v: Boolean, val u: Long)
@@ -81,6 +91,10 @@ fun merge(a: AccountFile, b: AccountFile): AccountFile = AccountFile(
     devices = (a.devices.keys + b.devices.keys).associateWith { k ->
         val x = a.devices[k]; val y = b.devices[k]
         if (x == null) y!! else if (y == null) x else if (x.seen >= y.seen) x else y
+    }.toSortedMap(),
+    needs = (a.needs.keys + b.needs.keys).associateWith { k ->
+        val x = a.needs[k]; val y = b.needs[k]
+        if (x == null) y!! else if (y == null) x else if (x.u != y.u) (if (x.u > y.u) x else y) else if (x.done) x else y
     }.toSortedMap(),
 )
 

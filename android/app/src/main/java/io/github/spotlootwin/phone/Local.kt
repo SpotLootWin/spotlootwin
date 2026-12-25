@@ -56,6 +56,11 @@ class Local(context: Context) {
         get() = sp.getStringSet("reminded", emptySet())!!.toSet()
         set(v) = sp.edit().putStringSet("reminded", v).apply()
 
+    /** Hand-overs from the PC already told, as "id@time". */
+    var needsTold: Set<String>
+        get() = sp.getStringSet("needsTold", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("needsTold", v).apply()
+
     var includePc: Boolean
         get() = sp.getBoolean("pc", true)
         set(v) = sp.edit().putBoolean("pc", v).apply()

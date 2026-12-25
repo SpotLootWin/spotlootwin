@@ -117,4 +117,30 @@ function fakeGoogle() {
   assert.equal(c.state.on, false); assert.match(c.state.problem, /cancelled/);
 }
 
+// Hand-overs: the PC's autopilot stopped at a captcha; the phone finishes it and the hand-over closes.
+{
+  const g = fakeGoogle(), dir = fs.mkdtempSync(path.join(os.tmpdir(), "slw-acct-"));
+  const open = async url => { const u = new URL(url); await fetch(u.searchParams.get("redirect_uri") + "/?state=" + u.searchParams.get("state") + "&code=the-code"); };
+  const acc = A.createAccount({ dir, client: { client_id: "cid" }, open, fetch: g.fetch });
+  await acc.ask({ op: "signin", page: { claimed: {}, off: {} } });
+  await acc.handOver([{ id: "sea", t: "Sea of Stars", s: "Epic Games", why: "Epic shows a captcha" }, { id: 5 }]);
+  let f = A.readAccount(g.file);
+  assert.deepEqual(Object.keys(f.needs), ["sea"]);
+  assert.equal(f.needs.sea.why, "Epic shows a captcha");
+  const v = g.version;
+  await acc.handOver([{ id: "sea", t: "Sea of Stars", s: "Epic Games", why: "Epic shows a captcha" }]);
+  assert.equal(g.version, v, "the same hand-over twice writes nothing");
+  // the phone (Kotlin writes the same fields) finishes it: looted and the hand-over done
+  f.claimed.sea = claim("Sea of Stars", 500); f.needs.sea = { ...f.needs.sea, done: true, u: f.needs.sea.u + 1 }; g.file = JSON.stringify(f); g.version++;
+  const r = await acc.ask({ op: "sync", page: { claimed: {}, off: {} } });
+  assert.ok(r.claimed.sea, "looted on the phone, so looted on the PC");
+  assert.equal(acc._st().account.needs.sea.done, true);
+  // a game already looted is not handed over
+  const before = g.version; await acc.handOver([{ id: "sea", t: "Sea of Stars", s: "Epic Games", why: "again" }]);
+  assert.equal(g.version, before);
+  // looted on the PC page closes an open hand-over
+  const m = A.fromPage({ ...A.empty(), needs: { x: { t: "X", s: "Epic Games", why: "captcha", u: 1 } } }, { claimed: { x: { t: "X", s: "Epic Games", at: 2 } } }, { claimed: [], off: {} }, 9, "pc");
+  assert.equal(m.needs.x.done, true);
+}
+
 console.log("account sync: all checks passed");

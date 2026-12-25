@@ -70,6 +70,19 @@ you. PC games looted on the phone land in the store account and are ready on the
 Store app. Google refuses its own sign-in inside app browsers, so "Browser" opens the same page in the phone's
 browser.
 
+## When a store asks "are you a person?"
+
+SpotLootWin never answers a captcha or presses a store's button for you, but it makes the part that is yours one tap:
+
+- **Epic opens at the checkout.** "Loot it" on an Epic game goes straight to Epic's checkout, and a loot run puts
+  all of Epic's free games in one checkout (one order, at most one check).
+- **The app reads the page.** When the store shows a check, a bar says what to do ("answer its check, then press
+  Place order"). When the store says it took the order, the game is marked Looted by itself and the run goes on.
+- **The PC hands games over.** When the PC's autopilot stops at a captcha, it writes the game to the shared account
+  file (`needs`). The phone shows "Epic needs you for …" with one tap to finish it, already signed in. That needs
+  the Google sign-in on both. Without it, the phone still alerts you to every new Epic game with a one-tap checkout.
+- `needs` entries: `{ "t", "s", "why", "u", "by", "done" }`, newest `u` wins; looting the game on any device closes it.
+
 ## Building
 
 - Shared core, anywhere with a JDK: `cd android && ./gradlew -PcoreOnly :core:test`

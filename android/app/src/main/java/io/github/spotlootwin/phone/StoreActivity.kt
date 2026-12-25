@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
@@ -26,6 +28,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -38,39 +41,41 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.spotlootwin.core.Claim
 import io.github.spotlootwin.core.Offer
+import io.github.spotlootwin.core.PageSays
+import io.github.spotlootwin.core.RunStop
+import io.github.spotlootwin.core.planRun
+import io.github.spotlootwin.core.readPage
+import org.json.JSONObject
 
 /**
  * The store's own page inside SpotLootWin, signed in with the store sign-ins kept in the app's own browser storage.
- * The user presses the store's own button; nothing is pressed for them. "I got it" records the game as marked by the
- * user (not confirmed by the store) in the shared account file.
+ * The person presses the store's own button, and answers the store's captcha if it shows one; the app never presses
+ * or answers anything. For Epic it opens the checkout itself, and all of a run's Epic games share one checkout.
  *
- * A loot run is the same screen with a queue: "I got it" or "Skip" goes straight on to the next game, so a whole
- * week of free games is a few taps. Leaving a page without an answer asks "Did you get it?" once.
+ * The app reads the page every second or two: when the store shows a check, a bar says "Solve Epic's check, then
+ * press Place order"; when the store says it took the order, the games are marked Looted by themselves and the run
+ * goes on. "I got it" and "Skip" stay for everything else, and leaving a page without an answer asks once.
  *
  * Google refuses its sign-in inside app browsers, so "Browser" opens the same page in the phone's browser.
  */
 class StoreActivity : ComponentActivity() {
     private var web: WebView? = null
-    private lateinit var queue: List<Item>
+    private lateinit var stops: List<RunStop>
     private val pos = mutableIntStateOf(0)
     private val asking = mutableStateOf(false)
+    private val says = mutableStateOf(PageSays.NOTHING)
     private var looted = 0
-
-    /** One game of the run: from the saved list, or from the notification's own extras. */
-    data class Item(val id: String, val url: String, val title: String, val store: String, val price: Double, val cur: String)
+    private val tick = Handler(Looper.getMainLooper())
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val feed = Local(this).feed()?.offers.orEmpty().associateBy { it.id }
-        val ids = intent.getStringArrayListExtra("ids").orEmpty()
-        queue = if (ids.isNotEmpty()) ids.mapNotNull { feed[it]?.let(::item) }
-        else listOfNotNull(intent.getStringExtra("id")?.let { id ->
-            val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return@let null
-            Item(id, url, intent.getStringExtra("title") ?: "", intent.getStringExtra("store") ?: "", intent.getDoubleExtra("price", 0.0), intent.getStringExtra("cur") ?: "€")
-        })
-        if (queue.isEmpty()) return finish()
-        if (savedInstanceState != null) pos.intValue = savedInstanceState.getInt("pos").coerceIn(0, queue.lastIndex)
+        val ids = intent.getStringArrayListExtra("ids").orEmpty().ifEmpty { listOfNotNull(intent.getStringExtra("id")) }
+        val games = ids.mapNotNull { feed[it] ?: fromExtras(it) }
+        stops = planRun(games)
+        if (stops.isEmpty()) return finish()
+        if (savedInstanceState != null) pos.intValue = savedInstanceState.getInt("pos").coerceIn(0, stops.lastIndex)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web?.canGoBack() == true) web?.goBack() else asking.value = true }
         })
@@ -78,44 +83,74 @@ class StoreActivity : ComponentActivity() {
         setContent {
             SlwTheme {
                 val i = pos.intValue
-                val g = queue[i]
+                val g = stops[i]
                 Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text((if (queue.size > 1) "${i + 1} of ${queue.size} · " else "") + g.title, color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text((if (stops.size > 1) "${i + 1} of ${stops.size} · " else "") + g.title, color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${g.store} · press the store's own button", color = Slw.dim, fontSize = 12.sp)
                         }
                         TextButton(onClick = { openOutside(web?.url ?: g.url) }) { Text("Browser", color = Slw.spot) }
-                        if (queue.size > 1) TextButton(onClick = { next() }) { Text("Skip", color = Slw.dim) }
+                        if (stops.size > 1) TextButton(onClick = { next() }) { Text("Skip", color = Slw.dim) }
                         Button(onClick = { gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("I got it", fontWeight = FontWeight.Bold) }
                     }
+                    if (says.value == PageSays.CAPTCHA) Text(
+                        "${g.store.substringBefore(' ')} wants to check you are a person. Answer its check, then press " + (if (g.store == "Epic Games") "Place order." else "the store's button."),
+                        color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().background(Slw.spot).padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                     StorePage(g.url)
                 }
                 if (asking.value) AlertDialog(
                     onDismissRequest = { asking.value = false },
-                    title = { Text("Did you get ${g.title}?") },
+                    title = { Text("Did you get ${if (g.games.size == 1) g.games[0].title else "them"}?") },
                     text = { Text("Say so and it moves to Looted. The store's own page decides; SpotLootWin never presses its buttons.") },
                     confirmButton = { Button(onClick = { asking.value = false; gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("Got it") } },
                     dismissButton = { TextButton(onClick = { asking.value = false; next() }) { Text("Not yet") } },
                 )
             }
         }
+        tick.post(watch)
     }
 
-    private fun item(o: Offer) = Item(o.id, o.url, o.title, o.store, o.price ?: 0.0, o.cur ?: "€")
+    /** A game from a notification whose offer is not in the saved list (yet): the notification carries enough. */
+    private fun fromExtras(id: String): Offer? {
+        if (intent.getStringExtra("id") != id) return null
+        val url = intent.getStringExtra("url")?.takeIf { it.startsWith("https://") } ?: return null
+        return Offer(id, intent.getStringExtra("title") ?: "", intent.getStringExtra("store") ?: "", "PC", "game", url, null, null,
+            intent.getDoubleExtra("price", 0.0), intent.getStringExtra("cur") ?: "€", null, null, "official", false, emptyList())
+    }
 
     /** Android games: the Play Store app does it better than a page. Opens it and moves on. */
     private fun skipOutside(): Boolean {
-        while (Uri.parse(queue[pos.intValue].url).host == "play.google.com") {
-            openOutside(queue[pos.intValue].url)
-            if (pos.intValue == queue.lastIndex) { finish(); return true }
+        while (Uri.parse(stops[pos.intValue].url).host == "play.google.com") {
+            openOutside(stops[pos.intValue].url)
+            if (pos.intValue == stops.lastIndex) { finish(); return true }
             pos.intValue++
         }
-        return false   // the page follows pos by itself
+        return false
+    }
+
+    /** Reads the store's page now and then: a check to answer, or the store saying it took the order. */
+    private val watch: Runnable = object : Runnable {
+        override fun run() {
+            val w = web
+            val stop = stops.getOrNull(pos.intValue)
+            if (w != null && stop != null) w.evaluateJavascript(PAGE_JS) { raw ->
+                val j = runCatching { JSONObject(JSONObject("{\"v\":$raw}").getString("v")) }.getOrNull() ?: return@evaluateJavascript
+                val now = readPage(stop.store, j.optString("t"), j.optBoolean("c"))
+                if (now == PageSays.TOOK_IT && says.value != PageSays.TOOK_IT && stops.getOrNull(pos.intValue) === stop) {
+                    says.value = PageSays.TOOK_IT
+                    Toast.makeText(this@StoreActivity, "${stop.store} took it. Looted", Toast.LENGTH_SHORT).show()
+                    tick.postDelayed({ if (stops.getOrNull(pos.intValue) === stop) gotIt(stop) }, 1500)
+                } else if (now != PageSays.TOOK_IT) says.value = now
+            }
+            tick.postDelayed(this, 1500)
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    @androidx.compose.runtime.Composable
+    @Composable
     private fun StorePage(url: String) {
         AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
             WebView(ctx).apply {
@@ -138,19 +173,22 @@ class StoreActivity : ComponentActivity() {
         }, update = { v -> if (v.tag != url) { if (v.tag != null) { v.clearHistory(); v.loadUrl(url) }; v.tag = url } })
     }
 
-    private fun gotIt(it: Item) {
+    private fun gotIt(stop: RunStop) {
         val local = Local(this)
         val now = System.currentTimeMillis()
-        local.update { a -> a.withClaim(it.id, Claim(t = it.title, s = it.store, p = it.price, c = it.cur, at = now, u = now, by = local.deviceId)) }
+        local.update { a ->
+            stop.games.fold(a) { acc, o -> acc.withClaim(o.id, Claim(t = o.title, s = o.store, p = o.price ?: 0.0, c = o.cur ?: "€", at = now, u = now, by = local.deviceId)).withNeedDone(o.id, now) }
+        }
         if (local.syncOn) CheckWorker.syncSoon(this)
-        looted++
+        looted += stop.games.size
         next()
     }
 
     private fun next() {
-        if (pos.intValue >= queue.lastIndex) {
+        says.value = PageSays.NOTHING
+        if (pos.intValue >= stops.lastIndex) {
             Toast.makeText(this, when {
-                queue.size == 1 && looted == 1 -> "Looted. Marked by you"
+                looted == 1 && stops.size == 1 -> "Looted. It's in your store account"
                 looted > 0 -> "Run done: $looted looted"
                 else -> "Nothing looted this time"
             }, Toast.LENGTH_SHORT).show()
@@ -167,17 +205,25 @@ class StoreActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putInt("pos", pos.intValue) }
     override fun onPause() { super.onPause(); CookieManager.getInstance().flush() }
-    override fun onDestroy() { web?.destroy(); web = null; super.onDestroy() }
+    override fun onDestroy() { tick.removeCallbacksAndMessages(null); web?.destroy(); web = null; super.onDestroy() }
 
     companion object {
+        /** Reads only: the page's text and whether it shows a challenge frame. It presses nothing. */
+        private const val PAGE_JS = """(function(){try{var t=(document.body&&document.body.innerText||'').slice(0,20000);var c=!!document.querySelector('iframe[src*="hcaptcha.com"],iframe[src*="recaptcha"],iframe[src*="challenges.cloudflare.com"],iframe[src*="talon"],#h_captcha_challenge_checkout_free_prod iframe');return JSON.stringify({t:t,c:c});}catch(e){return '{}';}})()"""
+
         fun intent(context: Context, o: Offer): Intent = Intent(context, StoreActivity::class.java)
             .putExtra("id", o.id).putExtra("url", o.url).putExtra("title", o.title).putExtra("store", o.store)
             .putExtra("price", o.price ?: 0.0).putExtra("cur", o.cur ?: "€")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        /** A loot run through these games, in this order. */
+        /** A loot run through these games, in this order (Epic's games share one checkout). */
         fun run(context: Context, list: List<Offer>): Intent = Intent(context, StoreActivity::class.java)
             .putStringArrayListExtra("ids", ArrayList(list.map { it.id }))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** A game handed over by another device, by id only. */
+        fun forId(context: Context, id: String, title: String, store: String): Intent = Intent(context, StoreActivity::class.java)
+            .putStringArrayListExtra("ids", arrayListOf(id)).putExtra("title", title).putExtra("store", store)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
