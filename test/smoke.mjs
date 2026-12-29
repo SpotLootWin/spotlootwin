@@ -120,8 +120,19 @@ for (const scheme of ["dark", "light", "phone"]) {
     for (const b of document.querySelectorAll("#live .badges")) { const [x, y] = [...b.children].map(e => e.getBoundingClientRect()); if (x && y && x.right > y.left && x.bottom > y.top) { bad.push("badges overlap"); break; } }
     marks.meta = JSON.parse(had); Object.assign(ui, was); render(); return bad; });
   check(order.length === 0, `${scheme}: Live drops puts games still to loot first (${order.join(" | ")})`);
-  const soon = await page.evaluate(() => [20 * 6e4, 36e5, 4.95 * 36e5, 30 * 36e5, 72 * 36e5].map(fmtIn).join());
-  check(soon === "20 MINUTES,1 HOUR,5 HOURS,30 HOURS,3 DAYS", `${scheme}: coming up next counts in minutes, hours, then days (${soon})`);
+  // Coming up next: the clock runs, and at zero the same row is a Loot it button: first the store's page, then the real game.
+  const cd = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), keepUp = upcoming, keepOf = offers, keepLoad = window.FGR_RELOAD, bad = [], q = s => document.querySelector("#upcoming " + s); window.FGR_RELOAD = () => {};
+    if (cdText(5 * 36e5 - 1000) !== "04:59:59" || cdText(50 * 36e5) !== "2d 2h") bad.push("clock text " + cdText(5 * 36e5 - 1000) + " " + cdText(50 * 36e5));
+    const from = new Date(Date.now() + 2500).toISOString(); ui.tab = "live"; upSeen = {};
+    upcoming = [{ id: "t-mystery", title: "Mystery Game", store: "Epic Games", platform: "PC", kind: "game", url: "https://store.epicgames.com/en-US/free-games", from }]; render();
+    const t1 = q("[data-cd]").textContent; await wait(1200); if (q("[data-cd]").textContent === t1) bad.push("clock stands still"); if (q("a.btn:not(.ghost)")) bad.push("button too early");
+    await wait(2300); if (q("[data-cd]") || !q('a.btn[href$="/free-games"]')) bad.push("no button at zero");
+    upcoming = []; offers = offers.concat({ id: "t-real", title: "The Real Game", store: "Epic Games", platform: "PC", kind: "game", duration: "limited", url: "https://store.epicgames.com/en-US/p/real", from, to: new Date(Date.now() + 864e5).toISOString() }); render();
+    if (!q('a[data-claim="t-real"]') || q("h3").textContent !== "The Real Game") bad.push("the real game did not take its place");
+    (marks.meta["t-real"] = {}).got = true; render(); if (q(".relrow")) bad.push("still there after looting");
+    delete marks.meta["t-real"]; upSeen = {}; upcoming = keepUp; offers = keepOf; window.FGR_RELOAD = keepLoad; render(); return bad; });
+  check(cd.length === 0, `${scheme}: the countdown turns into a Loot it button (${cd.join(" | ")})`);
   // The Connector repeating an unchanged status must not redraw the cards (a redraw between press and release loses the click).
   const redraws = await page.evaluate(async () => {
     let n = 0; const mo = new MutationObserver(ms => { for (const m of ms) if ([...m.removedNodes].some(x => x.nodeType === 1 && x.querySelector && x.querySelector("[data-claim],[data-got]"))) n++; });
