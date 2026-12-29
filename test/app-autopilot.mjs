@@ -37,7 +37,7 @@ const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || 
   const ask = ap.set("Epic Games", true);
   assert.equal(ask.ok, false); assert.equal(ask.error, "needs-consent"); assert.match(ask.rule, /Epic/);
   assert.equal(ap.set("Steam", true, true).ok, false, "Steam can never be switched on");
-  assert.equal(ap.set("itch.io", true, true).ok, false, "a store without a claim step cannot be switched on");
+  assert.equal(ap.set("IndieGala", true, true).ok, false, "a store without a claim step cannot be switched on");
   assert.equal(ap.set("Epic Games", true, true).ok, true);
   assert.equal(ap.state().on["Epic Games"], true);
   assert.equal(ap.set("Epic Games", false).ok, true);
@@ -276,6 +276,46 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   tick(60000); await ap.run("spotted"); assert.equal(calls.length, 1, "a signed-out game waits");
   out = false; tick(60000); await ap.signedIn("GOG"); assert.equal(calls.length, 2, "signed in again: tried at once");
   assert.equal(await ap.signedIn("Epic Games"), null, "a store with autopilot off is left alone");
+  ap.stop();
+}
+
+/* itch.io against stand-in pages: game page, purchase page, download page, one press on each. */
+const HOME = "x.itch.io", ECHO = "https://x.itch.io/echo";
+const itchBase = { ready: true, host: HOME, at: "game", price: 0, buy: false, skip: false, claim: false, account: false, owned: false, files: false, captcha: false, missing: false };
+const GAME = { ...itchBase, buy: true }, BUY = { ...itchBase, at: "purchase", skip: true }, CLAIM = { ...itchBase, at: "download", price: null, claim: true, files: true }, MINE = { ...CLAIM, claim: false };
+function itchRun(pages, opts = {}) {
+  let at = 0, closed = false; const clicks = [];
+  const page = { main: async js => { if (js === claimers.ITCH_PAGE) return pages[at]; clicks.push(["buy", "skip", "claim"].find(k => claimers.ITCH_CLICK(k) === js)); if (at < pages.length - 1) at++; return true; }, frames: () => [], close: () => { closed = true; } };
+  return claimers.itch({ open: async () => page, url: ECHO, tick: 1, limit: 60, ...opts }).then(r => ({ ...r, clicks, closed }));
+}
+{
+  const r = await itchRun([GAME, BUY, CLAIM, MINE]);
+  assert.equal(r.r, "pressed"); assert.deepEqual(r.clicks, ["buy", "skip", "claim"], "each button once"); assert.ok(r.closed);
+  assert.equal((await itchRun([GAME, BUY, CLAIM, { ...itchBase, host: "itch.io", at: "site", price: null }])).r, "pressed", "itch.io's front page after Claim: the library decides");
+  assert.deepEqual((await itchRun([GAME, { ...GAME, skip: true }, CLAIM, MINE])).clicks, ["buy", "skip", "claim"], "the purchase box on top of the game page");
+  const out = await itchRun([GAME, BUY, { ...CLAIM, account: true }]);
+  assert.equal(out.r, "signed-out"); assert.deepEqual(out.clicks, ["buy", "skip"], "Create account is never pressed");
+  assert.equal((await itchRun([{ ...GAME, buy: false, owned: true }])).r, "already");
+  assert.equal((await itchRun([{ ...GAME, owned: true }, BUY, CLAIM, MINE])).r, "pressed", "a description that says you own this is not ownership");
+  const paid = await itchRun([{ ...GAME, price: 499 }]);
+  assert.equal(paid.r, "ended"); assert.deepEqual(paid.clicks, [], "a game with a price is left alone");
+  const paidLater = await itchRun([GAME, { ...BUY, price: 499 }]);
+  assert.equal(paidLater.r, "ended"); assert.deepEqual(paidLater.clicks, ["buy"], "also when the sale ends on the way");
+  assert.deepEqual((await itchRun([{ ...GAME, price: null }])).clicks, [], "no price read: nothing is pressed");
+  assert.match((await itchRun([GAME, BUY, MINE])).note, /nothing to claim/);
+  assert.match((await itchRun([{ ...GAME, captcha: true }])).note, /captcha/);
+  assert.equal((await itchRun([GAME, BUY, CLAIM])).r, "needs-you", "Claim pressed but the page never changed");
+  assert.equal((await itchRun([{ ...GAME, host: "evil.example" }])).r, "needs-you");
+  for (const u of ["https://evil.example/echo", "https://itch.io/b/1/bundle", "http://x.itch.io/echo", ""]) assert.equal((await claimers.itch({ open: async () => { throw new Error("opened"); }, url: u, tick: 1 })).note, "Not an itch.io game page");
+}
+/* An itch.io game counts as looted by its page address, also when the store writes its title differently. */
+{
+  const lib = { "itch.io": { games: [{ t: "ECHO: the full game", link: "https://X.itch.io/echo" }] } };
+  const { ap, calls } = rig({ "itch.io": async () => ({ r: "pressed" }) }, { after: () => lib });
+  ap.set("itch.io", true, true);
+  assert.equal((await ap.run("manual")).items[0].r, "looted"); assert.equal(calls.length, 1);
+  assert.equal(ownedIn(lib, { s: "itch.io", t: "Echo", u: "https://x.itch.io/echo-2" }), false, "another page of the same maker is another game");
+  assert.equal(ownedIn({ "itch.io": { games: [{ t: "A" }] } }, { s: "itch.io", t: "B", u: "" }), false, "no address never matches");
   ap.stop();
 }
 

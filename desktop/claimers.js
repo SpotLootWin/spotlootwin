@@ -184,14 +184,89 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
   } finally { try { page.close(); } catch (e) {} }
 }
 
+/* itch.io: a game on a 100% off sale is yours after three pages, each with one button: the game page ("Download or claim"),
+   its purchase box ("No thanks, just take me to the downloads") and the download page ("Claim"). A game that is always
+   free has no Claim button: it cannot be added to an itch.io library, only downloaded. The price fields and the payment
+   buttons in the purchase box are never touched, and a game whose price is not 0 is left alone.
+   Pages read on 29 Dec 2026, signed out; the page after "Claim" is confirmed by the library read. */
+const ITCH_URL = /^https:\/\/[a-z0-9-]+\.itch\.io\/[a-z0-9_-]+\/?(?:[?#].*)?$/i;
+const ITCH_PAGE = `(() => {
+  const text = s => String(s || "").replace(/\\s+/g, " ").trim();
+  const body = text(document.body && document.body.innerText).slice(0, 20000);
+  const price = /"actual_price":\\s*(\\d+)/.exec([...document.scripts].map(s => s.textContent).join("\\n"));
+  const box = document.querySelector(".claim_to_download_box"), form = box && box.querySelector('form[action*="/claim-key"]');
+  const btn = form && form.querySelector("button, input[type=submit]");
+  const path = location.pathname.replace(/\\/+$/, "");
+  return {
+    ready: document.readyState !== "loading" && !!document.body,
+    host: location.hostname,
+    at: /\\/login$|\\/register$/.test(path) ? "login" : /\\/purchase$/.test(path) ? "purchase" : /\\/download(\\/|$)/.test(path) ? "download" : location.hostname === "itch.io" ? "site" : "game",
+    price: price ? Number(price[1]) : null,
+    buy: !!document.querySelector("a.buy_btn"),
+    skip: !!document.querySelector("a.direct_download_btn"),
+    claim: !!btn,
+    account: !!box && /log in or create|create (an )?account to claim/i.test(text(box.innerText)),
+    owned: /you (already )?own this/i.test(body),
+    files: !!document.querySelector(".upload_list_widget, a.download_btn"),
+    captcha: !!document.querySelector('iframe[src*="captcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, .cf-turnstile') || /^just a moment/i.test(document.title),
+    missing: /^(404|not found)|page not found|couldn't find your page/i.test(text(document.title) + " " + body.slice(0, 300)),
+  };
+})()`;
+const ITCH_CLICK = what => `(() => {
+  const el = document.querySelector(${JSON.stringify({ buy: "a.buy_btn", skip: "a.direct_download_btn", claim: '.claim_to_download_box form[action*="/claim-key"] button, .claim_to_download_box form[action*="/claim-key"] input[type=submit]' }[what])});
+  if (!el || el.disabled) return false;
+  el.click(); return true;
+})()`;
+/* A click that opens the next page can leave its answer unsent: do not wait for it longer than this. */
+const within = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error("no answer")), ms); })]).finally(() => clearTimeout(t)); };
+
+/** The same contract as epic(). */
+async function itch({ open, url, limit = 60000, tick = 1000 }) {
+  if (!ITCH_URL.test(String(url || ""))) return { r: "needs-you", note: "Not an itch.io game page" };
+  const home = new URL(url).hostname.toLowerCase();
+  let page;
+  try { page = await open(url); } catch (e) { return { r: "failed", note: "The itch.io page did not open" }; }
+  const end = Date.now() + limit, did = {};
+  const press = async what => { did[what] = true; try { return await within(page.main(ITCH_CLICK(what)), 5000); } catch (e) { return null; } };
+  let empty = 0;
+  try {
+    while (Date.now() < end) {
+      await wait(tick);
+      let s = null;
+      try { s = await within(page.main(ITCH_PAGE), 5000); } catch (e) { s = null; }
+      if (!s || !s.ready) continue;
+      if (s.captcha) return { r: "needs-you", note: "itch.io shows a captcha" };
+      if (s.at === "login") return { r: "signed-out" };
+      // After Claim, itch.io shows the download page without the claim box, or its own front page. The library decides.
+      if (did.claim) { if (s.at === "site" || (s.at === "download" && !s.claim)) return { r: "pressed" }; continue; }
+      if (s.at === "site" || String(s.host).toLowerCase() !== home) return { r: "needs-you", note: "itch.io opened a different page" };
+      if (s.missing) return { r: "ended", note: "itch.io no longer has this page" };
+      if (s.at === "download") {
+        if (s.account) return { r: "signed-out" };
+        if (s.claim) { if (await press("claim") === false) did.claim = false; continue; }
+        if (s.owned) return { r: "already" };
+        if (s.files && ++empty >= 3) return { r: "needs-you", note: "itch.io gives this one as a plain download, with nothing to claim" };
+        continue;
+      }
+      if (s.owned && !s.buy && !s.skip) return { r: "already" };                        // words like these in a description do not count while a button is there
+      if (s.price > 0) return { r: "ended", note: "itch.io asks a price for it now" };
+      if (s.price !== 0) continue;                                                      // still loading, or a page we do not know
+      const next = s.skip || s.at === "purchase" ? "skip" : "buy";                      // the purchase box opens on top of the game page, or as a page of its own
+      if (s[next] && !did[next]) { if (await press(next) === false) did[next] = false; }
+    }
+    return { r: "needs-you", note: did.claim ? "itch.io did not answer the claim" : "The itch.io page was not the one SpotLootWin knows" };
+  } finally { try { page.close(); } catch (e) {} }
+}
+
 /* Which stores autopilot can do, and the one line about each store's rules that the user sees before switching it on.
-   Store terms read on 16 Dec 2026; this is a summary for the user, not legal advice. */
-const CLAIMERS = { "GOG": gog, "Epic Games": epic };
+   Store terms read on 16 Dec 2026 (itch.io again on 29 Dec); this is a summary for the user, not legal advice. */
+const CLAIMERS = { "GOG": gog, "Epic Games": epic, "itch.io": itch };
 const NEVER = ["Steam"];
 const RULES = {
   "Epic Games": "Epic's terms (section 4) do not allow bots or automated use of its store. Epic can show captchas or pause free claims for a day; SpotLootWin then hands the game to you.",
   "GOG": "GOG's terms (section 11.1e) do not allow automated access. SpotLootWin only opens GOG's own giveaway claim address while you are signed in.",
+  "itch.io": "itch.io's terms say nothing about bots or automated claiming, so they neither allow nor forbid it. SpotLootWin claims only games on a 100% off sale, one at a time.",
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 
-module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK };
+module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CLICK, ITCH_PAGE, ITCH_CLICK };

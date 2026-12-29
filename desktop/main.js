@@ -382,6 +382,7 @@ async function startAutopilot() {
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
     claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
     steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
+      "itch.io": ({ url }) => claimers.itch({ open: storePage, url }),
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {

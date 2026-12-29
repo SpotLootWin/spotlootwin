@@ -127,7 +127,7 @@ function createAutopilot(o) {
     if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
     for (const x of items) {
       if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
-      const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t });
+      const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
       if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
       if (x.r === "already" && !mine) x.note = "The store says it is yours";
       data.tried[x.id] = { r: x.r, at: started };

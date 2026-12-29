@@ -18,9 +18,11 @@ export function claimable(o, now, mine) {
     && (!o.platform || o.platform === "PC") && (!o.to || Date.parse(o.to) > now) && (!o.from || now - Date.parse(o.from) < (o.to ? 90 : 30) * 864e5)
     && okUrl(o.url) && o.trust !== "third" && o.trust !== "via" && (!Array.isArray(mine) || !mine.length || mine.includes(o.store));
 }
+/* An itch.io game's own page, the same in the free-games list and in your purchases, where the titles can differ. */
+export const itchPage = u => (/^https:\/\/([a-z0-9-]+\.itch\.io\/[a-z0-9_-]+)/i.exec(String(u || "")) || ["", ""])[1].toLowerCase();
 export function ownedIn(library, o) {
   const L = library && library[o.s || o.store]; if (!L || !Array.isArray(L.games)) return false;
-  const k = nameKey(o.t || o.title); return L.games.some(g => g && nameKey(g.t) === k);
+  const k = nameKey(o.t || o.title), at = itchPage(o.u || o.url); return L.games.some(g => g && (nameKey(g.t) === k || (!!at && itchPage(g.link) === at)));
 }
 export async function appUrl() { return (await get("app")) || APP_DEFAULT; }
 export const APP_PORTS = ["8765", "8766", "8767", "8768"];                 // serve.ps1 takes the first free one

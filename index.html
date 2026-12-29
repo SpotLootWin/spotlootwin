@@ -1422,6 +1422,8 @@ const signedOut=o=>!!window.FGR_APP&&!!ext&&!!extStatus[o.store]&&extStatus[o.st
 /* "Recently added": the store's own date where it gives one (Epic), otherwise the day SpotLootWin first saw the game in that store.
    Games already there the first time are the starting point, not "new". */
 const addedLately=g=>{ const raw=g.at||(g.o&&marks.claimed[g.o.id]&&marks.claimed[g.o.id].at)||"", d=typeof raw==="number"?raw:Date.parse(raw); return !!d&&Date.now()-d<30*864e5; };
+/* An itch.io game's own page: the same in the free-games list and in your purchases, where the titles can differ. */
+const itchPage=u=>(/^https:\/\/([a-z0-9-]+\.itch\.io\/[a-z0-9_-]+)/i.exec(String(u||""))||["",""])[1].toLowerCase();
 let libSeen=null, libSeenDirty=false;
 function firstSeen(st,t){ if(!libSeen){ try{ libSeen=JSON.parse(localStorage.getItem("fgr-libseen")||"null"); }catch(e){} if(!libSeen||typeof libSeen!=="object") libSeen={_start:{}}; }
   const k=st+"|"+nameKey(t); if(!(k in libSeen)){ libSeen[k]=libSeen._start[st]?Date.now():0; libSeenDirty=true; } const v=libSeen[k]; return v?new Date(v).toISOString():""; }
@@ -1433,13 +1435,13 @@ function applyLib(){
   const artImg=t=>{ const k=String(t||"").toLowerCase().replace(/[®™©]/g,"").replace(/&/g,"and").replace(/[^a-z0-9]+/g," ").trim(), v=(extLib.art||{})[k]; return v&&/^https:\/\//.test(String(v))?String(v):""; };
   for(const st in extLib){ const L=extLib[st]; if(!L||!Array.isArray(L.games)) continue;
     for(const g0 of L.games){ const sid=g0.steam||artOf(g0.t), x=!g0.steam&&sid&&(extLib.facts||{})[sid];
-      const g=x?Object.assign({},g0,{score:g0.score||x.score,rc:x.rc,modes:(g0.modes&&g0.modes.length)?g0.modes:x.modes,ctrl:g0.ctrl||x.ctrl,year:g0.year||x.year,adult:g0.adult||x.adult,tags:(g0.tags&&g0.tags.length)?g0.tags:x.tags}):g0; rows.push({t:g.t,s:st,steam:g.steam||"",art:sid,img:g.img||(sid?"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/"+sid+"/header.jpg":artImg(g.t)),gog:st==="GOG"?g.id||"":"",link:g.link||"",kind:g.kind||"game",adult:!!g.adult,tags:g.tags||[],modes:g.modes||[],score:g.score||0,rc:g.rc||0,year:g.year||0,ctrl:!!g.ctrl,desc:g.desc||"",at:g.at||firstSeen(st,g.t),p:g.p||(/^(Xbox)$/.test(st)?"Xbox":/^PlayStation/.test(st)?"PlayStation":"PC")}); idx[st+"|"+nameKey(g.t)]=1; if(g.steam) idx["steam|"+g.steam]=1; if((g.kind||"game")==="game") note(g.t,st); }
+      const g=x?Object.assign({},g0,{score:g0.score||x.score,rc:x.rc,modes:(g0.modes&&g0.modes.length)?g0.modes:x.modes,ctrl:g0.ctrl||x.ctrl,year:g0.year||x.year,adult:g0.adult||x.adult,tags:(g0.tags&&g0.tags.length)?g0.tags:x.tags}):g0; rows.push({t:g.t,s:st,steam:g.steam||"",art:sid,img:g.img||(sid?"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/"+sid+"/header.jpg":artImg(g.t)),gog:st==="GOG"?g.id||"":"",link:g.link||"",kind:g.kind||"game",adult:!!g.adult,tags:g.tags||[],modes:g.modes||[],score:g.score||0,rc:g.rc||0,year:g.year||0,ctrl:!!g.ctrl,desc:g.desc||"",at:g.at||firstSeen(st,g.t),p:g.p||(/^(Xbox)$/.test(st)?"Xbox":/^PlayStation/.test(st)?"PlayStation":"PC")}); idx[st+"|"+nameKey(g.t)]=1; if(itchPage(g.link)) idx["itch|"+itchPage(g.link)]=1; if(g.steam) idx["steam|"+g.steam]=1; if((g.kind||"game")==="game") note(g.t,st); }
     if(Array.isArray(L.ids)) for(const id of L.ids) idx["steam|"+id]=1; }
   for(const g of Object.values((marks.pc&&marks.pc.games)||{})) if(g&&g.t&&g.s) note(g.t,g.s);
   libSeenSave(); mylib=rows; elsewhere={};
   for(const k in claims) if(claims[k]&&claims[k].via==="library") delete claims[k];
   for(const o of offers){ if(!extLib[o.store]||(o.platform&&o.platform!=="PC")) continue;          // store lists do not say which device; phone versions are not assumed
-    if(idx[o.store+"|"+nameKey(o.title)]||(o.store==="Steam"&&o.steam&&idx["steam|"+o.steam])) claims[o.id]={status:"owned",via:"library",at:new Date(extLib[o.store].at||Date.now()).toISOString()}; }
+    if(idx[o.store+"|"+nameKey(o.title)]||(o.store==="itch.io"&&itchPage(o.url)&&idx["itch|"+itchPage(o.url)])||(o.store==="Steam"&&o.steam&&idx["steam|"+o.steam])) claims[o.id]={status:"owned",via:"library",at:new Date(extLib[o.store].at||Date.now()).toISOString()}; }
   for(const o of offers){ if(o.kind!=="game"||(o.platform&&o.platform!=="PC")||(claims[o.id]&&claims[o.id].via==="library")) continue;
     const st=new Set(byTitle[nameKey(o.title)]||[]); if(o.steam&&idx["steam|"+o.steam]) st.add("Steam"); st.delete(o.store);
     if(st.size) elsewhere[o.id]=[...st].sort(); }
@@ -1893,7 +1895,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.16";
+const EXT_WANT="0.9.17";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

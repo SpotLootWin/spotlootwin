@@ -22,7 +22,7 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 | Background mode | Starts with Windows straight into the tray (switch in the tray menu). Looks at the free-games list every hour, right after the PC wakes, and when Epic changes its free games (8:00 US Pacific, asked from Epic directly); autopilot, store checks and save backups run from there with no window open |
 | Store sign-in and libraries | Inside the app: a SpotLootWin window per store, libraries read in the background (Steam, GOG, Epic, itch.io, IndieGala, Stove and more) |
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
-| Autopilot | Epic and GOG, off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
+| Autopilot | Epic, GOG and itch.io, off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
 | Install and Play | Epic and GOG games download, update, repair and start from the app, without the stores' launchers. The downloaders ([Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl)) are fetched once, after you agree. On Linux games run through Proton ([umu](https://github.com/Open-Wine-Components/umu-launcher)). New: still to be proven on more PCs |
 | Chrome Connector | Same store checks for people using SpotLootWin in Chrome instead of the app |
 | Android app | In review: alerts and one-tap claiming on the phone, same account as the PC through your own Google Drive |
@@ -31,8 +31,8 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 
 1. **Signed installer.** Apply to the SignPath Foundation (free for open-source projects) so Windows stops saying
    "Unknown publisher". Steps: [docs/code-signing.md](docs/code-signing.md).
-2. **Autopilot, carefully wider.** Watch the Epic and GOG steps on real accounts for a few weeks; then consider
-   Amazon Prime codes (routed to Epic and GOG) and itch.io. One Epic checkout for several free games at once.
+2. **Autopilot, carefully wider.** Watch the Epic, GOG and itch.io steps on real accounts for a few weeks; then consider
+   Amazon Prime codes (routed to Epic and GOG). One Epic checkout for several free games at once.
 3. **Phone alerts without the phone app.** The free-games job posts each new game to a public ntfy topic.
 4. **Save-game backup** with Ludusavi, shown on each game's page.
 5. **Install and Play, wider**: Amazon games (Nile), a speed limit, cloud saves.
