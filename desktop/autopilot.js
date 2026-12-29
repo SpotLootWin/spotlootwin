@@ -81,8 +81,13 @@ function createAutopilot(o) {
 
   async function runOnce(why) {
     const started = now();
-    const [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
+    let [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
+    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
+    let todo = planned();
+    // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
+    // browser, on the phone) is not tried, and not handed back to you as one that needs you.
+    const ask = [...new Set(todo.map(x => x.s))].filter(s => !paused[s]);
+    if (ask.length) { try { library = (await o.readLibraries(ask)) || library; todo = planned(); } catch (e) {} }
     const items = [];
     const byStore = {};
     for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
@@ -129,6 +134,7 @@ function createAutopilot(o) {
       if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
       const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
       if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
+      else if (mine) { x.r = "already"; x.note = ""; }                       // whatever the page said, the library has it
       if (x.r === "already" && !mine) x.note = "The store says it is yours";
       data.tried[x.id] = { r: x.r, at: started };
     }

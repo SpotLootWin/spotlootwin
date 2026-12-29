@@ -202,6 +202,13 @@ for (const scheme of ["dark", "light", "phone"]) {
       runs: [{ at: Date.now(), why: "daily", items: [{ id: o.id, t: o.title, s: o.store, r: "needs-you", note: "Epic shows a captcha" }] }] }), live);
     await page.waitForTimeout(250);
     check(!!(await page.$(`.apbox a[data-claim="${live.id}"]`)), "app: a game that needs you has a Loot it button in the report");
+    // Every card in the report can be clicked: the store while the game needs you, the game's own page once it is yours, also when the run itself saw it differently.
+    const cards = await page.evaluate(async o => {
+      const kind = () => { const c = document.querySelector(".apbox .runitem"); return { tag: c.tagName, claim: c.dataset.claim || "", open: c.dataset.open || "", text: c.textContent, head: document.querySelector(".apbox .aphead").textContent }; };
+      const need = kind(); claims[o.id] = { status: "owned", via: "library" }; render(); const mine = kind(); document.querySelector(".apbox .runitem").click(); await new Promise(r => setTimeout(r, 200));
+      const opened = ui.open; $("dossier-close").click(); delete claims[o.id]; render(); return { need, mine, opened }; }, live);
+    check(cards.need.tag === "A" && cards.need.claim === live.id && /1 needs one tap/.test(cards.need.head), "app: the whole card of a game that needs you opens the store (" + JSON.stringify(cards.need) + ")");
+    check(cards.mine.open === live.id && cards.opened === live.id && /Already yours/.test(cards.mine.text) && !/captcha/.test(cards.mine.text) && /1 already yours/.test(cards.mine.head) && !/one tap/.test(cards.mine.head), "app: a game your library lists is yours in the report and opens its page (" + JSON.stringify(cards) + ")");
   }
   // "I don't use this store" from the side list: gone from the list, from "Sign in to all" and from the loot run, and its autopilot is switched off.
   const drop = await page.evaluate(async () => {
