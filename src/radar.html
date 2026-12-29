@@ -1874,7 +1874,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.17";
+const EXT_WANT="0.9.18";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2075,12 +2075,15 @@ function renderCore(){
     const since=o=>{ const t=Date.parse(o.from||""); return !o.to&&t&&now-t>1555e7?"Listed since "+new Date(t).toLocaleDateString([], {month:"short",year:"numeric"})+". It may have run out":""; };
     const item=o=>{ const ok=owned(o), said=!ok&&gotIt(o), op=opened[o.id]&&!ok&&!said, v=verifiable(o);
       if(ok) return `<div class="runitem done"><span>✓ ${esc(o.title)}<small>${esc(o.store)}</small></span></div>`;
-      const state=said?"Marked by you. The store has not confirmed it":op?(v?(verifying[o.store]?"Checking your "+esc(o.store)+" account…":"Not in your "+esc(o.store)+" account yet"):"Opened. Did you get it?"):signedOut(o)?"You are not signed in to "+esc(o.store):elsewhere[o.id]?"You already own it on "+esc(elsewhere[o.id].join(", ")):"";
+      // Signed out comes first: a game opened while the store had signed you out can't be in that account, and "Checking…"
+      // would never end.
+      const state=said?"Marked by you. The store has not confirmed it":signedOut(o)?"You are not signed in to "+esc(o.store)+". Sign in, then loot it":op?(v?(verifying[o.store]?"Checking your "+esc(o.store)+" account…":"Not in your "+esc(o.store)+" account yet"):"Opened. Did you get it?"):elsewhere[o.id]?"You already own it on "+esc(elsewhere[o.id].join(", ")):"";
       const where=o.trust==="third"?"Key giveaway on "+esc(dest(o))+". It needs that site's own account. Not checked by us":o.trust==="via"?"Opens "+esc(dest(o))+"'s page, which shows the steps or codes":"";
       const facts=[o.kind==="loot"?"Extra for "+esc(lootBase(o)||"a game you have"):esc(tierOf(o)||"Game"),esc(o.store),o.to?esc(fmtLeft(left(o,now)).toLowerCase()):"no end date given",o.price?"normally "+esc(o.cur||"€")+esc(Number(o.price).toFixed(2)):""].filter(Boolean).join(" · ");
       return `<div class="runitem${said?" said":""}"><div class="rtop"><button class="rpic${art(o,false)?" has":""}" data-open="${esc(o.id)}" style="${coverStyle(o.title)}" aria-label="${esc(o.title)}: details">${art(o,false)}</button><span>${esc(o.title)}${o.platform&&o.platform!=="PC"?` (${esc(o.platform)})`:""}<small>${facts}</small>${state?`<small${op&&v&&!verifying[o.store]?' class="no"':""}>${state}</small>`:""}</span></div>`
         +(o.desc?`<p class="rdesc">${esc(o.desc)}</p>`:"")+(where||since(o)?`<small class="rwhere">${[where,esc(since(o))].filter(Boolean).join(". ")}</small>`:"")
         +`<span class="row" style="flex:0 0 auto;gap:6px">`+(said?lnk(o," ghost","Open "+esc(dest(o))+" ↗")+`<button class="lnk" data-gotit="${esc(o.id)}">Undo</button>`
+          :signedOut(o)?lnk(o,"","")+naBtn(o)
           :op&&v?`<button class="btn slim" data-act="ext-verify" data-id="${esc(o.store)}">Check again</button>`+lnk(o," ghost","Open again ↗")+naBtn(o)
           :op?`<button class="btn slim" data-gotit="${esc(o.id)}">Got it</button>`+lnk(o," ghost","Open again ↗")+`<button class="lnk" data-notyet="${esc(o.id)}">Not yet</button>`+naBtn(o)
           :lnk(o," ghost","Open "+esc(dest(o))+" ↗")+(v||signedOut(o)?"":`<button class="lnk" data-gotit="${esc(o.id)}" title="I already have this one">I have it</button>`)+naBtn(o))+`</span></div>`; };
@@ -2157,8 +2160,8 @@ function renderCore(){
   { const pg=pool2.filter(o=>!ui.good||good(o)); chips($("platf"),[["all","All",pg.filter(o=>!folded(o)).length],...pls.map(p=>[p,p,pg.filter(o=>o.platform===p).length])],ui.plat,"plat"); }
   const rows=pool2.filter(o=>(ui.plat==="all"||o.platform===ui.plat)&&!(ui.plat==="all"&&folded(o))&&(!ui.good||good(o))&&!hidden(o)).sort((a,b)=>lootRank(a,now)-lootRank(b,now)||left(a,now)-left(b,now)||lightLast(a,b)||(b.pop||0)-(a.pop||0)||(b.rating||0)-(a.rating||0)||a.title.localeCompare(b.title));
   const up=upcoming.filter(u=>Date.parse(u.from)>now).sort((a,b)=>Date.parse(a.from)-Date.parse(b.from));
-  $("upcoming").innerHTML=up.length?`<div class="pgroup"><span class="lbl">Coming up next</span><div class="rel">${up.map(u=>{ const d=Math.ceil((Date.parse(u.from)-now)/864e5);
-    return `<div class="relrow"><div class="d">${art(u,false)?`<div class="cover thumb">${art(u,false)}</div>`:""}${esc(fmtDate(u.from,true))}<small>FREE IN ${d} ${d===1?"DAY":"DAYS"}</small></div><div><h3>${esc(u.title)}</h3><div class="meta">${settings.auto==="all"||(settings.auto==="good"&&good(u))?`<span class="tag ok">Will be auto-collected</span>`:""}${u.tier?`<span class="tag tier">${esc(u.tier)}</span>`:""}<span class="tag">${esc(u.store||"")}</span>${u.price?`<span class="price"><s>${esc(u.cur||"€")}${esc(Number(u.price).toFixed(2))}</s></span>`:""}</div><p>${esc(u.desc||"")}</p></div><div class="row"><a class="btn ghost slim" href="${esc(calUrl(u))}" target="_blank" rel="noopener">Add to calendar ↗</a><a class="btn ghost slim" href="${esc(safeUrl(u.url))}" target="_blank" rel="noopener">Store page ↗</a></div></div>`; }).join("")}</div></div>`:"";
+  $("upcoming").innerHTML=up.length?`<div class="pgroup"><span class="lbl">Coming up next</span><div class="rel">${up.map(u=>{ const ms=Date.parse(u.from)-now, d=Math.ceil(ms/864e5), soon=ms<864e5?(ms<36e5?"FREE IN "+Math.max(1,Math.round(ms/6e4))+" MIN":"FREE IN "+Math.round(ms/36e5)+" H"):"";
+    return `<div class="relrow"><div class="d">${art(u,false)?`<div class="cover thumb">${art(u,false)}</div>`:""}${esc(fmtDate(u.from,true))}<small>${soon||"FREE IN "+d+" "+(d===1?"DAY":"DAYS")}</small></div><div><h3>${esc(u.title)}</h3><div class="meta">${settings.auto==="all"||(settings.auto==="good"&&good(u))?`<span class="tag ok">Will be auto-collected</span>`:""}${u.tier?`<span class="tag tier">${esc(u.tier)}</span>`:""}<span class="tag">${esc(u.store||"")}</span>${u.price?`<span class="price"><s>${esc(u.cur||"€")}${esc(Number(u.price).toFixed(2))}</s></span>`:""}</div><p>${esc(u.desc||"")}</p></div><div class="row"><a class="btn ghost slim" href="${esc(calUrl(u))}" target="_blank" rel="noopener">Add to calendar ↗</a><a class="btn ghost slim" href="${esc(safeUrl(u.url))}" target="_blank" rel="noopener">Store page ↗</a></div></div>`; }).join("")}</div></div>`:"";
   { const evs=events.filter(e=>e&&e.title&&Date.parse(e.to)>now&&Date.parse(e.from)-now<7*864e5&&!marks.off[e.store]);
     const listOld=status&&status.updatedAt&&now-Date.parse(status.updatedAt)>36*36e5, us=updSay();
     const needSetup=!DESK&&location.hostname==="localhost"&&upd&&!upd.down&&!upd.old&&(!upd.git||!upd.linked);

@@ -419,7 +419,10 @@ export const READERS = {
   // account, 22 Nov). Read them from the library page; if the page builds them in the browser, open it in a minimized window.
   async IndieGala() {
     const pick = list => { const g = {}; for (const [href, t] of list) { const m = /^https:\/\/freebies\.indiegala\.com\/([a-z0-9-]+)\/?$/i.exec(href); if (m && t && !g[m[1]]) g[m[1]] = strip(t); } return Object.entries(g).map(([id, t]) => ({ t, id, link: "https://freebies.indiegala.com/" + id })); };
-    const html = await fetch("https://www.indiegala.com/library", { credentials: "include" }).then(r => r.text());
+    const res = await fetch("https://www.indiegala.com/library", { credentials: "include" }), html = await res.text();
+    // Signed out, IndieGala shows its sign-in form here: that is not an empty library (it made a fresh claim look
+    // "not in your account yet"). Fail the read, so the last list is kept and the store is marked to sign in again.
+    if (/\/login/i.test(res.url || "") || /name="password"|login-form/i.test(html)) throw new Error("IndieGala showed its sign-in form");
     let games = pick([...html.matchAll(/href="(https:\/\/freebies\.indiegala\.com\/[^"?#]+)"[^>]*>\s*([^<]+?)\s*</g)].map(m => [m[1], m[2]]));
     if (games.length) return games;
     const win = await openWin({ url: "about:blank", state: "minimized", focused: false });
