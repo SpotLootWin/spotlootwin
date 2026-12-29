@@ -203,7 +203,8 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
    its purchase box ("No thanks, just take me to the downloads") and the download page ("Claim"). A game that is always
    free has no Claim button: it cannot be added to an itch.io library, only downloaded. The price fields and the payment
    buttons in the purchase box are never touched, and a game whose price is not 0 is left alone.
-   Pages read on 29 Dec 2026, signed out; the page after "Claim" is confirmed by the library read. */
+   Pages read on 29 Dec 2026, signed out. After "Claim" the page says "You claimed this game" (seen signed in);
+   the library read has the last word. */
 const ITCH_URL = /^https:\/\/[a-z0-9-]+\.itch\.io\/[a-z0-9_-]+\/?(?:[?#].*)?$/i;
 const ITCH_PAGE = `(() => {
   const text = s => String(s || "").replace(/\\s+/g, " ").trim();
@@ -222,6 +223,7 @@ const ITCH_PAGE = `(() => {
     claim: !!btn,
     account: !!box && /log in or create|create (an )?account to claim/i.test(text(box.innerText)),
     owned: /you (already )?own this/i.test(body),
+    claimed: /you claimed this game|game is now linked to your account/i.test(body),
     files: !!document.querySelector(".upload_list_widget, a.download_btn"),
     captcha: !!document.querySelector('iframe[src*="captcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, .cf-turnstile') || /^just a moment/i.test(document.title),
     missing: /^(404|not found)|page not found|couldn't find your page/i.test(text(document.title) + " " + body.slice(0, 300)),
@@ -243,7 +245,7 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
   try { page = await open(url); } catch (e) { return { r: "failed", note: "The itch.io page did not open" }; }
   const end = Date.now() + limit, did = {};
   const press = async what => { did[what] = true; try { return await within(page.main(ITCH_CLICK(what)), 5000); } catch (e) { return null; } };
-  let empty = 0;
+  let empty = 0, owns = false;
   try {
     while (Date.now() < end) {
       await wait(tick);
@@ -253,16 +255,17 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
       if (s.captcha) return { r: "needs-you", note: "itch.io shows a captcha" };
       if (s.at === "login") return { r: "signed-out" };
       // After Claim, itch.io shows the download page without the claim box, or its own front page. The library decides.
-      if (did.claim) { if (s.at === "site" || (s.at === "download" && !s.claim)) return { r: "pressed" }; continue; }
+      if (did.claim) { if (s.claimed || s.at === "site" || (s.at === "download" && !s.claim)) return { r: "pressed" }; continue; }
       if (s.at === "site" || String(s.host).toLowerCase() !== home) return { r: "needs-you", note: "itch.io opened a different page" };
       if (s.missing) return { r: "ended", note: "itch.io no longer has this page" };
       if (s.at === "download") {
         if (s.account) return { r: "signed-out" };
         if (s.claim) { if (await press("claim") === false) did.claim = false; continue; }
-        if (s.owned) return { r: "already" };
+        if (s.owned || s.claimed || owns) return { r: "already" };                      // "You own this" on the game page, and nothing left to claim here
         if (s.files && ++empty >= 3) return { r: "needs-you", note: "itch.io gives this one as a plain download, with nothing to claim" };
         continue;
       }
+      if (s.owned) owns = true;
       if (s.owned && !s.buy && !s.skip) return { r: "already" };                        // words like these in a description do not count while a button is there
       if (s.price > 0) return { r: "ended", note: "itch.io asks a price for it now" };
       if (s.price !== 0) continue;                                                      // still loading, or a page we do not know
