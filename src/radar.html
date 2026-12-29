@@ -2764,7 +2764,7 @@ document.addEventListener("submit",e=>{ if(!e.target||e.target.id!=="shelfform")
   if(marks.shelves[n]){ toast("That shelf already exists"); return; } marks.shelves[n]={at:Date.now()}; $("shelfname").blur(); saveMarks(); toast("Shelf “"+n+"” added. Use the Shelf menu on a game to fill it"); render(); });
 document.addEventListener("change",e=>{ const id=e.target&&e.target.dataset?e.target.dataset.shelfsel:""; if(!id) return; const n=e.target.value; if(!n) return;
   const m=marks.meta[id]=marks.meta[id]||{}; m.sh=m.sh||[]; if(m.sh.includes(n)) m.sh=m.sh.filter(x=>x!==n); else m.sh.push(n); saveMarks(); toast(m.sh.includes(n)?"Added to “"+n+"”":"Taken off “"+n+"”"); render(); });
-$("addform").addEventListener("submit",e=>{ e.preventDefault(); const t=$("addt").value.trim(), st=$("adds").value, l=$("addl").value.trim(); if(!t) return;
+$("addform").addEventListener("submit",e=>{ e.preventDefault(); const t=$("addt").value.trim(), st=$("adds").value, l=$("addl").value.trim(); if(!t){ $("addt").focus(); toast("Type the game's name first"); return; }
   const sid=steamIdOf(l)||(st==="Steam"&&/^\d{2,9}$/.test(l)?l:""), web=/^https:\/\//i.test(l);
   if(l&&!sid&&!okLaunch(l)){ toast("That link is not one the launcher can open"); return; }
   marks.lib[slug(st+"-"+t)]={t,s:st,p:st==="Xbox"?"Xbox":st==="PlayStation"?"PlayStation":st==="Nintendo"?"Switch":"PC",steam:sid,link:l&&!sid?l:"",at:Date.now()};
