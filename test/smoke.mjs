@@ -107,6 +107,21 @@ for (const scheme of ["dark", "light", "phone"]) {
     ui.kind = "all"; render(); return bad;
   });
   check(miscount.length === 0, `${scheme}: filter counts match the cards shown (${miscount.slice(0, 4).join(" | ")})`);
+  // Live drops: a game you got moves below the ones still to loot, at once, under "Already yours"; the two badges never overlap.
+  const order = await page.evaluate(() => {
+    const had = JSON.stringify(marks.meta), ids = () => [...document.querySelectorAll("#live .card")].map(c => c.dataset.open), was = { kind: ui.kind, dur: ui.dur };
+    ui.tab = "live"; ui.kind = "game"; ui.dur = "limited"; render();
+    const first = ids().find(id => !heldRank(offers.find(o => o.id === id))); if (!first) return ["no game to test with"];
+    (marks.meta[first] = marks.meta[first] || {}).got = true; render();
+    const ranks = ids().map(id => heldRank(offers.find(o => o.id === id))), bad = [];
+    if (ranks.some((r, i) => i && r < ranks[i - 1])) bad.push("owned games mixed in: " + ranks.join(""));
+    if (!ranks.includes(2)) bad.push("the marked game is gone");
+    if (document.querySelectorAll("#live .heldhead").length !== 1) bad.push("no single Already yours heading");
+    for (const b of document.querySelectorAll("#live .badges")) { const [x, y] = [...b.children].map(e => e.getBoundingClientRect()); if (x && y && x.right > y.left && x.bottom > y.top) { bad.push("badges overlap"); break; } }
+    marks.meta = JSON.parse(had); Object.assign(ui, was); render(); return bad; });
+  check(order.length === 0, `${scheme}: Live drops puts games still to loot first (${order.join(" | ")})`);
+  const soon = await page.evaluate(() => [20 * 6e4, 36e5, 4.95 * 36e5, 30 * 36e5, 72 * 36e5].map(fmtIn).join());
+  check(soon === "20 MINUTES,1 HOUR,5 HOURS,30 HOURS,3 DAYS", `${scheme}: coming up next counts in minutes, hours, then days (${soon})`);
   // The Connector repeating an unchanged status must not redraw the cards (a redraw between press and release loses the click).
   const redraws = await page.evaluate(async () => {
     let n = 0; const mo = new MutationObserver(ms => { for (const m of ms) if ([...m.removedNodes].some(x => x.nodeType === 1 && x.querySelector && x.querySelector("[data-claim],[data-got]"))) n++; });
@@ -166,8 +181,8 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.addInitScript(() => {
     localStorage.setItem("fgr-welcome", "1");
     let st = { on: {}, can: ["GOG", "Epic Games"], never: ["Steam"], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", Steam: "Never." }, running: false, next: 0, runs: [] };
-    window.__ap = [];
-    window.slwDesktop = { info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({ lootHere: true }), onLootClosed() {}, onOpen() {},
+    window.__ap = []; window.__done = [];
+    window.slwDesktop = { lootDone(u) { window.__done.push(u); }, info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({ lootHere: true }), onLootClosed() {}, onOpen() {},
       saves: { state: async () => ({ found: true, auto: false, running: false, last: { at: Date.now() - 2 * 36e5, games: 12, found: 14, bytes: 1, failed: [], someFailed: false } }), backup: async () => ({ ok: true, last: { games: 12 } }), auto: async on => ({ found: true, auto: on, last: null }), onState() {} },
       autopilot: { state: async () => st, run: async () => ({}), onState(f) { window.__push = s => { st = s; f(s); }; },
         set: async (s, on, agreed) => { window.__ap.push([s, on, agreed]); if (on && !agreed && !st.agreed) return { ok: false, error: "needs-consent" }; st = { ...st, agreed: true, on: { ...st.on, [s]: on } }; return { ok: true, state: st }; } } };
@@ -202,6 +217,43 @@ for (const scheme of ["dark", "light", "phone"]) {
       runs: [{ at: Date.now(), why: "daily", items: [{ id: o.id, t: o.title, s: o.store, r: "needs-you", note: "Epic shows a captcha" }] }] }), live);
     await page.waitForTimeout(250);
     check(!!(await page.$(`.apbox a[data-claim="${live.id}"]`)), "app: a game that needs you has a Loot it button in the report");
+    // Every card in the report can be clicked: the store while the game needs you, the game's own page once it is yours, also when the run itself saw it differently.
+    const cards = await page.evaluate(async o => {
+      const kind = () => { const c = document.querySelector(".apbox .runitem"); return { tag: c.tagName, claim: c.dataset.claim || "", open: c.dataset.open || "", text: c.textContent, head: document.querySelector(".apbox .aphead").textContent }; };
+      const need = kind(); claims[o.id] = { status: "owned", via: "library" }; render(); const mine = kind(); document.querySelector(".apbox .runitem").click(); await new Promise(r => setTimeout(r, 200));
+      const opened = ui.open; $("dossier-close").click(); delete claims[o.id]; render(); return { need, mine, opened }; }, live);
+    check(cards.need.tag === "A" && cards.need.claim === live.id && /1 needs one tap/.test(cards.need.head), "app: the whole card of a game that needs you opens the store (" + JSON.stringify(cards.need) + ")");
+    check(cards.mine.open === live.id && cards.opened === live.id && /Already yours/.test(cards.mine.text) && !/captcha/.test(cards.mine.text) && /1 already yours/.test(cards.mine.head) && !/one tap/.test(cards.mine.head), "app: a game your library lists is yours in the report and opens its page (" + JSON.stringify(cards) + ")");
+  }
+  // The moment a game is yours, the next one is in view; what is unfinished can be pressed. In Simple and in Detailed.
+  for (const view of ["detailed", "simple"]) {
+    const flow = await page.evaluate(async view => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], keep = { look: look.view, auto, lib: extLib, st: extStatus, claims, opened }, shown = e => !!e && !!e.offsetParent;
+      const lib = games => window.postMessage({ fgrExt: true, kind: "library", library: { "Epic Games": { at: Date.now(), games } } }, location.origin);
+      look.view = view; applyLook(); claims = {}; opened = {}; extStatus = { "Epic Games": { state: "in" } }; extLib = { "Epic Games": { at: 1, games: [{ t: "Some Old Game" }] } }; applyLib();
+      const now = Date.now(), epic = offers.filter(o => o.store === "Epic Games" && o.platform === "PC" && o.kind === "game" && isLive(o, now) && collectTargets(now).includes(o));
+      if (epic.length < 2) return ["not enough Epic games to test with"];
+      const all = offers; offers = epic.slice(0, 2); const [a, b] = runOrder(offers, now); window.__done = []; ui.tab = "live"; ui.run = true; ui.kind = "all"; ui.dur = "limited"; ui.runList = false; otSkip.clear();
+      // autopilot needs you: a row at the top that opens the store
+      auto = { ...auto, mine: [], runs: [{ at: now, why: "daily", items: [{ id: a.id, t: a.title, s: a.store, r: "needs-you", note: "Epic shows a captcha" }] }] }; render();
+      if (!shown(document.querySelector(`#inbox a.runitem[data-claim="${a.id}"]`))) bad.push("needs-you row");
+      auto = { ...auto, runs: [] }; hubPick = a.id; hubPickOpen = true; render();
+      if (document.querySelector(".onetap h3").textContent !== a.title) bad.push("queue starts with the first game");
+      // both opened, neither confirmed: still in reach
+      opened = { [a.id]: true, [b.id]: true }; render();
+      if ([...document.querySelectorAll("#run .otwait a[data-claim]")].filter(shown).length !== 2) bad.push("opened games out of reach");
+      // the store confirms one: window closes, list moves on, at once
+      lib([{ t: a.title }]); await wait(250);
+      if (!owned(a)) bad.push("not confirmed");
+      if (window.__done.length !== 1) bad.push("store window told " + window.__done.length + " times");
+      if (document.querySelector("#live .card").dataset.open !== b.id) bad.push("next game is not first");
+      const hub = document.querySelector("#homehub .hhero h1"); if (hub && hub.textContent !== b.title) bad.push("big picture stayed on " + hub.textContent);
+      if ([...document.querySelectorAll("#run .otwait a[data-claim]")].filter(shown).length !== 1) bad.push("the looted game still waits");
+      // by hand, and by autopilot from the store's own page
+      (marks.meta[b.id] = marks.meta[b.id] || {}).got = true; render(); if (heldRank(b) !== 2) bad.push("marked by hand"); delete marks.meta[b.id].got;
+      window.__push({ ...auto, on: {}, can: [], never: [], rules: {}, runs: [], mine: [b.id] }); await wait(50); if (!owned(b) || document.querySelector("#live .heldhead + .card") === null) bad.push("autopilot's word");
+      offers = all; look.view = keep.look; auto = keep.auto; extLib = keep.lib; extStatus = keep.st; claims = keep.claims; opened = keep.opened; saveOpened(); applyLook(); render(); return bad; }, view);
+    check(flow.length === 0, `app ${view}: a looted game makes room for the next one (${flow.join(" | ")})`);
   }
   // "I don't use this store" from the side list: gone from the list, from "Sign in to all" and from the loot run, and its autopilot is switched off.
   const drop = await page.evaluate(async () => {

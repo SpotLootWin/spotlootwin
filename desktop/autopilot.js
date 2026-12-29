@@ -65,6 +65,7 @@ function createAutopilot(o) {
   const state = () => ({
     on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
     running: !!running, pauseUntil: data.pauseUntil > now() ? data.pauseUntil : 0, next: anyOn() ? nextDaily(now()) : 0, daily: nextDaily(now()), times: storeTimes(now()), runs: data.runs.slice(0, 10),
+    mine: Object.keys(data.tried).filter(id => DONE.has(data.tried[id].r) && data.tried[id].sure),   // yours by the library, or by the game's own store page when the library names it differently
   });
   const tell = () => { if (o.push) try { o.push(state()); } catch (e) {} };
 
@@ -81,24 +82,28 @@ function createAutopilot(o) {
 
   async function runOnce(why) {
     const started = now();
-    const [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const todo = plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
-    const items = [];
+    let [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
+    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
+    let todo = planned();
+    // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
+    // browser, on the phone) is not tried, and not handed back to you as one that needs you.
+    const ask = [...new Set(todo.map(x => x.s))].filter(s => !paused[s]);
+    if (ask.length) { try { library = (await o.readLibraries(ask)) || library; todo = planned(); } catch (e) {} }
+    const items = [], own = new Set();                   // own: the answer came from that one game's own page, not from a visit for several
     const byStore = {};
     for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
-    for (const [store, list] of Object.entries(byStore)) {
-      if (stopped) break;
+    const lootStore = async (store, list) => {
       if (paused[store]) {
         // Paused for everyone (autopilot-rules.json in the SpotLootWin repository): hand the games to the user, try again later.
         for (const x of list) items.push({ ...x, r: "paused", note: paused[store] });
-        continue;
+        return;
       }
       const step = o.steps[store];
       if (store === "GOG") {
         // One claim address for GOG's giveaway: one visit covers it; the library read below says which game it was.
         const res = await step({ url: list[0].u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         for (const x of list) items.push({ ...x, r: res.r, note: res.note || "" });
-        continue;
+        return;
       }
       // Epic: several new games go through one checkout (fewer orders, fewer captchas). If that checkout does not open,
       // each game is tried on its own page below; once an order was placed, the library read decides.
@@ -107,30 +112,41 @@ function createAutopilot(o) {
         const res = await batch({ items: list }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         if (res.ordered || ["pressed", "already", "signed-out", "ended"].includes(res.r) || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           for (const x of list) items.push({ ...x, r: res.r, note: res.note || "" });
-          continue;
+          return;
         }
       }
       for (const x of list) {
         if (stopped) break;
         const res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
-        items.push({ ...x, r: res.r, note: res.note || "" });
+        items.push({ ...x, r: res.r, note: res.note || "" }); own.add(x.id);
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
           for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
           break;
         }
       }
-    }
-    // The stores have the last word: read the libraries where something was pressed, and only then call it looted.
-    const check = [...new Set(items.filter(x => x.r === "pressed" || x.r === "already").map(x => x.s))];
-    let lib = library;
-    if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
-    for (const x of items) {
-      if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
-      const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
-      if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
-      if (x.r === "already" && !mine) x.note = "The store says it is yours";
-      data.tried[x.id] = { r: x.r, at: started };
+    };
+    // The store has the last word: read its library where something was pressed, and only then call it looted. Store by
+    // store, so an open window shows each game as yours the moment it is, not when the whole run is over.
+    const confirm = async part => {
+      let lib = library;
+      const check = [...new Set(part.filter(x => x.r === "pressed" || x.r === "already").map(x => x.s))];
+      if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
+      for (const x of part) {
+        if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
+        const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
+        if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
+        else if (mine) { x.r = "already"; x.note = ""; }                       // whatever the page said, the library has it
+        if (x.r === "already" && !mine) x.note = "The store says it is yours";
+        data.tried[x.id] = { r: x.r, at: started, sure: mine || own.has(x.id) };
+      }
+      save(); tell();
+    };
+    for (const [store, list] of Object.entries(byStore)) {
+      if (stopped) break;
+      const from = items.length;
+      await lootStore(store, list);
+      await confirm(items.slice(from));
     }
     for (const id of Object.keys(data.tried)) if (started - data.tried[id].at > 60 * 864e5) delete data.tried[id];
     const report = { at: started, why, items };
