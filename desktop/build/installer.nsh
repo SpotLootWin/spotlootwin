@@ -357,16 +357,15 @@ FunctionEnd
 ; electron-builder's own check, which counts processes in a way that misses the last one: when a single SpotLootWin.exe
 ; was left (an app slow to finish quitting), it went on, could not replace the files, and said "SpotLootWin cannot be
 ; closed" without ever having tried to close it.
-; Here the question is the one that matters: can SpotLootWin.exe be written to? Windows refuses that while any copy of
-; it runs, and while a virus scanner holds it. An app that is updating itself gets 5 seconds to quit on its own, then
+; Here the question is the one that matters: can SpotLootWin.exe and app.asar be written to? Windows refuses that while any
+; copy of the app runs, and while a virus scanner holds it. An app that is updating itself gets 5 seconds to quit on its own, then
 ; it is ended, again and again for about 30 seconds. Only after that is the user asked.
 ; No /T on taskkill: this installer was started by the app, so ending the app's whole tree would end the installer too.
-!macro slwExeFree RESULT
-  StrCpy ${RESULT} 1
-  ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+!macro slwFileFree RESULT FILE
+  ${If} ${FileExists} "${FILE}"
     Push $R9
     ClearErrors
-    FileOpen $R9 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" a ; opens without changing anything
+    FileOpen $R9 "${FILE}" a ; opens without changing anything
     ${If} ${Errors}
       StrCpy ${RESULT} 0
     ${Else}
@@ -375,6 +374,11 @@ FunctionEnd
     ClearErrors
     Pop $R9
   ${EndIf}
+!macroend
+!macro slwExeFree RESULT
+  StrCpy ${RESULT} 1
+  !insertmacro slwFileFree ${RESULT} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  !insertmacro slwFileFree ${RESULT} "$INSTDIR\resources\app.asar"
 !macroend
 
 !macro customCheckAppRunning
