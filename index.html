@@ -104,6 +104,7 @@ input[type=search]{flex:1 1 240px}
 .cover .ini{position:absolute;right:-6px;top:-18px;font:700 96px/1 var(--display);color:#ffffff1c;letter-spacing:-.04em;white-space:nowrap}
 .cover .ctitle{position:relative;z-index:1;font:700 17px/1.15 var(--display);text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 1px 8px #000a}
 .badge{position:absolute;z-index:1;top:8px;left:8px;font:700 11.5px var(--mono);padding:3px 7px;background:#000b;color:var(--ink);letter-spacing:.04em}
+.badges{position:absolute;z-index:1;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 8px} .badges .badge{position:static} .badges .badge+.badge{margin-left:auto}
 .badge.hot{background:var(--hot);color:#1a0006} .badge.warn{background:var(--warn);color:#1c1200}
 .badge.have{left:auto;right:8px;background:var(--ok);color:#00170b}
 .badge.wait{left:auto;right:8px;background:var(--ice);color:#00141c}
@@ -227,6 +228,7 @@ html[data-view=simple] .pl-off{border-color:transparent;color:var(--muted)}
 /* Simple view, live drops: one button per card, store and price only. */
 html[data-view=simple] :is(#live,#library) .cact [data-got]:not([aria-pressed="true"]){display:none}
 html[data-view=simple] :is(#live,#library) .cbody .cgen,html[data-view=simple] :is(#live,#library) .tag.tier,html[data-view=simple] #tiers,html[data-view=simple] #states,html[data-view=simple] #sort,html[data-view=simple] #askbay,html[data-view=simple] .pagefoot{display:none!important}
+.heldhead{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:14px 0 0;font:600 17px var(--display)} .heldhead:first-child{margin-top:0} .heldhead .c{font:500 13px var(--mono);color:var(--muted)}
 .simplemore{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font:600 15px var(--body);cursor:pointer}
 .simplemore small{font:500 13px var(--body);color:var(--muted)}.simplemore:hover{border-color:var(--ice)}
 #pside{display:none}
@@ -1621,6 +1623,7 @@ if(DESK&&window.slwDesktop.autopilot){ try{
     if(r&&r.items&&r.items.some(x=>x.r==="looted")){ extAsk("library",{keys:[...new Set(r.items.map(x=>x.s))]}); } render(); });
   window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; freeNowOn=p.freeNow!==false; render(); } }).catch(()=>{});
   deskOff();
+  if(window.slwDesktop.onLists) window.slwDesktop.onLists(()=>{ if(window.FGR_RELOAD) window.FGR_RELOAD(); });   // the app fetched a newer list: show it now, not at the next half-hourly look
   window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
   window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } else if(v==="library"){ closeInst(); closeGame(); ui.tab="play"; render(); scrollTo(0,0); } });
 }catch(e){} }
@@ -1699,6 +1702,8 @@ const owned=o=>cst(o)==="owned"||cst(o)==="claimed";
 const has=o=>!!marks.claimed[o.id]||owned(o);
 /* Three honest states: on your list (you pressed Collect), claimed (you confirmed the store gave it to you), owned (read from the store). */
 const gotIt=o=>owned(o)||!!(marks.meta[o.id]&&marks.meta[o.id].got);
+/* Live drops: what you can still loot comes first, then games you own on another store, then the ones you already have. */
+const heldRank=o=>gotIt(o)?2:elsewhere[o.id]?1:0;
 const canAgent=o=>o.kind==="game"&&o.platform==="PC"&&CLAIMABLE.includes(o.store)&&!/key\)/i.test(o.title);
 function queue(list){
   if(!dbRef||APP) return;
@@ -1757,6 +1762,8 @@ function fmtLeft(ms){
   if(h<48) return Math.floor(h)+" H LEFT";
   return Math.floor(h/24)+" DAYS LEFT";
 }
+/* How long until something starts, in the unit that says most: minutes, then hours, then days. */
+function fmtIn(ms){ const n=(v,w)=>v+" "+w+(v===1?"":"S"), m=Math.max(1,Math.ceil(ms/6e4)); if(m<60) return n(m,"MINUTE"); const h=Math.round(ms/36e5); return h<48?n(h,"HOUR"):n(Math.round(ms/864e5),"DAY"); }
 const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;   // the device asks for less motion: trailers wait for a press
 function fmtDate(iso,time){ try{ const dayOnly=/^\d{4}-\d{2}-\d{2}$/.test(String(iso)); /* a bare date is a calendar day, not midnight UTC: west of UTC it would show the day before */
   return new Date(iso).toLocaleString(undefined,time&&!dayOnly?{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}:{day:"numeric",month:"short",year:"numeric",...(dayOnly?{timeZone:"UTC"}:{})});}catch(e){return iso;} }
@@ -1845,7 +1852,7 @@ function card(o,now){
   const cls=!live?"":ms<48*36e5?"hot":ms<7*864e5?"warn":"";
   return `<article class="card${live?"":" ended"}" data-open="${esc(o.id)}" tabindex="0" aria-label="${esc(o.title)}: details">
     <div class="cover${art(o,false)?" has":""}" style="${coverStyle(o.title)}"><span class="ini" aria-hidden="true">${esc(initials(o.title))}</span>${art(o,false)}
-      <span class="badge ${cls}">${esc(o.duration==="always"&&live?"ALWAYS FREE":fmtLeft(ms))}</span>${cst(o)==="queued"?`<span class="badge wait">CLAIMING…</span>`:cst(o)==="needs-signin"||cst(o)==="needs-you"?`<span class="badge wait hot">NEEDS YOU</span>`:owned(o)?`<span class="badge have">${APP?"✓ IN YOUR "+esc(String(o.store).toUpperCase()):"✓ OWNED"}</span>`:gotIt(o)?`<span class="badge ${APP?"said":"have"}" title="You marked it yourself; the store has not confirmed it">${APP?"MARKED BY YOU":"✓ CLAIMED"}</span>`:elsewhere[o.id]?`<span class="badge else" title="Already in your ${esc(elsewhere[o.id].join(", "))} library">YOU OWN IT ON ${esc(elsewhere[o.id][0].toUpperCase())}</span>`:got?`<span class="badge wait">ON YOUR LIST</span>`:""}
+      <div class="badges"><span class="badge ${cls}">${esc(o.duration==="always"&&live?"ALWAYS FREE":fmtLeft(ms))}</span>${cst(o)==="queued"?`<span class="badge wait">CLAIMING…</span>`:cst(o)==="needs-signin"||cst(o)==="needs-you"?`<span class="badge wait hot">NEEDS YOU</span>`:owned(o)?`<span class="badge have">${APP?"✓ IN YOUR "+esc(String(o.store).toUpperCase()):"✓ OWNED"}</span>`:gotIt(o)?`<span class="badge ${APP?"said":"have"}" title="You marked it yourself; the store has not confirmed it">${APP?"MARKED BY YOU":"✓ CLAIMED"}</span>`:elsewhere[o.id]?`<span class="badge else" title="Already in your ${esc(elsewhere[o.id].join(", "))} library">YOU OWN IT ON ${esc(elsewhere[o.id][0].toUpperCase())}</span>`:got?`<span class="badge wait">ON YOUR LIST</span>`:""}</div>
       <span class="ctitle">${esc(o.title)}</span></div>
     <div class="cbody">
       ${art(o,false)?`<div class="t2">${esc(o.title)}</div>`:""}<div class="meta">${live&&o.kind==="game"&&tasteOf((o.genres||[]).map(tidyTag),o.title).why?`<span class="tag ok" title="${esc(tasteOf((o.genres||[]).map(tidyTag),o.title).why)}">♥ For you</span>`:""}${live&&o.kind==="loot"&&LOOTWHY[lootRank(o,now)]?`<span class="tag ok">${LOOTWHY[lootRank(o,now)]}</span>`:""}${live&&o.duration!=="always"&&o.from&&now-Date.parse(o.from)<36*36e5?`<span class="tag new">New</span>`:""}${wished(o)?`<span class="tag new">Watchlist</span>`:""}<span class="tag tier">${esc(tierOf(o))}</span><span class="tag">${esc(o.store)}</span>${(ALT[o.id]||[]).map(p=>`<span class="tag">+ ${esc(p)}</span>`).join("")}${(XALT[o.id]||[]).map(x=>`<a class="tag" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" data-claim="${esc(x.id)}" title="Also free on ${esc(x.store)}: open it there">+ ${esc(x.store)} ↗</a>`).join("")}${o.duration==="trial"?`<span class="tag need">Trial</span>`:""}${isDemo(o)?`<span class="tag">Demo</span>`:""}${mm(o.id).fav?`<span class="tag ok">★</span>`:""}${ST[mm(o.id).st]?`<span class="tag ok">${ST[mm(o.id).st]}</span>`:""}${o.platform&&o.platform!=="PC"&&o.platform!==o.store?`<span class="tag">${esc(o.platform)}</span>`:""}${o.needs?`<span class="tag need">${esc(o.needs)}</span>`:""}${o.trust==="third"?`<span class="tag need" title="This link goes to ${esc(o.host||"another site")}, not to a store. We have not checked that site">Third-party site</span>`:""}${o.kind==="loot"&&lootFor(o)?`<span class="tag ok">For your game</span>`:""}</div>
@@ -2176,10 +2183,10 @@ function renderCore(){
   const pls=[...new Set(pool2.map(o=>o.platform).filter(Boolean))].sort();
   if(ui.plat!=="all"&&!pls.includes(ui.plat)) ui.plat="all";
   { const pg=pool2.filter(o=>!ui.good||good(o)); chips($("platf"),[["all","All",pg.filter(o=>!folded(o)).length],...pls.map(p=>[p,p,pg.filter(o=>o.platform===p).length])],ui.plat,"plat"); }
-  const rows=pool2.filter(o=>(ui.plat==="all"||o.platform===ui.plat)&&!(ui.plat==="all"&&folded(o))&&(!ui.good||good(o))&&!hidden(o)).sort((a,b)=>lootRank(a,now)-lootRank(b,now)||left(a,now)-left(b,now)||lightLast(a,b)||(b.pop||0)-(a.pop||0)||(b.rating||0)-(a.rating||0)||a.title.localeCompare(b.title));
+  const rows=pool2.filter(o=>(ui.plat==="all"||o.platform===ui.plat)&&!(ui.plat==="all"&&folded(o))&&(!ui.good||good(o))&&!hidden(o)).sort((a,b)=>heldRank(a)-heldRank(b)||lootRank(a,now)-lootRank(b,now)||left(a,now)-left(b,now)||lightLast(a,b)||(b.pop||0)-(a.pop||0)||(b.rating||0)-(a.rating||0)||a.title.localeCompare(b.title));
   const up=upcoming.filter(u=>Date.parse(u.from)>now).sort((a,b)=>Date.parse(a.from)-Date.parse(b.from));
-  $("upcoming").innerHTML=up.length?`<div class="pgroup"><span class="lbl">Coming up next</span><div class="rel">${up.map(u=>{ const d=Math.ceil((Date.parse(u.from)-now)/864e5);
-    return `<div class="relrow"><div class="d">${art(u,false)?`<div class="cover thumb">${art(u,false)}</div>`:""}${esc(fmtDate(u.from,true))}<small>FREE IN ${d} ${d===1?"DAY":"DAYS"}</small></div><div><h3>${esc(u.title)}</h3><div class="meta">${settings.auto==="all"||(settings.auto==="good"&&good(u))?`<span class="tag ok">Will be auto-collected</span>`:""}${u.tier?`<span class="tag tier">${esc(u.tier)}</span>`:""}<span class="tag">${esc(u.store||"")}</span>${u.price?`<span class="price"><s>${esc(u.cur||"€")}${esc(Number(u.price).toFixed(2))}</s></span>`:""}</div><p>${esc(u.desc||"")}</p></div><div class="row"><a class="btn ghost slim" href="${esc(calUrl(u))}" target="_blank" rel="noopener">Add to calendar ↗</a><a class="btn ghost slim" href="${esc(safeUrl(u.url))}" target="_blank" rel="noopener">Store page ↗</a></div></div>`; }).join("")}</div></div>`:"";
+  $("upcoming").innerHTML=up.length?`<div class="pgroup"><span class="lbl">Coming up next</span><div class="rel">${up.map(u=>{ 
+    return `<div class="relrow"><div class="d">${art(u,false)?`<div class="cover thumb">${art(u,false)}</div>`:""}${esc(fmtDate(u.from,true))}<small>FREE IN ${fmtIn(Date.parse(u.from)-now)}</small></div><div><h3>${esc(u.title)}</h3><div class="meta">${settings.auto==="all"||(settings.auto==="good"&&good(u))?`<span class="tag ok">Will be auto-collected</span>`:""}${u.tier?`<span class="tag tier">${esc(u.tier)}</span>`:""}<span class="tag">${esc(u.store||"")}</span>${u.price?`<span class="price"><s>${esc(u.cur||"€")}${esc(Number(u.price).toFixed(2))}</s></span>`:""}</div><p>${esc(u.desc||"")}</p></div><div class="row"><a class="btn ghost slim" href="${esc(calUrl(u))}" target="_blank" rel="noopener">Add to calendar ↗</a><a class="btn ghost slim" href="${esc(safeUrl(u.url))}" target="_blank" rel="noopener">Store page ↗</a></div></div>`; }).join("")}</div></div>`:"";
   { const evs=events.filter(e=>e&&e.title&&Date.parse(e.to)>now&&Date.parse(e.from)-now<7*864e5&&!marks.off[e.store]);
     const listOld=status&&status.updatedAt&&now-Date.parse(status.updatedAt)>36*36e5, us=updSay();
     const needSetup=!DESK&&location.hostname==="localhost"&&upd&&!upd.down&&!upd.old&&(!upd.git||!upd.linked);
@@ -2190,7 +2197,7 @@ function renderCore(){
   /* Simple view: only games you can keep on this device, from a store, with no subscription you don't have.
      Phones, consoles, playtests, key sites and subscription games wait behind one button. */
   const simpleCut=look.view==="simple"&&!ui.simpleAll?rows.filter(o=>!simpleKeep(o)):[], shownRows=simpleCut.length?rows.filter(simpleKeep):rows;
-  $("live").innerHTML=rows.length?shownRows.map(o=>card(o,now)).join("")+(simpleCut.length?`<button class="simplemore" data-act="simple-all">Show ${simpleCut.length} more<small>${esc([...new Set(simpleCut.map(o=>o.platform&&!onDevice(o)?(/iOS|Android/.test(o.platform)?"phones":"consoles"):o.needs?"subscriptions":o.trust==="third"||o.trust==="via"?"key sites":"playtests and extras"))].join(", "))}</small></button>`:look.view==="simple"&&ui.simpleAll?`<button class="simplemore" data-act="simple-all">Show fewer<small>only games you can keep on this ${esc(DEV==="PC"?"PC":"device")}</small></button>`:""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
+  $("live").innerHTML=rows.length?shownRows.map((o,i)=>(heldRank(o)&&(!i||!heldRank(shownRows[i-1]))?`<h2 class="heldhead">Already yours<span class="c">${shownRows.length-i}</span></h2>`:"")+card(o,now)).join("")+(simpleCut.length?`<button class="simplemore" data-act="simple-all">Show ${simpleCut.length} more<small>${esc([...new Set(simpleCut.map(o=>o.platform&&!onDevice(o)?(/iOS|Android/.test(o.platform)?"phones":"consoles"):o.needs?"subscriptions":o.trust==="third"||o.trust==="via"?"key sites":"playtests and extras"))].join(", "))}</small></button>`:look.view==="simple"&&ui.simpleAll?`<button class="simplemore" data-act="simple-all">Show fewer<small>only games you can keep on this ${esc(DEV==="PC"?"PC":"device")}</small></button>`:""):`<div class="note" style="grid-column:1/-1">${!loaded?"Loading the latest offers…":live.length?"<b>Nothing in this filter.</b> Try another store.":"<b>No live drops on file.</b> The next daily sweep will fill this in."}</div>`;
 
   const stOf=o=>isLive(o,now)?"live":"ended";
   const stMatch=(o,v)=>hidden(o)&&v!=="hidden"?false:v==="demo"?isDemo(o):isDemo(o)&&!["mine","fav","hidden"].includes(v)?false:v==="all"||(v==="mine"?has(o):v==="fav"?!!mm(o.id).fav:v==="hidden"?hidden(o):v==="yours"?(owned(o)||gotIt(o)):v==="notyours"?(stOf(o)==="live"&&!owned(o)&&!gotIt(o)&&(o.kind==="game"||o.kind==="loot")):["playing","backlog","done"].includes(v)?mm(o.id).st===v:stOf(o)===v);

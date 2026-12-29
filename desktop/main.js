@@ -110,6 +110,7 @@ async function refreshLists() {
   const r = await refreshFiles();
   // Something new on the list: autopilot looks at once (it does nothing for stores where it is off).
   if (r.changed && autopilot) autopilot.run("spotted").catch(() => {});
+  if (r.changed) tellPage("app:lists", {});         // an open window shows the new list at once
   if (r.changed) tellFresh().catch(() => {});
   return r;
 }

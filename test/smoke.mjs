@@ -107,6 +107,21 @@ for (const scheme of ["dark", "light", "phone"]) {
     ui.kind = "all"; render(); return bad;
   });
   check(miscount.length === 0, `${scheme}: filter counts match the cards shown (${miscount.slice(0, 4).join(" | ")})`);
+  // Live drops: a game you got moves below the ones still to loot, at once, under "Already yours"; the two badges never overlap.
+  const order = await page.evaluate(() => {
+    const had = JSON.stringify(marks.meta), ids = () => [...document.querySelectorAll("#live .card")].map(c => c.dataset.open), was = { kind: ui.kind, dur: ui.dur };
+    ui.tab = "live"; ui.kind = "game"; ui.dur = "limited"; render();
+    const first = ids().find(id => !heldRank(offers.find(o => o.id === id))); if (!first) return ["no game to test with"];
+    (marks.meta[first] = marks.meta[first] || {}).got = true; render();
+    const ranks = ids().map(id => heldRank(offers.find(o => o.id === id))), bad = [];
+    if (ranks.some((r, i) => i && r < ranks[i - 1])) bad.push("owned games mixed in: " + ranks.join(""));
+    if (!ranks.includes(2)) bad.push("the marked game is gone");
+    if (document.querySelectorAll("#live .heldhead").length !== 1) bad.push("no single Already yours heading");
+    for (const b of document.querySelectorAll("#live .badges")) { const [x, y] = [...b.children].map(e => e.getBoundingClientRect()); if (x && y && x.right > y.left && x.bottom > y.top) { bad.push("badges overlap"); break; } }
+    marks.meta = JSON.parse(had); Object.assign(ui, was); render(); return bad; });
+  check(order.length === 0, `${scheme}: Live drops puts games still to loot first (${order.join(" | ")})`);
+  const soon = await page.evaluate(() => [20 * 6e4, 36e5, 4.95 * 36e5, 30 * 36e5, 72 * 36e5].map(fmtIn).join());
+  check(soon === "20 MINUTES,1 HOUR,5 HOURS,30 HOURS,3 DAYS", `${scheme}: coming up next counts in minutes, hours, then days (${soon})`);
   // The Connector repeating an unchanged status must not redraw the cards (a redraw between press and release loses the click).
   const redraws = await page.evaluate(async () => {
     let n = 0; const mo = new MutationObserver(ms => { for (const m of ms) if ([...m.removedNodes].some(x => x.nodeType === 1 && x.querySelector && x.querySelector("[data-claim],[data-got]"))) n++; });

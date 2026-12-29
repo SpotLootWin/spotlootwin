@@ -71,6 +71,7 @@ function exposeApp(win) {
     // Where store pages open: in a SpotLootWin window signed in to the store (default), or in the user's browser.
     prefs: p => ipcRenderer.invoke("app:prefs", p && typeof p.lootHere === "boolean" ? { lootHere: p.lootHere } : null),
     onLootClosed: fn => { if (typeof fn === "function") ipcRenderer.on("app:loot-closed", () => fn()); },
+    onLists: fn => { if (typeof fn === "function") ipcRenderer.on("app:lists", () => fn()); },
     onOpen: fn => { if (typeof fn === "function") ipcRenderer.on("app:open", (e, v) => fn(String(v && v.view || ""))); },
     // The app's part of "Copy report" (desktop/diagnostics.js): versions, update, autopilot and backup state, the update
     // log's last lines, with nothing personal in it.
