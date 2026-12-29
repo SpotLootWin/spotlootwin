@@ -1067,14 +1067,15 @@ async function checkWatches(force){ const ids=Object.keys(watches); if(!ids.leng
 let followBusy=false;
 const relOf=t=>relAll().find(r=>ctitle(r.title)===ctitle(t))||null;
 async function checkFollows(force){ const keys=Object.keys(marks.wish); if(!keys.length||followBusy) return; let last=0; try{ last=+localStorage.getItem("fgr-follow-at")||0; }catch(e){} if(!force&&Date.now()-last<12*36e5) return;
-  followBusy=true; if(ui.tab==="releases") render(); const now=Date.now(), news=[]; let looked=0;
+  followBusy=true; if(ui.tab==="releases") render(); const now=Date.now(), news=[]; let looked=0, failed=false;
   for(const k of keys){ const w=marks.wish[k]; if(!w) continue; const r=relOf(w.t), out=r?Date.parse(r.date)<=now:null;
     if(r&&out&&!w.outTold){ if((w.at||0)<Date.parse(r.date)) news.push(w.t+" is out now"); w.outTold=true; }
     if((out===null||out)&&looked<15&&(force||now-(w.pAt||0)>12*36e5)){ looked++;
       try{ const l=await csGet("games?title="+encodeURIComponent(w.t)+"&limit=5"), hit=(Array.isArray(l)?l:[]).find(x=>x&&ctitle(x.external)===ctitle(w.t)); w.pAt=now;
         if(hit&&Number(hit.cheapest)>=0){ const p=Number(hit.cheapest); if(w.p!=null&&p<=Number(w.p)*0.85){ news.push(`${w.t} dropped to ${p===0?"free":usd(p)} (was ${usd(w.p)})`); w.was=w.p; } else if(w.p!=null&&p>Number(w.p)) delete w.was; w.p=p; w.gid=String(hit.gameID||""); } }
-      catch(e){ break; } await new Promise(res=>setTimeout(res,350)); } }
+      catch(e){ failed=true; break; } await new Promise(res=>setTimeout(res,350)); } }
   try{ localStorage.setItem("fgr-follow-at",String(now)); }catch(e){} saveMarks(); followBusy=false;
+  if(force==="say"&&!news.length) toast(failed?"The price check did not answer. Try again in a minute":"Checked. Nothing new on the games you follow");
   if(news.length){ const line=news.slice(0,3).join(" · ")+(news.length>3?` and ${news.length-3} more`:""); toast(line);
     try{ if(typeof Notification!=="undefined"&&Notification.permission==="granted"&&navigator.serviceWorker){ const reg=await navigator.serviceWorker.getRegistration(); if(reg) reg.showNotification(news.length===1?news[0]:news.length+" updates on games you follow",{body:line,tag:"fgr-follow",icon:"icons/icon-192.png",data:{url:"./#releases"}}); } }catch(e){} }
   render(); }
@@ -2507,7 +2508,7 @@ $("surprise").addEventListener("click",()=>{
   if(!p.length){ toast("Nothing to pick from yet"); return; }
   ui.open=p[Math.floor(Math.random()*p.length)].id; renderDossier();
 });
-$("wishform").addEventListener("submit",e=>{ e.preventDefault(); const t=$("wishq").value.trim(); if(!t) return; marks.wish[slug(t)]={t,at:Date.now()}; saveMarks(); $("wishq").value=""; toast("Following "+t+". You are told when it is out, cheaper, or free"); render(); setTimeout(()=>checkFollows(true),800); });
+$("wishform").addEventListener("submit",e=>{ e.preventDefault(); const t=$("wishq").value.trim(); if(!t){ $("wishq").focus(); toast("Type a game's name first"); return; } marks.wish[slug(t)]={t,at:Date.now()}; saveMarks(); $("wishq").value=""; toast("Following "+t+". You are told when it is out, cheaper, or free"); render(); setTimeout(()=>checkFollows(true),800); });
 $("checkin").addEventListener("click",async()=>{
   const mcp=window.claude&&window.claude.use?await window.claude.use("mcp").catch(()=>null):null;
   if(!mcp){ toast("The check can only be started from inside Claude"); return; }
@@ -2920,7 +2921,7 @@ async function appAct(a,d){
   if(a.startsWith("obs-")){ await obsAct(a); return; }
   if(a.startsWith("clip")){ await clipAct(a,d); return; }
   if(a==="pw-check"){ checkWatches(true); return; }
-  if(a==="follow-check"){ checkFollows(true); return; }
+  if(a==="follow-check"){ checkFollows("say"); return; }
   if(a==="follow-price"){ ui.tab="deals"; render(); findGame(d.v); return; }
   if(a==="pw-stop"){ delete watches[String(d.v)]; savePw(); toast("Stopped watching"); render(); return; }
   if(a==="pw-add"){ const p=Number(d.p); if(!isFinite(p)) return; watchGame(d.v,d.t,Math.max(0,p-0.01),{price:d.p,storeID:d.s,dealID:d.d}); toast("Watching "+d.t+". You are told when it costs less than "+usd(p)); render(); return; }
