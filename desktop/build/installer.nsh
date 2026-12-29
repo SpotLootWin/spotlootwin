@@ -353,6 +353,71 @@ Function un.slwSkipPage
 FunctionEnd
 !endif
 
+; Closing a running SpotLootWin before its files are replaced. Used by the installer and the uninstaller instead of
+; electron-builder's own check, which counts processes in a way that misses the last one: when a single SpotLootWin.exe
+; was left (an app slow to finish quitting), it went on, could not replace the files, and said "SpotLootWin cannot be
+; closed" without ever having tried to close it.
+; Here the question is the one that matters: can SpotLootWin.exe and app.asar be written to? Windows refuses that while any
+; copy of the app runs, and while a virus scanner holds it. An app that is updating itself gets 5 seconds to quit on its own, then
+; it is ended, again and again for about 30 seconds. Only after that is the user asked.
+; No /T on taskkill: this installer was started by the app, so ending the app's whole tree would end the installer too.
+!macro slwFileFree RESULT FILE
+  ${If} ${FileExists} "${FILE}"
+    Push $R9
+    ClearErrors
+    FileOpen $R9 "${FILE}" a ; opens without changing anything
+    ${If} ${Errors}
+      StrCpy ${RESULT} 0
+    ${Else}
+      FileClose $R9
+    ${EndIf}
+    ClearErrors
+    Pop $R9
+  ${EndIf}
+!macroend
+!macro slwExeFree RESULT
+  StrCpy ${RESULT} 1
+  !insertmacro slwFileFree ${RESULT} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+  !insertmacro slwFileFree ${RESULT} "$INSTDIR\resources\app.asar"
+!macroend
+
+!macro customCheckAppRunning
+  Push $R6
+  Push $R7
+  Push $R8
+  !insertmacro slwExeFree $R7
+  ${If} $R7 == 0
+  ${AndIf} ${isUpdated}
+    StrCpy $R6 0
+    ${DoWhile} $R7 == 0
+      ${If} $R6 >= 20
+        ${ExitDo}
+      ${EndIf}
+      IntOp $R6 $R6 + 1
+      Sleep 250
+      !insertmacro slwExeFree $R7
+    ${Loop}
+  ${EndIf}
+  StrCpy $R6 0
+  ${DoWhile} $R7 == 0
+    ${If} $R6 >= 30
+      StrCpy $R6 0
+      ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDCANCEL`
+        SetErrorLevel 2
+        Quit
+      ${EndIf}
+    ${EndIf}
+    IntOp $R6 $R6 + 1
+    nsExec::Exec /TIMEOUT=10000 '"$SYSDIR\taskkill.exe" /F /IM "${APP_EXECUTABLE_FILENAME}"'
+    Pop $R8
+    Sleep 1000
+    !insertmacro slwExeFree $R7
+  ${Loop}
+  Pop $R8
+  Pop $R7
+  Pop $R6
+!macroend
+
 ; After the files and shortcuts are in place: tell Windows the icons changed, so a taskbar pin or Start menu
 ; tile left from an earlier install does not keep a blank cached icon. ie4uinit -show rebuilds the icon cache
 ; for this user (Windows 10 and 11); the installer is 32-bit, so the 64-bit copy is reached through Sysnative.

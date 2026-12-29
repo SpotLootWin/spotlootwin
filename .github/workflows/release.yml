@@ -127,6 +127,14 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -Wait -RedirectStandardOutput smoke.txt -RedirectStandardError smoke-err.txt
           Get-Content smoke.txt, smoke-err.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Write-Host "The app did not start correctly (exit $($p.ExitCode))"; exit 1 }
+      # What an update does on someone's PC: the released app is installed and still open when the new installer runs.
+      # "app": the whole app is running. "leftover": one last process that will not quit.
+      - name: Update over the released app while it is still open
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./test/windows-update.ps1 -New (Get-ChildItem desktop/dist/SpotLootWin-Setup-*.exe | Select-Object -First 1).FullName
       # Signing, in two rounds: first the app itself, then the installer built around the signed app.
       - name: Hand the app to SignPath
         if: env.SIGN == 'true'
