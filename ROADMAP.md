@@ -1,6 +1,6 @@
 # SpotLootWin: roadmap
 
-Updated 24 December 2026. Goal: one free, open-source home for PC games that spots every free game, loots it into your
+Updated 29 December 2026. Goal: one free, open-source home for PC games that spots every free game, loots it into your
 store accounts, and puts every game you own on one screen with a Play button. *Spot it, Loot it, Win it!*
 
 ## Ground rules
@@ -24,20 +24,22 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
 | Autopilot | Epic, GOG and itch.io, off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
 | Install and Play | Epic and GOG games download, update, repair and start from the app, without the stores' launchers. The downloaders ([Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl)) are fetched once, after you agree. On Linux games run through Proton ([umu](https://github.com/Open-Wine-Components/umu-launcher)). New: still to be proven on more PCs |
+| Save-game backup | With Ludusavi, daily if you switch it on, shown on each game's page |
 | Chrome Connector | Same store checks for people using SpotLootWin in Chrome instead of the app |
-| Android app | In review: alerts and one-tap claiming on the phone, same account as the PC through your own Google Drive |
+| Linux, Steam Deck and Mac | The same app, built with each release. Not yet tried on a real Steam Deck |
+| Any browser and TV | https://spotlootwin.github.io/spotlootwin/ for iPhone, Android and any browser, and /tv/ for a TV or console |
+| Android app | Test build: alerts, one checkout for all Epic games, one-tap claiming, and games the PC could not finish handed to the phone. Sharing one account with the PC waits on a Google Cloud project |
 
 ## Next
 
 1. **Signed installer.** Apply to the SignPath Foundation (free for open-source projects) so Windows stops saying
    "Unknown publisher". Steps: [docs/code-signing.md](docs/code-signing.md).
 2. **Autopilot, carefully wider.** Watch the Epic, GOG and itch.io steps on real accounts for a few weeks; then consider
-   Amazon Prime codes (routed to Epic and GOG). One Epic checkout for several free games at once.
+   Amazon Prime codes (routed to Epic and GOG).
 3. **Phone alerts without the phone app.** The free-games job posts each new game to a public ntfy topic.
-4. **Save-game backup** with Ludusavi, shown on each game's page.
-5. **Install and Play, wider**: Amazon games (Nile), a speed limit, cloud saves.
-6. **Android app** released, then the same account on the PC (already built, waiting on a Google Cloud project).
-7. **Lite mode and the Sunday digest**: a tray-only edition, and one weekly message (spotted, looted, missed, coming).
+4. **Install and Play, wider**: Amazon games (Nile), a speed limit, cloud saves.
+5. **Android app** released, then the same account on the PC (already built, waiting on a Google Cloud project).
+6. **Lite mode**: a tray-only edition.
 
 ## Not planned
 

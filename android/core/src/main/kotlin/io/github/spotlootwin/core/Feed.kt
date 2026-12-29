@@ -8,7 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import java.time.Instant
 
-/** The public feed the PC app reads too: feed.json on the repository's main branch, rebuilt every three hours. */
+/** The public feed the PC app reads too: feed.json on the repository's main branch, rebuilt about every hour and at the stores' release hours. */
 const val FEED_URL = "https://raw.githubusercontent.com/SpotLootWin/spotlootwin/main/feed.json"
 
 /** One offer from the feed. Only the fields the phone uses; the rest of the feed is ignored. */
