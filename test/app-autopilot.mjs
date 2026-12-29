@@ -337,4 +337,15 @@ function itchRun(pages, opts = {}) {
   assert.deepEqual((await ap.run("manual")).items.map(x => [x.r, x.note]), [["already", ""], ["looted", ""]]); ap.stop();
 }
 
+/* Two stores in one run: the first store's library is read, and the page told, before the second store starts. A GOG visit
+   that covers several games never makes a game yours by itself; a game's own page does. */
+{
+  const seen = [];
+  const { ap, reads, pushes } = rig({ "Epic Games": async () => { seen.push(["epic", reads.length]); return { r: "already" }; }, GOG: async () => { seen.push(["gog", reads.length, pushes[pushes.length - 1].mine.join()]); return { r: "already" }; } }, { after: lib => lib });
+  ap.set("Epic Games", true, true); ap.set("GOG", true, true);
+  await ap.run("manual");
+  assert.equal(seen[seen.length - 1][0], "gog"); assert.equal(seen[seen.length - 1][1], 2, "Epic was read again before GOG began"); assert.equal(seen[seen.length - 1][2], "e1,e2");
+  assert.deepEqual(ap.state().mine, ["e1", "e2"]); ap.stop();
+}
+
 console.log("autopilot: all checks passed");

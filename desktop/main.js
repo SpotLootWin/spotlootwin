@@ -13,6 +13,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createStoreHost, PARTITION } = require("./store-host.js");
 const { createAutopilot } = require("./autopilot.js");
+const { watchLoot } = require("./loot-watch.js");
 const claimers = require("./claimers.js");
 const { createSaves } = require("./saves.js");
 const diagnostics = require("./diagnostics.js");
@@ -253,6 +254,7 @@ function appIpc() {
     return { lists, update: upd, version: app.getVersion() };
   });
   ipcMain.handle("app:install-update", e => { if (fromApp(e)) installUpdate(); return null; });
+  ipcMain.handle("app:loot-done", (e, url) => { if (fromApp(e)) lootDone(url); return null; });
   ipcMain.handle("app:prefs", (e, p) => {
     if (!fromApp(e)) return null;
     if (p && typeof p.lootHere === "boolean") setPrefs({ lootHere: p.lootHere });
@@ -319,9 +321,17 @@ function nextLoot() {
   w.webContents.setWindowOpenHandler(({ url: u }) => /^https:\/\//i.test(u) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, width: 520, height: 760 } } : (openOutside(u), { action: "deny" }));
   w.webContents.on("will-navigate", (e, u) => { if (!/^https?:|^about:blank$/i.test(u)) { e.preventDefault(); openOutside(u); } });
   w.once("ready-to-show", () => { w.show(); w.focus(); });
-  w.on("closed", () => { if (lootWin === w) { lootWin = null; tellPage("app:loot-closed", { url }); nextLoot(); } });
+  // The moment the store says the game is yours, the page reads your library; it asks for this window to close once the library agrees.
+  const stopWatch = watchLoot(w.webContents, () => tellPage("app:loot-closed", { url }));
+  w.on("closed", () => { stopWatch(); if (lootWin === w) { lootWin = null; tellPage("app:loot-closed", { url }); nextLoot(); } });
   lootWin = w;
   w.loadURL(url).catch(() => {});
+}
+/* The library lists the game: this window is done. Closing it opens the next one in the queue, or brings SpotLootWin back. */
+function lootDone(url) {
+  const w = lootWin; if (!w || w.isDestroyed()) return;
+  try { if (new URL(w.loadingUrl).href !== new URL(String(url)).href) return; } catch (e) { return; }
+  setTimeout(() => { if (!w.isDestroyed()) w.close(); }, 1200);
 }
 function openFromPage(url) {
   if (lootHere() && STORE_PAGE.test(url)) openLoot(url); else openOutside(url);

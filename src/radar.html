@@ -233,6 +233,7 @@ html[data-view=simple] :is(#live,#library) .cbody .cgen,html[data-view=simple] :
 .otcard{display:grid;grid-template-columns:minmax(160px,300px) minmax(0,1fr);gap:18px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--panel2)}
 .otart{position:relative;aspect-ratio:16/9;border:0;border-radius:10px;overflow:hidden;padding:0;cursor:pointer}.otart .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .otbody{display:flex;flex-direction:column;gap:8px;min-width:0}.otbody h3{margin:0;font:700 22px var(--display)}.otbody p{margin:0}
+.otwait{display:flex;flex-direction:column;gap:6px;margin-top:10px} .otwait .runitem>.lnk{text-align:left;color:var(--ink);font-weight:600;white-space:normal}
 .otdone{margin:4px 0;font:600 16px var(--display);color:var(--ok)}
 @media (max-width:700px){ .otcard{grid-template-columns:1fr} }
 .stamp{position:fixed;left:50%;top:38%;z-index:60;transform:translate(-50%,-50%) rotate(-8deg);display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 26px;border:4px solid var(--ok);border-radius:12px;background:#07140dee;color:var(--ok);pointer-events:none;box-shadow:0 20px 60px #000a}
@@ -1388,15 +1389,24 @@ const nameKey=t=>ctitle(String(t||"").replace(/\s*\((?:steam|epic|gog)?\s*key\)\
    so the game is ticked by the store itself. At most once every 20 seconds per store. */
 const LIBSTORES=["Steam","GOG","Epic Games","itch.io","IndieGala","Stove"];
 let verifying={}, lastVerify={};
-function verifyOpened(){
+function verifyOpened(again){
   if(!window.FGR_APP||!ext) return;
   const now=Date.now(), stores=[...new Set(offers.filter(o=>opened[o.id]&&!owned(o)&&LIBSTORES.includes(o.store)&&(!o.platform||o.platform==="PC")).map(o=>o.store))].filter(st=>now-(lastVerify[st]||0)>20000);
   if(!stores.length) return;
   stores.forEach(st=>{ lastVerify[st]=now; verifying[st]=true; });
   extAsk("library",{keys:stores,force:true}); render();
   setTimeout(()=>{ stores.forEach(st=>{ delete verifying[st]; }); render(); },45000);
+  // A store can take a moment to list a new game: look once more before calling it "not in your account yet".
+  if(!again) setTimeout(()=>verifyOpened(true),25000);
 }
-if(window.FGR_APP){ window.addEventListener("focus",()=>setTimeout(verifyOpened,1500)); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(verifyOpened,1500); }); }
+/* Games you took without SpotLootWin (on the phone, in another browser): when you come back to the window, read the libraries
+   of the stores that still have something to loot. At most every 10 minutes, and only stores read without opening a window. */
+let lookedAt=0;
+function lookOutside(){
+  if(!window.FGR_APP||!ext||Date.now()-lookedAt<10*60000) return; const now=Date.now();
+  const stores=["GOG","Epic Games","itch.io"].filter(st=>extStatus[st]&&extStatus[st].state==="in"&&extLib[st]&&!extLib[st].fails&&now-(extLib[st].at||0)>10*60000&&collectTargets(now).some(o=>o.store===st&&!owned(o)));
+  if(!stores.length) return; lookedAt=now; extAsk("library",{keys:stores,force:true}); }
+if(window.FGR_APP){ const back=()=>setTimeout(()=>{ verifyOpened(); lookOutside(); },1500); window.addEventListener("focus",back); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) back(); }); }
 /* elsewhere[offer id] = the other stores where you already own that game (Connector libraries and the PC scan). */
 let elsewhere={};
 const verifiable=o=>!!window.FGR_APP&&!!ext&&LIBSTORES.includes(o.store)&&(!o.platform||o.platform==="PC")&&!!extLib[o.store];
@@ -1424,6 +1434,7 @@ function applyLib(){
   for(const k in claims) if(claims[k]&&claims[k].via==="library") delete claims[k];
   for(const o of offers){ if(!extLib[o.store]||(o.platform&&o.platform!=="PC")) continue;          // store lists do not say which device; phone versions are not assumed
     if(idx[o.store+"|"+nameKey(o.title)]||(o.store==="itch.io"&&itchPage(o.url)&&idx["itch|"+itchPage(o.url)])||(o.store==="Steam"&&o.steam&&idx["steam|"+o.steam])) claims[o.id]={status:"owned",via:"library",at:new Date(extLib[o.store].at||Date.now()).toISOString()}; }
+  for(const id of (auto&&auto.mine)||[]) if(!owned({id})) claims[id]={status:"owned",via:"library",at:new Date().toISOString()};   // autopilot: the store said so on the game's own page
   for(const o of offers){ if(o.kind!=="game"||(o.platform&&o.platform!=="PC")||(claims[o.id]&&claims[o.id].via==="library")) continue;
     const st=new Set(byTitle[nameKey(o.title)]||[]); if(o.steam&&idx["steam|"+o.steam]) st.add("Steam"); st.delete(o.store);
     if(st.size) elsewhere[o.id]=[...st].sort(); }
@@ -1451,6 +1462,7 @@ if(window.FGR_APP) window.addEventListener("message",e=>{ const d=e.data;
     lsSet("fgr-lib",JSON.stringify(extLib)); applyLib(); render.libDone=offers.length;
     for(const st in d.library) if(d.library[st]&&d.library[st].at>(lastVerify[st]||0)) delete verifying[st];
     const fresh=offers.filter(o=>owned(o)&&!before.has(o.id)&&opened[o.id]);
+    if(DESK&&window.slwDesktop.lootDone) fresh.forEach(o=>window.slwDesktop.lootDone(safeUrl(o.url)));
     if(fresh.length&&before.size) toast("✓ Confirmed in your account: "+fresh.slice(0,3).map(o=>o.title).join(", ")+(fresh.length>3?" and "+(fresh.length-3)+" more":"")); }
   if(d.status){ const sk=s=>JSON.stringify(Object.keys(s||{}).sort().map(k=>[k,(s[k]||{}).state,(s[k]||{}).user||""])), same=sk(d.status)===sk(extStatus); extStatus=d.status; try{ localStorage.setItem("fgr-ext",JSON.stringify(extStatus)); }catch(x){}
     if(same&&d.kind==="status"&&!d.library) return; }   /* the Connector repeats its status often; redrawing for nothing made buttons lose clicks */
@@ -1593,18 +1605,22 @@ function lootedStamp(titles){ if(!titles.length) return; const el=document.creat
   el.innerHTML=`<b>LOOTED</b><span>${esc(titles.slice(0,2).join(", "))}${titles.length>2?" +"+(titles.length-2):""}</span>`; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
 function checkLooted(now){ try{ const ids=collectTargets(now,true).filter(o=>owned(o)).map(o=>o.id); if(lootSeen===null){ lootSeen=new Set(ids); return; }
   const fresh=ids.filter(id=>!lootSeen.has(id)); fresh.forEach(id=>lootSeen.add(id)); const mine=fresh.filter(id=>opened[id]); if(mine.length) lootedStamp(mine.map(id=>(offers.find(o=>o.id===id)||{}).title||"").filter(Boolean)); }catch(e){} }
+let apNeedIds=new Set();   /* games autopilot handed back to you */
 let auto=null, apAsk="", apBusy=false, lootHereOn=true, freeNowOn=true;
 /* The app's "Free now" notifications skip the stores hidden here. */
 function deskOff(){ if(DESK&&window.slwDesktop.prefs) window.slwDesktop.prefs({off:Object.keys(marks.off).filter(k=>marks.off[k])}).catch(()=>{}); }
 if(DESK&&window.slwDesktop.autopilot){ try{
-  window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; render(); } }).catch(()=>{});
-  window.slwDesktop.autopilot.onState(st=>{ const was=auto&&auto.runs&&auto.runs[0]&&auto.runs[0].at; auto=st;
+  window.slwDesktop.autopilot.state().then(st=>{ if(st){ auto=st; applyLib(); render(); } }).catch(()=>{});
+  window.slwDesktop.autopilot.onState(st=>{ const was=auto&&auto.runs&&auto.runs[0]&&auto.runs[0].at, had=((auto&&auto.mine)||[]).join(); auto=st; if(((st&&st.mine)||[]).join()!==had) applyLib();
     const r=st.runs&&st.runs[0]; if(r&&r.at!==was&&r.items&&r.items.some(x=>x.r==="looted")) toast("Looted: "+r.items.filter(x=>x.r==="looted").map(x=>x.t).slice(0,3).join(", "));
-    if(r&&r.items&&r.items.some(x=>x.r==="looted")){ extAsk("library",{keys:[...new Set(r.items.map(x=>x.s))]}); } render(); });
+    if(r&&r.items&&r.items.some(x=>x.r==="looted")){ extAsk("library",{keys:[...new Set(r.items.map(x=>x.s))]}); }
+    // An order the store has taken but does not list yet: look again soon, not at the next run.
+    if(r&&was&&r.at!==was&&r.items){ const late=[...new Set(r.items.filter(x=>x.r==="pressed").map(x=>x.s))]; if(late.length) [60000,300000].forEach(ms=>setTimeout(()=>extAsk("library",{keys:late,force:true}),ms)); }
+    render(); });
   window.slwDesktop.prefs().then(p=>{ if(p){ lootHereOn=p.lootHere!==false; freeNowOn=p.freeNow!==false; render(); } }).catch(()=>{});
   deskOff();
   if(window.slwDesktop.onLists) window.slwDesktop.onLists(()=>{ if(window.FGR_RELOAD) window.FGR_RELOAD(); });   // the app fetched a newer list: show it now, not at the next half-hourly look
-  window.slwDesktop.onLootClosed(()=>setTimeout(verifyOpened,1200));
+  window.slwDesktop.onLootClosed(()=>setTimeout(()=>{ lastVerify={}; verifyOpened(); },1200))   /* also sent the moment the store says a game is yours, with its window still open */;
   window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } else if(v==="library"){ closeInst(); closeGame(); ui.tab="play"; render(); scrollTo(0,0); } });
 }catch(e){} }
 if(DESK&&window.slwDesktop.saves){ try{ window.slwDesktop.saves.state().then(st=>{ if(st){ savesSt=st; renderRail(); } }).catch(()=>{}); window.slwDesktop.saves.onState(st=>{ savesSt=st; renderRail(); }); }catch(e){} }
@@ -1839,7 +1855,7 @@ function card(o,now){
   const cls=!live?"":ms<48*36e5?"hot":ms<7*864e5?"warn":"";
   return `<article class="card${live?"":" ended"}" data-open="${esc(o.id)}" tabindex="0" aria-label="${esc(o.title)}: details">
     <div class="cover${art(o,false)?" has":""}" style="${coverStyle(o.title)}"><span class="ini" aria-hidden="true">${esc(initials(o.title))}</span>${art(o,false)}
-      <div class="badges"><span class="badge ${cls}">${esc(o.duration==="always"&&live?"ALWAYS FREE":fmtLeft(ms))}</span>${cst(o)==="queued"?`<span class="badge wait">CLAIMING…</span>`:cst(o)==="needs-signin"||cst(o)==="needs-you"?`<span class="badge wait hot">NEEDS YOU</span>`:owned(o)?`<span class="badge have">${APP?"✓ IN YOUR "+esc(String(o.store).toUpperCase()):"✓ OWNED"}</span>`:gotIt(o)?`<span class="badge ${APP?"said":"have"}" title="You marked it yourself; the store has not confirmed it">${APP?"MARKED BY YOU":"✓ CLAIMED"}</span>`:elsewhere[o.id]?`<span class="badge else" title="Already in your ${esc(elsewhere[o.id].join(", "))} library">YOU OWN IT ON ${esc(elsewhere[o.id][0].toUpperCase())}</span>`:got?`<span class="badge wait">ON YOUR LIST</span>`:""}</div>
+      <div class="badges"><span class="badge ${cls}">${esc(o.duration==="always"&&live?"ALWAYS FREE":fmtLeft(ms))}</span>${cst(o)==="queued"?`<span class="badge wait">CLAIMING…</span>`:cst(o)==="needs-signin"||cst(o)==="needs-you"||(apNeedIds.has(o.id)&&!gotIt(o))?`<span class="badge wait hot">NEEDS YOU</span>`:owned(o)?`<span class="badge have">${APP?"✓ IN YOUR "+esc(String(o.store).toUpperCase()):"✓ OWNED"}</span>`:gotIt(o)?`<span class="badge ${APP?"said":"have"}" title="You marked it yourself; the store has not confirmed it">${APP?"MARKED BY YOU":"✓ CLAIMED"}</span>`:elsewhere[o.id]?`<span class="badge else" title="Already in your ${esc(elsewhere[o.id].join(", "))} library">YOU OWN IT ON ${esc(elsewhere[o.id][0].toUpperCase())}</span>`:opened[o.id]&&verifying[o.store]?`<span class="badge wait">CHECKING…</span>`:got?`<span class="badge wait">ON YOUR LIST</span>`:""}</div>
       <span class="ctitle">${esc(o.title)}</span></div>
     <div class="cbody">
       ${art(o,false)?`<div class="t2">${esc(o.title)}</div>`:""}<div class="meta">${live&&o.kind==="game"&&tasteOf((o.genres||[]).map(tidyTag),o.title).why?`<span class="tag ok" title="${esc(tasteOf((o.genres||[]).map(tidyTag),o.title).why)}">♥ For you</span>`:""}${live&&o.kind==="loot"&&LOOTWHY[lootRank(o,now)]?`<span class="tag ok">${LOOTWHY[lootRank(o,now)]}</span>`:""}${live&&o.duration!=="always"&&o.from&&now-Date.parse(o.from)<36*36e5?`<span class="tag new">New</span>`:""}${wished(o)?`<span class="tag new">Watchlist</span>`:""}<span class="tag tier">${esc(tierOf(o))}</span><span class="tag">${esc(o.store)}</span>${(ALT[o.id]||[]).map(p=>`<span class="tag">+ ${esc(p)}</span>`).join("")}${(XALT[o.id]||[]).map(x=>`<a class="tag" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" data-claim="${esc(x.id)}" title="Also free on ${esc(x.store)}: open it there">+ ${esc(x.store)} ↗</a>`).join("")}${o.duration==="trial"?`<span class="tag need">Trial</span>`:""}${isDemo(o)?`<span class="tag">Demo</span>`:""}${mm(o.id).fav?`<span class="tag ok">★</span>`:""}${ST[mm(o.id).st]?`<span class="tag ok">${ST[mm(o.id).st]}</span>`:""}${o.platform&&o.platform!=="PC"&&o.platform!==o.store?`<span class="tag">${esc(o.platform)}</span>`:""}${o.needs?`<span class="tag need">${esc(o.needs)}</span>`:""}${o.trust==="third"?`<span class="tag need" title="This link goes to ${esc(o.host||"another site")}, not to a store. We have not checked that site">Third-party site</span>`:""}${o.kind==="loot"&&lootFor(o)?`<span class="tag ok">For your game</span>`:""}</div>
@@ -1996,7 +2012,7 @@ let soonQ=null;
 function renderSoon(after){ if(!soonQ){ soonQ=[]; const go=()=>{ const q=soonQ; soonQ=null; render(); q.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); };
   if(document.hidden) setTimeout(go,0); else requestAnimationFrame(go); } if(after) soonQ.push(after); }
 /* HOME HUB (cinema look, Live drops): the featured free game, Jump back in (games you played from here) and Free now. */
-let hubPick="";
+let hubPick="", hubPickOpen=false;   // hubPickOpen: the game was still to loot when you picked it
 const bigSrc=o=>okSrc(o.imgL)?o.imgL:okSrc(o.img)?o.img:"";
 function hubList(now){ const hasArt=o=>bigSrc(o)?1:0;
   return offers.filter(o=>o.kind==="game"&&isLive(o,now)&&o.duration!=="always"&&o.duration!=="trial"&&!isDemo(o)&&!hidden(o)&&!marks.off[o.store]&&!nsfw(o)&&o.trust!=="third"&&onDevice(o)&&(!o.needs||marks.subs[o.needs]))
@@ -2004,7 +2020,8 @@ function hubList(now){ const hasArt=o=>bigSrc(o)?1:0;
 function hubEnds(ms){ if(ms===Infinity) return "free now"; const d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4); return "ends in "+(d?d+"d "+h+"h":h?h+"h "+m+"m":Math.max(1,m)+" min"); }
 function renderHub(now){ const el=$("homehub"); if(!el) return;
   if(ui.tab!=="live"||look.skin!=="cinema"||!loaded){ if(el.innerHTML) el.innerHTML=""; el.dataset.k=""; return; }
-  const list=hubList(now), f=list.find(o=>o.id===hubPick)||list[0];
+  const list=hubList(now); if(hubPickOpen&&list.some(o=>o.id===hubPick&&gotIt(o))){ hubPick=""; hubPickOpen=false; }   // looted: the big picture moves on to the next game
+  const f=list.find(o=>o.id===hubPick)||list[0];
   const targets=collectTargets(now), todo=targets.filter(o=>!has(o)), games=targets.filter(o=>o.kind==="game");
   const soon=games.filter(o=>left(o,now)<48*36e5).length;
   const recent=playEntries().map(g=>({g,lp:Math.max(mm(g.id).lp||0,g.lp||0)})).filter(x=>x.lp).sort((a,b)=>b.lp-a.lp).slice(0,4).map(x=>x.g);
@@ -2057,10 +2074,15 @@ function renderCore(){
   const need=offers.filter(o=>["needs-signin","needs-you"].includes(cst(o))&&isLive(o,now));
   const byClaude=offers.filter(o=>cst(o)==="claimed").sort((a,b)=>String(claims[b.id].at||"").localeCompare(String(claims[a.id].at||""))).slice(0,10);
   const quietFor=loaded&&status&&status.updatedAt?now-Date.parse(status.updatedAt):0, quiet=quietFor>=QUIET;
-  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length||quiet);
+  /* What autopilot could not finish, from its newest word on each game: one press takes you to the step only you can do. */
+  const apNeed=(()=>{ const seen=new Set(), out=[]; for(const r of (auto&&auto.runs)||[]) for(const x of r.items||[]){ if(seen.has(x.id)) continue; seen.add(x.id); if(!["needs-you","signed-out","failed"].includes(x.r)) continue;
+    const o=offers.find(y=>y.id===x.id); if(o&&isLive(o,now)&&!gotIt(o)&&!hidden(o)&&!mm(o.id).na&&!marks.off[o.store]&&!nsfw(o)) out.push({o,x}); } return out.sort((a,b)=>left(a.o,now)-left(b.o,now)); })(); apNeedIds=new Set(apNeed.map(n=>n.o.id));
+  const ib=$("inbox"); ib.hidden=!(need.length||byClaude.length||quiet||apNeed.length);
   ib.innerHTML=(quiet?`<div class="banner quiet" role="status"><b>The free-games list has not refreshed for ${quietFor<48*36e5?Math.round(quietFor/36e5)+" hours":Math.round(quietFor/864e5)+" days"}.</b> It normally refreshes about every hour, so new giveaways may be missing. <button class="btn slim" data-act="quiet-refresh"${deskBusy?" disabled":""}>${DESK?"Get the newest list":"Reload"}</button></div>`:"")+(need.length?`<div class="run warn"><div class="row" style="justify-content:space-between"><h2>Needs you: ${need.length} ${need.length===1?"game is":"games are"} waiting</h2><button class="btn slim" data-retryall="1">Try all again</button></div>
       <p>Claude could not finish these. Sign in to the store in Chrome, or deal with what it asks for, then try again.</p>
       <div class="runlist">${need.map(o=>{ const p=platFor(o.store); return `<div class="runitem"><span>${esc(o.title)}<small>${esc(claims[o.id].note||(cst(o)==="needs-signin"?"Not signed in to "+o.store+".":"The store asked for you in person."))}</small></span>${p?`<a class="btn ghost slim" href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener">${esc(o.store)} ↗</a>`:""}</div>`; }).join("")}</div></div>`:"")
+    +(apNeed.length?`<div class="run warn"><h2>${apNeed.length} ${apNeed.length===1?"game needs":"games need"} you</h2><div class="runlist">${apNeed.map(({o,x})=>{ const out=x.r==="signed-out"&&signedOut(o), txt=`<span>${esc(o.title)}<small>${esc(o.store)} · ${esc(out?"Sign in to loot it":x.r==="signed-out"?"Autopilot was signed out":x.note||"One tap to finish")} · ${esc(fmtLeft(left(o,now)).toLowerCase())}</small></span>`;
+      return out?`<button class="runitem tap" data-act="ext-connect">${txt}<span class="row"><b class="btn slim">Sign in</b></span></button>`:`<a class="runitem tap" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${txt}<span class="row"><b class="btn slim">Loot it ↗</b></span></a>`; }).join("")}</div></div>`:"")
     +(byClaude.length?`<div class="row"><span class="lbl">Collected for you by Claude</span>${byClaude.map(o=>`<button class="chip" data-open="${esc(o.id)}">✓ ${esc(o.title)}</button>`).join("")}</div>`:"");
   $("s-lib").textContent=loaded?offers.length:"–";
   const stale=!status||!status.updatedAt||now-Date.parse(status.updatedAt)>QUIET;
@@ -2110,14 +2132,16 @@ function renderCore(){
         :"Open each store page and press its free “Get” button. Without the Connector this app cannot see your store accounts, so games you confirm show as “marked by you”. Add the Connector (Platforms tab) to have the stores confirm them."}</p>
       ${apBlock(now)}
       ${outStores.length?`<div class="banner">You are not signed in to ${esc(outStores.join(", "))}. <button class="btn slim" data-act="ext-connect">Sign in now</button> <button class="btn ghost slim" data-act="ext-check">Check again</button></div>`:""}
-       ${(()=>{ const todo=main.concat(extras,away).filter(canOpen), q=todo.filter(o=>!otSkip.has(o.id)), nx=q[0]||todo[0];
-         if(!nx) return targets.length&&!main.some(o=>!owned(o))?`<p class="otdone">Nothing left to loot. ${nOk?`All ${nOk} looted.`:""}</p>`:"";
+       ${(()=>{ const todo=main.concat(extras,away).filter(canOpen), q=todo.filter(o=>!otSkip.has(o.id)), nx=q[0]||todo[0], back=here.concat(away).filter(o=>opened[o.id]&&!gotIt(o)&&!signedOut(o));
+         /* Opened, but the store does not list it: it stays in reach here, so nothing you started gets lost (Simple has no list to find it in). */
+         const wait=back.length?`<div class="otwait"><span class="lbl">Opened, not in your account yet (${back.length})</span>${back.slice(0,8).map(o=>`<div class="runitem"><button class="lnk" data-open="${esc(o.id)}">${esc(o.title)}</button><span class="row">${lnk(o,"","Finish on "+esc(dest(o))+" ↗")}${verifiable(o)?verifying[o.store]?`<span class="meta">Checking…</span>`:`<button class="btn ghost slim" data-act="ext-verify" data-id="${esc(o.store)}">Check again</button>`:`<button class="btn ghost slim" data-gotit="${esc(o.id)}">Got it</button>`}</span></div>`).join("")}</div>`:"";
+         if(!nx) return wait||(targets.length&&!main.some(o=>!owned(o))?`<p class="otdone">Nothing left to loot. ${nOk?`All ${nOk} looted.`:""}</p>`:"");
          const at=todo.indexOf(nx)+1;
          return `<div class="onetap"><span class="lbl">One-tap queue · ${at} of ${todo.length}</span>
            <div class="otcard"><button class="otart${art(nx,true)?" has":""}" data-open="${esc(nx.id)}" style="${coverStyle(nx.title)}" aria-label="${esc(nx.title)}: details">${art(nx,false)}</button>
            <div class="otbody"><h3>${esc(nx.title)}</h3><span class="meta">${esc(dest(nx))} · ${esc(fmtLeft(left(nx,now)).toLowerCase())}</span>
              <p class="meta">${DESK&&lootHereOn?`The store page opens in a SpotLootWin window; press ${esc(dest(nx))}'s own button and it comes back here.`:`Press ${esc(dest(nx))}'s own free button, then come back here.`}</p>
-             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div><button class="lnk runlistbtn" data-act="run-list">${ui.runList?"Hide the list":"See all "+todo.length+" as a list"}</button></div>`; })()}
+             <div class="row"><a class="btn" data-claim="${esc(nx.id)}" href="${esc(safeUrl(nx.url))}" target="_blank" rel="noopener">Loot it on ${esc(dest(nx))} ↗</a>${todo.length>1?`<button class="btn ghost slim" data-act="ot-skip" data-v="${esc(nx.id)}">Skip</button>`:""}<button class="lnk" data-hide="${esc(nx.id)}">Not interested</button>${openAll(main,"main")}</div></div></div><button class="lnk runlistbtn" data-act="run-list">${ui.runList?"Hide the list":"See all "+todo.length+" as a list"}</button></div>`+wait; })()}
       <div class="row"><span class="lbl">Stores in this run</span>${[...new Set(targets.map(o=>o.store))].sort().map(st=>{const p=platFor(st);return `<span class="chip" style="gap:8px">${(!APP&&p&&p.session==="in")||(APP&&ext&&extStatus[st]&&extStatus[st].state==="in")?"✓ ":""}${p?`<a href="${esc(safeUrl(p.signin||p.free))}" target="_blank" rel="noopener" style="color:inherit">${esc(st)}${APP&&ext&&extStatus[st]?(extStatus[st].state==="in"?" · signed in":extStatus[st].state==="out"?" · sign in ↗":" · not confirmed ↗"):" · sign in ↗"}</a>`:esc(st)}<button class="btn ghost slim" data-off="${esc(st)}" title="I don't use ${esc(st)}: hide it everywhere and leave it out of claim runs" style="padding:2px 8px">Not my store</button></span>`;}).join("")}</div>
       ${main.length?`<div class="runlist">${main.map(item).join("")}</div>`:""}
       ${extras.length?`<div class="row" style="justify-content:space-between"><span class="lbl">Keys and extras from other sites (${extras.length}). These sites are not stores, and SpotLootWin cannot confirm them</span>${openAll(extras,"extras")}</div><div class="runlist">${extras.map(item).join("")}</div>`:""}
@@ -2869,7 +2893,7 @@ async function appAct(a,d){
   if(a==="pside-group"){ ui.pgroup=d.v; ui.pmax=120; saveUi(); render(); return; }
   if(a==="delpreset"){ delete presets[d.v]; try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(e){} render(); return; }
   if(a==="look"){ lookOpen=!lookOpen; render(); if(lookOpen){ const f=$("lookpanel").querySelector("[aria-pressed='true']"); if(f) f.focus(); } else $("lookbtn").focus(); return; }
-  if(a==="hubpick"){ hubPick=d.v; render(); return; }
+  if(a==="hubpick"){ hubPick=d.v; hubPickOpen=!gotIt({id:d.v}); render(); return; }
   if(a==="lootall"){ $("collect").click(); return; }
   if(a==="deck-open"){ document.body.classList.toggle("deckopen"); render(); return; }
   if(a==="skin"||a==="theme"||a==="view"){ look[a]=d.v; try{ localStorage.setItem("fgr-look",JSON.stringify(look)); }catch(e){} applyLook(); render(); return; }
