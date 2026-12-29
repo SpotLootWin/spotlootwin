@@ -94,6 +94,10 @@ async function tabCheck(s, run) {
 }
 
 export async function check(s, run = {}) {
+  const own = !run.win;                       // a window this check opens for itself is closed when it is done
+  try { return await checkOnce(s, run); } finally { if (own && run.win && !run.keepWin) { closeWin(run.win); run.win = null; } }
+}
+async function checkOnce(s, run) {
   try {
     if (s.check.same) { const r = run.done && run.done[s.check.same] || await check(byKey(s.check.same), run); return { ...r, how: "same account as " + s.check.same }; }
     if (s.check.cookie) {
@@ -137,7 +141,7 @@ export function checkAll(keys, opts = {}) { const job = queue.then(() => runChec
 async function runChecks(keys, opts) {
   const status = (await get("status")) || {}, mine = await get("mine"), last = (await get("lastTabRun")) || 0;
   const quick = opts.quick && now() - last < 6 * 36e5;                               // the windowed checks run on request, or at most every 6 hours
-  const run = { quick: !!opts.quick };
+  const run = { quick: !!opts.quick, keepWin: true };   // one minimized window for the whole round, closed at its end
   try {
     for (const s of STORES) {
       if (keys ? !keys.includes(s.key) : (mine && !mine.includes(s.key))) continue;
@@ -192,8 +196,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (r.state !== "in" && s.check.learn && p.seenLogin && onSite) { if (await learnFrom(p.key, p.before)) r = await check(s); }
   if (r.state === "in") {
     delete pending[tabId]; await put("pending", pending);
-    await checkAll([p.key]);
+    // Saved straight away (a full round of checks can be queued behind slow ones), then the tab we opened closes.
+    const st = (await get("status")) || {}; st[p.key] = { ...(st[p.key] || {}), ...r, at: now(), login: s.login, library: s.library }; await put("status", st); await broadcast(st);
     chrome.tabs.remove(tabId).catch(() => {});                                      // done: close the tab we opened
+    checkAll([p.key]).catch(() => {});
   }
 });
 chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("pending")) || {}; if (pending[tabId]) { delete pending[tabId]; await put("pending", pending); } });
@@ -225,7 +231,14 @@ export async function handoff(sender, wait = 3000) {
   if (!job || !/^\d{2,5}$/.test(String(job.port)) || !/^[A-Za-z0-9_-]{32,128}$/.test(String(job.token)) || !(job.until > now()) || !Array.isArray(job.keys)) return { ok: false, why: "the app is not asking for a sign-in" };
   const keys = job.keys.filter(k => byKey(k)), base = "http://127.0.0.1:" + job.port + "/";
   const windowed = k => { const s = byKey(k); return !!(s.check.tab || (s.check.same && byKey(s.check.same).check.tab)); };
-  const state = async k => windowed(k) ? (((await get("status")) || {})[k] || {}).state : (await check(byKey(k))).state;
+  // Stores that need a page opened to tell (a "page" or "tab" check) are checked live once at the start. After that they
+  // go by the saved status, which the sign-in window's own watcher updates when the store leaves its sign-in page.
+  // Checking them live every 3 seconds loaded the store's pages again and again in the background while the user was
+  // on its sign-in form (IndieGala: "please answer the captcha" right after ticking it, and new background windows).
+  const quick = k => { const c = byKey(k).check; return !!(c.cookie || c.json); };
+  const saved1 = async k => (((await get("status")) || {})[k] || {}).state;
+  const state = async k => windowed(k) ? saved1(k) : (await check(byKey(k))).state;
+  const later = async k => quick(k) ? (await check(byKey(k))).state : saved1(k);
   // Start pressed again while a run is going (the app keeps the same run and adds stores to it): take the new stores
   // into the run, and open again the sign-in pages of every store not handed over yet. The user asked again because
   // they saw nothing; answering "already running" and doing nothing left them with an empty page.
@@ -268,7 +281,7 @@ export async function handoff(sender, wait = 3000) {
     const gave = new Set();
     while (run.left.size && now() < job.until) {
       for (const k of [...run.left]) {
-        if ((first[k] === "in" ? (first[k] = "", "in") : await state(k)) !== "in") continue;
+        if ((first[k] === "in" ? (first[k] = "", "in") : await later(k)) !== "in") continue;
         run.left.delete(k);
         const r = await send("cookies", { key: k, state: "in", ua: navigator.userAgent, cookies: await handoffCookies(k) });
         // The app could not confirm it (Chrome's saved check may be old): show this store's sign-in page here once,
@@ -290,9 +303,20 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
 
 // A sign-in or sign-out anywhere in Chrome updates the app within seconds.
 let timer = null;
+const touched = new Set();
 chrome.cookies.onChanged.addListener(({ cookie }) => {
-  if (!STORES.some(s => s.domains.some(d => cookie.domain.replace(/^\./, "").endsWith(d)))) return;
-  clearTimeout(timer); timer = setTimeout(() => checkAll(null, { quick: true }), 5000);   // sites change cookies in bursts: wait for the burst to end
+  const hit = STORES.filter(s => s.domains.some(d => cookie.domain.replace(/^\./, "").endsWith(d))); if (!hit.length) return;
+  for (const s of hit) if (s.check.page) touched.add(s.key);
+  clearTimeout(timer); timer = setTimeout(async () => {   // sites change cookies in bursts: wait for the burst to end
+    await checkAll(null, { quick: true });
+    // A store behind a human check (quick checks keep its last answer) is read properly once its cookies changed, but
+    // never while one of its pages is on the sign-in form: loading its pages then could spoil the form (captcha).
+    const keys = [...touched]; touched.clear();
+    const st = (await get("status")) || {}, tabs = await chrome.tabs.query({}).catch(() => []);
+    const onForm = s => tabs.some(t => { try { const u = new URL(t.url || ""); return s.domains.some(d => u.hostname.endsWith(d)) && LOGINISH.test(u.href); } catch (e) { return false; } });
+    const now2 = keys.filter(k => (st[k] || {}).state !== "in" && !onForm(byKey(k)));
+    if (now2.length) await checkAll(now2);
+  }, 5000);
 });
 // Creating an alarm that exists restarts its countdown, and this file runs again every time Chrome wakes the worker
 // (the one-minute art alarm wakes it often), so an hourly alarm made here unconditionally would never fire. Make each one only once.
