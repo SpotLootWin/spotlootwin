@@ -1,0 +1,29 @@
+name: Refresh at the stores' release hours
+# Started by "Refresh free games feed" after each new list. See scripts/release-watch.mjs for why.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write      # to start the feed workflow
+concurrency:
+  group: release-watch
+  cancel-in-progress: true      # only the newest list's wait counts
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for the next release hour, then refresh the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0; node scripts/release-watch.mjs || code=$?
+          if [ "$code" = 78 ]; then exit 0; fi
+          if [ "$code" != 0 ]; then exit "$code"; fi
+          gh workflow run feed.yml --ref main

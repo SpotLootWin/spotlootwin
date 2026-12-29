@@ -190,4 +190,8 @@ assert.ok(feed.offers.every(o => ["official", "via", "third"].includes(o.trust))
   assert.ok(!("click" in m[1]), "ntfy: only https links are tappable"); assert.match(m[1].message, /No end date/);
   assert.equal(ntfyMessages(list, { topic: "slw-free-games", site: "https://x.example/" })[0].click, "https://x.example/#g-epic-1", "ntfy: opens the game in SpotLootWin when the site is known");
   assert.equal(ntfyMessages(Array.from({ length: 30 }, (_, i) => ({ id: "g" + i, title: "G" + i, store: "GOG" })), { topic: "slw-free-games" }).length, 10, "ntfy: at most ten pushes a run"); }
+{ const it = parseGamerPower([{ title: "Sleep Demon (Itchio) Giveaway", type: "Game", platforms: "PC, Itch.io", status: "Active", published_date: "2026-07-01 20:24:19", end_date: "2027-01-01 23:59:00", open_giveaway_url: "https://www.gamerpower.com/open/sleep-demon" }], Date.parse("2026-12-29T00:00:00Z"));
+  assert.equal(it[0].title, "Sleep Demon", "the store's name is cut from the title, also written without a dot");
+  const r = merge([{ id: "itch-sleep-demon-itchio", title: "Sleep Demon", store: "itch.io", platform: "PC", kind: "game", url: "https://ravenhome.itch.io/sleep-demon", via: "GamerPower", to: "2027-01-01T23:59:00Z" }], it, ["GamerPower"], Date.parse("2026-12-29T00:00:00Z"));
+  assert.deepEqual([r.offers.length, r.offers[0].id, r.fresh.length], [1, "itch-sleep-demon-itchio", 0], "the entry saved under the old title is the same giveaway"); }
 console.log("all tests passed\n" + log.trim());
