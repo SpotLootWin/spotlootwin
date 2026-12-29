@@ -71,6 +71,9 @@ const ses = {
     if (/gog\.com\/userData\.json/.test(url)) return new Response(JSON.stringify({ isLoggedIn: signedIn, username: signedIn ? "tester" : "" }), { status: 200 });
     if (/accounts\.epicgames\.com\/account\/personal/.test(url)) return signedIn && epicIn ? new Response("<html>account</html>", { status: 200 }) : new Response(null, { status: 302, headers: { location: "https://www.epicgames.com/id/login" } });
     if (/itch\.io\/my-purchases/.test(url)) return new Response(null, { status: 302, headers: { location: "https://itch.io/login" } });
+    // Electron's fetch throws on a redirect when redirect is "manual", where a browser answers "opaqueredirect"
+    if (/example-store\.test\/account/.test(url)) { if (init.redirect === "manual") throw new TypeError("Redirect was cancelled"); return new Response("login", { status: 200 }); }
+    if (/example-store\.test\/broken/.test(url)) throw new TypeError("net::ERR_CONNECTION_RESET");
     return new Response("", { status: 404 });
   },
 };
@@ -117,6 +120,12 @@ await host.pictures();
   await until(() => appPushes().some(m => m.fgr === "status" && m.status.GOG), "the status pushed to the app window"); }
 // Calls made without credentials (Steam's public store search, feed, pictures) carry no sign-in.
 { await globalThis.fetch("https://store.steampowered.com/api/storesearch/?term=x"); assert.equal(fetches.at(-1).credentials, "omit"); }
+{
+  const r = await host.fetch("https://example-store.test/account", { credentials: "include", redirect: "manual" });
+  assert.equal(r.type, "opaqueredirect", "a redirect with redirect: manual answers as a browser does, not with an error");
+  assert.equal(r.ok, false); assert.equal(r.headers.get("server"), null);
+  await assert.rejects(host.fetch("https://example-store.test/broken", { redirect: "manual" }), /CONNECTION_RESET/, "other network errors still fail");
+}
 // An ask the Connector does not know gets an empty answer, not a hang.
 assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
 

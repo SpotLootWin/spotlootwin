@@ -306,8 +306,18 @@ function createStoreHost(o) {
 
   /* fetch as the Connector used it: with credentials "include" the request carries the store sign-ins from the session;
      otherwise it carries none. Both go through Chromium's network stack (the PC's proxy and certificates). */
-  const hostFetch = (input, init = {}) => ses.fetch(typeof input === "string" ? input : String(input && input.url || input),
-    { ...init, credentials: init && init.credentials === "include" ? "include" : "omit" });
+  const hostFetch = (input, init = {}) => {
+    const url = typeof input === "string" ? input : String(input && input.url || input);
+    const go = ses.fetch(url, { ...init, credentials: init && init.credentials === "include" ? "include" : "omit" });
+    if (!init || init.redirect !== "manual") return go;
+    // In a browser, redirect "manual" answers a redirect with an "opaqueredirect" response (how the Connector sees that
+    // a store sent its account page to sign-in). Electron's fetch throws "Redirect was cancelled" instead: answer as the
+    // browser does, so a signed-out store is read as signed out, not as "could not check".
+    return go.catch(e => {
+      if (!/redirect/i.test(String(e && e.message || e))) throw e;
+      return { type: "opaqueredirect", status: 0, ok: false, redirected: false, url, headers: new Headers(), text: async () => "", json: async () => { throw new Error("opaque"); } };
+    });
+  };
 
   /* Messages from the page (through preload.js), answered by the Connector's own listeners, as Chrome would. */
   function ask(m) {
