@@ -30,6 +30,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1
           if command -v google-chrome >/dev/null; then export CHROME=$(command -v google-chrome); else npx playwright install --with-deps chromium; fi
           node test/smoke.mjs
+          node test/app-epic-page.mjs
   windows:
     # The PC helper and the update set-up are Windows-only: run them on a real Windows machine.
     runs-on: windows-latest
