@@ -127,6 +127,16 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -PassThru -Wait -RedirectStandardOutput smoke.txt -RedirectStandardError smoke-err.txt
           Get-Content smoke.txt, smoke-err.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Write-Host "The app did not start correctly (exit $($p.ExitCode))"; exit 1 }
+      - name: TEMPORARY baseline, the released installer over itself
+        continue-on-error: true
+        timeout-minutes: 14
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          powershell -NoProfile -C "Start-Process notepad; Start-Sleep 2; 'single match Count: [' + (Get-CimInstance Win32_Process | ? { `$_.ProcessId -eq `$PID }).Count + ']'"
+          gh release download v0.1.17 --pattern "SpotLootWin-Setup-*.exe" --dir base
+          ./test/windows-update.ps1 -New (Get-ChildItem base/*.exe).FullName
       # What an update does on someone's PC: the released app is installed and still open when the new installer runs.
       # "app": the whole app is running. "leftover": one last process that will not quit.
       - name: Update over the released app while it is still open
