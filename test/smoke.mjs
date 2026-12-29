@@ -206,6 +206,16 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(rail.rows.map(r => r.name).join() === "Stove,Xbox,Steam", "app: the side list puts stores to sign in to first (" + rail.rows.map(r => r.name).join() + ")");
   check(rail.all && rail.rows.length === 3 && rail.rows[0].btn && rail.rows[1].btn && !rail.rows[2].btn, "app: only stores that are not signed in have a Sign in button");
   check(/With Microsoft Store/.test((rail.rows[1] || {}).text) && /Could not check/.test((rail.rows[1] || {}).text), "app: Xbox and Microsoft Store share one row");
+  // Every "Sign in" in the app goes through the app's own sign-in (it can't see a sign-in made in the browser).
+  const sign = await page.evaluate(() => {
+    const keep = extStatus, tab = ui.tab; extStatus = { Xbox: { state: "out", how: "", login: "https://x.example/" }, "Epic Games": { state: "out", how: "", login: "https://e.example/" } };
+    ui.tab = "sources"; ui.run = true; render(); const plat = [...document.querySelectorAll("#view-sources .plat")].filter(e => /^(Xbox|Epic Games)/.test(e.querySelector("h3").textContent));
+    const out = { n: plat.length, plat: plat.every(e => e.querySelector('[data-act="ext-signin"]')), table: !!document.querySelector('.apbox [data-act="ext-signin"][data-v="Epic Games"]') };
+    extStatus = keep; ui.tab = tab; render(); return out; });
+  check(sign.n > 0 && sign.plat && sign.table, "app: Sign in on Platforms and in the autopilot table opens that store in the app " + JSON.stringify(sign));
+  // "I didn't play this" also covers a last-played time that came from the PC scan; a later play counts again.
+  const np = await page.evaluate(() => { const t = Date.now() - 864e5, g = { id: "t-np", lp: t }, a = lpOf(g); unplay("t-np"); const b = lpOf(g), c = lpOf({ id: "t-np", lp: Date.now() + 1000 }); delete marks.meta["t-np"]; saveMarks(); return { first: a === t, cleared: b === 0, again: c > 0 }; });
+  check(np.first && np.cleared && np.again, "app: \"I didn't play this\" clears a play the PC scan found " + JSON.stringify(np));
   await page.click('[data-act="ap-toggle"][data-v="Epic Games"]'); await page.waitForTimeout(250);
   check(!!(await page.$('[data-act="ap-agree"]')), "app: switching a store on asks for consent first");
   check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");

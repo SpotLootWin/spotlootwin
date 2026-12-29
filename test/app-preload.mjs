@@ -82,3 +82,17 @@ assert.deepEqual(rest(a), rest(b));
   assert.deepEqual(calls, [["account:ask", { op: "sync", page: { claimed: { a: { t: "A", s: "GOG", p: 0, c: "€", at: 1 } }, off: { Steam: true }, owned: ["a"] } }]]);
   assert.deepEqual(p.posted.map(x => x.data), [{ fgrExt: true, kind: "account", state: { on: true } }]); }
 console.log("app preload: all checks passed");
+
+// The page's switches must reach the app: the free-game notices switch and the stores you hid used to be dropped here.
+{
+  const ctx = { require: () => ({ ipcRenderer: { invoke: async () => null, on() {} } }), module: { exports: {} } };
+  vm.runInNewContext(src("desktop/preload.js"), ctx);
+  const clean = p => JSON.parse(JSON.stringify(ctx.module.exports.cleanPrefs(p)));
+  assert.deepEqual(clean({ freeNow: false }), { freeNow: false }, "the free-game notices switch reaches the app");
+  assert.deepEqual(clean({ off: ["Steam", 5, "x".repeat(99)] }), { off: ["Steam", "x".repeat(60)] }, "hidden stores reach the app");
+  assert.deepEqual(clean({ lootHere: true, other: 1 }), { lootHere: true }, "only known switches are passed on");
+  assert.equal(clean({ freeNow: "no" }), null);
+  // Every switch the app reads must be one the page can send.
+  const main = src("desktop/main.js").match(/ipcMain\.handle\("app:prefs"[\s\S]{0,900}/)[0];
+  for (const k of ["lootHere", "freeNow", "off"]) assert.ok(main.includes(k), "the app reads " + k);
+}
