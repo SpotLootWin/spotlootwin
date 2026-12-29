@@ -168,7 +168,7 @@ async function connect(keys, force) {
     pending[tab.id] = { key: s.key, before, seenLogin: false, at: now() };
   }
   await put("pending", pending);
-  return { opened: todo.length };
+  return { opened: todo.length, tabs: Object.keys(pending).map(Number).filter(id => todo.some(s => pending[id].key === s.key && now() - pending[id].at < 5000)) };
 }
 
 async function learnFrom(key, before) {
@@ -229,14 +229,28 @@ export async function handoff(sender, wait = 3000) {
   // Start pressed again while a run is going (the app keeps the same run and adds stores to it): take the new stores
   // into the run, and open again the sign-in pages of every store not handed over yet. The user asked again because
   // they saw nothing; answering "already running" and doing nothing left them with an empty page.
+  // One store at a time: its sign-in window opens, and the next one opens when that store is signed in or its window is
+  // closed (closing it skips the store). Four windows at once were too much to take in.
+  const openNext = async run => {
+    if (run.tab && await chrome.tabs.get(run.tab).then(() => true, () => false)) return run.current;
+    run.tab = 0; run.current = "";
+    while (run.queue.length) {
+      const k = run.queue.shift(); if (!run.left.has(k)) continue;
+      const r = await connect([k], true).catch(() => ({ opened: 0 }));
+      if (r.opened) { run.tab = (r.tabs || [])[0] || 0; run.current = k; return k; }
+    }
+    return "";
+  };
   const running = handoffRuns.get(job.token);
   if (running) {
     for (const k of keys) if (!running.all.has(k)) { running.all.add(k); running.left.add(k); }
-    const again = [...running.left];
-    const r = again.length ? await connect(again, true).catch(() => ({ opened: 0 })) : { opened: 0 };
-    return { ok: true, keys, opened: r.opened || 0, waiting: again, inChrome: [] };
+    // the open store's window comes to the front; a store skipped earlier (its window closed) is offered again
+    if (running.tab) await chrome.tabs.update(running.tab, { active: true }).then(t => chrome.windows.update(t.windowId, { focused: true }), () => { running.tab = 0; running.current = ""; });
+    running.queue = [...running.left].filter(k => k !== running.current);
+    const now1 = await openNext(running);
+    return { ok: true, keys, opened: now1 ? 1 : 0, current: now1, next: running.queue.filter(k => running.left.has(k)), waiting: [...running.left], inChrome: [] };
   }
-  const run = { all: new Set(keys), left: new Set(keys) };
+  const run = { all: new Set(keys), left: new Set(keys), queue: [], tab: 0, current: "" };
   handoffRuns.set(job.token, run);
   const send = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json", "x-slw-token": job.token }, body: JSON.stringify(body) }).then(r => r.ok ? r.json().catch(() => ({})) : null).catch(() => null);
   await send("hello", { version: chrome.runtime.getManifest().version, keys });
@@ -247,7 +261,8 @@ export async function handoff(sender, wait = 3000) {
   const saved = (await get("status")) || {};
   for (const k of keys) if (!windowed(k) && first[k]) saved[k] = { ...(saved[k] || {}), state: first[k], at: now(), login: byKey(k).login, library: byKey(k).library };
   await put("status", saved);
-  const opened = (await connect(keys.filter(k => first[k] !== "in")).catch(() => ({ opened: 0 }))).opened || 0;   // this Chrome's sign-in pages for the stores not signed in here
+  run.queue = keys.filter(k => first[k] !== "in");                 // this Chrome's sign-in pages, for the stores not signed in here
+  const current = await openNext(run), opened = current ? 1 : 0;
   const inChrome = keys.filter(k => first[k] === "in");
   (async () => {
     const gave = new Set();
@@ -258,14 +273,14 @@ export async function handoff(sender, wait = 3000) {
         const r = await send("cookies", { key: k, state: "in", ua: navigator.userAgent, cookies: await handoffCookies(k) });
         // The app could not confirm it (Chrome's saved check may be old): show this store's sign-in page here once,
         // instead of nothing, and keep waiting for it.
-        if (r && r.ok === false && !gave.has(k)) { gave.add(k); run.left.add(k); await put("status", { ...((await get("status")) || {}), [k]: { ...(((await get("status")) || {})[k] || {}), state: "unknown", at: now() } }); await connect([k], true).catch(() => {}); }
+        if (r && r.ok === false && !gave.has(k)) { gave.add(k); run.left.add(k); await put("status", { ...((await get("status")) || {}), [k]: { ...(((await get("status")) || {})[k] || {}), state: "unknown", at: now() } }); run.queue.push(k); }
       }
-      if (run.left.size) await new Promise(r => setTimeout(r, wait));
+      if (run.left.size) { await openNext(run); await new Promise(r => setTimeout(r, wait)); }
     }
     await send("done", { left: [...run.left] });
     handoffRuns.delete(job.token);
   })();
-  return { ok: true, keys, opened, inChrome, waiting: keys.filter(k => !inChrome.includes(k)) };
+  return { ok: true, keys, opened, current, next: run.queue.filter(k => run.left.has(k)), inChrome, waiting: keys.filter(k => !inChrome.includes(k)) };
 }
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (!m || m.fgr !== "handoff") return;

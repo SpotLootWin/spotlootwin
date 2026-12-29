@@ -63,12 +63,14 @@
 
       if (d.ok) {
         const names = a => (a || []).join(", "), opened = Number(d.opened) || 0, inChrome = d.inChrome || [], waiting = d.waiting || [];
-        if (opened) steps("Sign in here, in Chrome", "Opened " + (opened === 1 ? "the sign-in page" : opened + " sign-in pages") + (waiting.length ? " for " + names(waiting) : "") + ". Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes." + (inChrome.length ? " Already signed in here, and handed over now: " + names(inChrome) + "." : ""), []);
+        const next = d.next || [];
+        if (d.current) steps("Sign in to " + d.current + " here", "Chrome fills in your saved password as usual, and the window closes itself once " + d.current + " is signed in." + (next.length ? " Then the next store opens, one at a time: " + names(next) + ". Close a store's window to skip it." : "") + (inChrome.length ? " Already signed in here, and handed over now: " + names(inChrome) + "." : ""), []);
+        else if (opened) steps("Sign in here, in Chrome", "Opened " + (opened === 1 ? "the sign-in page" : opened + " sign-in pages") + (waiting.length ? " for " + names(waiting) : "") + ". Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes." + (inChrome.length ? " Already signed in here, and handed over now: " + names(inChrome) + "." : ""), []);
         else if (inChrome.length && !waiting.length) steps("Already signed in here", "This Chrome is already signed in to " + names(inChrome) + ", so there is nothing to type: SpotLootWin takes it over now, and the app shows each store as signed in within a minute. If a store does not come over, its sign-in page opens here.", []);
         else if (d.opened === undefined) steps("Sign in here, in Chrome", "Chrome fills in your saved passwords as usual. Each store you sign in to is handed to SpotLootWin by itself, and its sign-in page closes. You can close this tab.", []);
         else steps("No sign-in page opened", "Chrome did not open a sign-in page" + (waiting.length ? " for " + names(waiting) : "") + ".", ["Press Sign in in SpotLootWin again.", "If this page comes back the same, open chrome://extensions, press the reload arrow on the SpotLootWin Connector, and try once more."]);
       }
-      if (d.ok && old) { const p = document.createElement("p"); p.className = "warn"; p.textContent = "When you have a moment: open chrome://extensions and press the round reload arrow on the SpotLootWin Connector, so Chrome runs its new version."; document.querySelector("main").append(p); }
+      if (d.ok && old) { const p = document.createElement("p"); p.className = "warn"; p.textContent = "One last manual step: open chrome://extensions and press the round reload arrow on the SpotLootWin Connector. From this version on it updates itself."; document.querySelector("main").append(p); }
       else if (!d.ok) { $("title").textContent = "Nothing to sign in to"; $("say").textContent = "SpotLootWin is not waiting for a sign-in right now. Press Start in the app to begin."; }
     }
   });
