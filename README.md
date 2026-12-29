@@ -42,7 +42,7 @@ and puts every game you own, from every store, on one screen with a Play button.
 
 | | |
 |---|---|
-| **Honest status** | "Confirmed" means the store said so. Anything you ticked yourself is shown as "marked by you". The app never claims a game for you; you press the store's own button. |
+| **Honest status** | "Confirmed" means the store said so. Anything you ticked yourself is shown as "marked by you". You press the store's own button, unless you switched on Autopilot for that store. |
 | **Your passwords stay yours** | Sign-in happens on the store's own page. If you turn it on, the Windows app remembers the store sign-ins you type in it and fills them in after a Windows Hello check, encrypted by Windows and never sent anywhere. The checks only ask each store "is this person signed in?" and "which games do they own?". |
 | **No server, no account** | It is a web page plus a small file of offers that rebuilds itself about every hour. Your library is saved on your own device. |
 | **Built for players** | Side rail with number keys, big-screen mode for a controller, five looks in light or dark, 18+ content behind a PIN. |
@@ -63,13 +63,13 @@ The same app also runs on **Linux, the Steam Deck and Mac**: how to start it on 
 | Works today | In progress |
 |---|---|
 | Free-games feed from open sources, refreshed about every hour | Libraries for Ubisoft, EA, Xbox and Meta (sign-in is already confirmed) |
-| Sign-in confirmed on ten stores | Time-to-finish for each game |
-| Library read from Steam, GOG, Epic, itch.io, IndieGala and Stove | Real play time |
-| One card per game, filters, saved filters, statuses, picks | A proper Windows app instead of a browser page |
+| Sign-in confirmed on ten stores | Install and Play for Epic and GOG on more PCs |
+| Library read from Steam, GOG, Epic, itch.io, IndieGala and Stove | Autopilot proven on more accounts |
+| One card per game, filters, saved filters, statuses, picks | The Android app, from test build to release |
 | Deals and price comparison from well-known stores (US dollars), price watch | Prices in local currencies |
-| Big-screen mode, alerts with a Collect button, watch list | Firefox version of the Connector |
+| Big-screen mode, alerts with a Collect button, watch list | The Connector in the Firefox add-on store |
 | Claim run with Open all; Connector with quick claim run and new-game messages | Clips: play and trim inside SpotLootWin, direct upload |
-| Clips tab with OBS remote; favourite genres and "For you" | A page per game |
+| Clips tab with OBS remote; favourite genres and "For you" | A signed Windows installer |
 
 The full plan is in [ROADMAP.md](ROADMAP.md).
 
