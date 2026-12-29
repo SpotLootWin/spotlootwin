@@ -15,7 +15,8 @@ const { CLAIMERS, NEVER, RULES } = require("./claimers.js");
 const { nextDaily, lastDailyBefore, storeTimes } = require("./release-times.js");
 
 const KEEP_RUNS = 30;
-const RETRY_AFTER = { pressed: 20 * 36e5, failed: 6 * 36e5, "needs-you": 20 * 36e5, "signed-out": 6 * 36e5, ended: 7 * 864e5 };   // a game is tried again after this long
+const SOON = 2 * 36e5;          // the store had not finished changing its games, or its page did not load: the daily catch-up tries again
+const RETRY_AFTER = { pressed: 20 * 36e5, failed: SOON, "needs-you": 20 * 36e5, "signed-out": 6 * 36e5, ended: 7 * 864e5 };   // a game is tried again after this long
 const DONE = new Set(["looted", "already"]);
 
 /* A free game this PC can loot on its own: the same rule as the claim run (extension/claims.js), applied by the caller. */
@@ -28,7 +29,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt 
     const t = tried[String(o.id)];
     // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
     const back = t && t.r === "signed-out" && (signedInAt[o.store] || 0) > t.at;
-    if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < RETRY_AFTER[t.r]))) continue;
+    if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
   }
@@ -56,7 +57,7 @@ function createAutopilot(o) {
   // Older settings kept the day as text: take the moment from the reports, or start counting from now.
   if (!data.lastDailyAt) { const d = data.runs.find(r => r.why === "daily"); data.lastDailyAt = d ? d.at : now(); }
   delete data.lastDaily;
-  let running = null, timer = null, stopped = false;
+  let running = null, again = false, timer = null, stopped = false;
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
   const anyOn = () => Object.keys(data.on).some(s => data.on[s]);
@@ -118,7 +119,7 @@ function createAutopilot(o) {
       for (const x of list) {
         if (stopped) break;
         const res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
-        items.push({ ...x, r: res.r, note: res.note || "" }); own.add(x.id);
+        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}) }); own.add(x.id);
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
           for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
@@ -137,8 +138,10 @@ function createAutopilot(o) {
         const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
         if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
         else if (mine) { x.r = "already"; x.note = ""; }                       // whatever the page said, the library has it
+        // GOG's claim address answers for its giveaway of the moment, which need not be this game.
+        if (x.r === "already" && !mine && x.s === "GOG") { x.r = "needs-you"; x.note = "You have GOG's giveaway already, and this game is not in your GOG library: open it yourself"; }
         if (x.r === "already" && !mine) x.note = "The store says it is yours";
-        data.tried[x.id] = { r: x.r, at: started, sure: mine || own.has(x.id) };
+        data.tried[x.id] = { r: x.r, at: started, sure: mine || own.has(x.id), ...(x.soon ? { soon: true } : {}) };
       }
       save(); tell();
     };
@@ -157,13 +160,14 @@ function createAutopilot(o) {
     return report;
   }
 
-  /* One run at a time; a second ask while one runs waits for it and gets its report. */
+  /* One run at a time; a second ask while one runs waits for it and gets its report. A game spotted meanwhile is not in
+     that run, so one more follows it. */
   function run(why = "manual") {
     if (stopped) return Promise.resolve(null);
     if (!anyOn()) return Promise.resolve({ at: now(), why, items: [], off: true });
     if (why !== "manual" && pausedNow()) return Promise.resolve({ at: now(), why, items: [], paused: true });
-    if (running) return running;
-    running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); });
+    if (running) { if (why === "spotted") again = true; return running; }
+    running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); if (again) { again = false; run("spotted"); } });
     tell();
     return running;
   }

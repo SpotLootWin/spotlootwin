@@ -7,7 +7,7 @@ This page is for whoever looks after SpotLootWin. It says what runs by itself, w
 | What | How often | Where | If it fails |
 |---|---|---|---|
 | The free-games list (`feed.json`) | Every few hours | `.github/workflows/feed.yml` runs `scripts/build-feed.mjs` | GitHub emails the repository owner. The app's health panel shows the list as old. The last good list stays in place. |
-| A refresh at the stores' release hours (Epic 8:00, Xbox 9:00, Steam 10:00 and Prime 11:00, US Pacific) | Daily | Each list refresh starts `.github/workflows/release-watch.yml`, which waits for the next of these hours if it is less than five hours away | The ordinary schedule still runs, but GitHub can be hours late. |
+| A refresh at the stores' release hours (Epic 8:00, Xbox 9:00, Steam 10:00 and Prime 11:00, US Pacific) | Daily | Each list refresh starts `.github/workflows/release-watch.yml`, which waits for the next of these hours if it is less than ten hours away (in steps of five hours at most) | The ordinary schedule still runs, but GitHub can be hours late. |
 | A check that every source of offers answered within a day | With each list refresh | Same workflow, last step | The run turns red and names the silent source. |
 | Community links (`links.json`) and upcoming releases (`releases.json`) | Mondays | `.github/workflows/links.yml` | The older files stay in place. |
 | Tests | On every change | `.github/workflows/test.yml` | The change is marked red. Do not merge a red change. |

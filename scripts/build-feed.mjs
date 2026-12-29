@@ -335,17 +335,29 @@ export function steamFields(d) {
   for (const k of Object.keys(f)) if (f[k] === "" || f[k] === 0 || (Array.isArray(f[k]) && !f[k].length)) delete f[k];
   return f;
 }
+/* Epic gives its holiday games no price before or while they are free, so a big game looked worth nothing. Steam's full
+   price stands in; cc=us, so it is in dollars. The size class is worked out again from it. */
+export function steamPrice(o, d) {
+  const p = d?.price_overview;
+  if (o.price || !p || p.currency !== "USD" || !(p.initial > 0)) return false;
+  o.price = p.initial / 100; o.cur = "$"; delete o.tier;
+  return true;
+}
 async function enrichSteam(list, cache, max = 40) {
   let done = 0;
+  const wantsPrice = o => !o.price && o.kind === "game" && o.platform === "PC" && !["always", "trial"].includes(o.duration) && !(NOW - (cache.noPrice?.[o.steam] || 0) < 14 * 864e5);
+  for (const o of list) if (/^epic dev test/i.test(o.publisher || "")) delete o.publisher;
   for (const o of list) {                                                       // games already matched to Steam but missing newer fields
     if (done >= max) break;
-    if (!/^\d+$/.test(String(o.steam || "")) || (o.shots && (o.vid || cache.noVid?.[o.steam]))) continue;
+    if (!/^\d+$/.test(String(o.steam || "")) || (o.shots && (o.vid || cache.noVid?.[o.steam]) && !wantsPrice(o))) continue;
     done++;
     try {
       const d = (await getJson("steam-app-" + o.steam, "https://store.steampowered.com/api/appdetails?appids=" + o.steam + "&l=english&cc=us"))?.[o.steam]?.data;
       await sleep(FIX ? 0 : 1300);
       const f = d ? steamFields(d) : {};
       o.shots = f.shots || []; if (!o.vid && f.vid) o.vid = f.vid; if (!o.vid) (cache.noVid ||= {})[o.steam] = 1; if (!o.img && f.img) o.img = o.imgL = f.img;
+      if (!o.publisher && f.publisher) o.publisher = f.publisher;
+      if (wantsPrice(o) && !steamPrice(o, d)) (cache.noPrice ||= {})[o.steam] = NOW;
     } catch (e) { console.warn("steam:", o.title, String(e.message || e)); }
   }
   for (const o of list) {
@@ -367,6 +379,7 @@ async function enrichSteam(list, cache, max = 40) {
       const f = steamFields(d);
       for (const [k, v] of Object.entries(f)) if (o[k] == null || o[k] === "" || (k === "img" && !/steamstatic|epicgames|unrealengine/.test(o.img || ""))) o[k] = v;
       if (!o.imgL) o.imgL = o.img;
+      if (wantsPrice(o) && !steamPrice(o, d)) (cache.noPrice ||= {})[o.steam] = NOW;
     } catch (e) { console.warn("steam:", o.title, String(e.message || e)); }
   }
   return done;

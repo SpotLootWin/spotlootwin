@@ -348,4 +348,48 @@ function itchRun(pages, opts = {}) {
   assert.deepEqual(ap.state().mine, ["e1", "e2"]); ap.stop();
 }
 
+/* The scripts put into the stores' pages are text here, so a slip in one shows only when a page runs it. Until 29 Dec 2026
+   Epic's checkout script had such a slip (a lost backslash) and never ran: no Epic game was ever claimed. */
+{
+  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.ITCH_PAGE, ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
+  for (const js of all) assert.doesNotThrow(() => new vm.Script(js), js.slice(0, 200));
+}
+/* Epic asks money: nothing is ordered, and the daily catch-up looks again. A price shown for a moment does not stop it. */
+{
+  const buy = [{ url: "https://www.epicgames.com/purchase?x", state: { order: true, paid: true } }];
+  const p = epicPage({ main: () => base, frames: () => buy });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
+  assert.equal(r.r, "ended"); assert.equal(r.soon, true); assert.match(r.note, /nothing was ordered/);
+  let n = 0;
+  const q = epicPage({ main: () => base, frames: () => [{ url: buy[0].url, state: ++n < 3 ? { order: true, paid: true } : n === 3 ? { order: true, clicked: "order" } : { thanks: true } }] });
+  assert.equal((await claimers.epic({ open: q.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed");
+  const items = [{ epic: { ns: "a".repeat(32), id: "b".repeat(32) } }];
+  const b = await claimers.epicBatch({ open: async () => ({ main: async () => ({ order: true, paid: true }), frames: () => [], close() {} }), items, tick: 1 });
+  assert.equal(b.ordered, false); assert.equal(b.r, "needs-you"); assert.match(b.note, /price/);
+}
+/* A page that did not load at 8:00 is tried again by the catch-up at 11:30; a captcha is not. */
+{
+  for (const [soon, again] of [[true, 1], [undefined, 0]]) {
+    const e = rig({ "Epic Games": async () => ({ r: "needs-you", note: "x", soon }) });
+    e.ap.set("Epic Games", true, true); await e.ap.run("spotted"); const first = e.calls.length;
+    e.tick(3 * 36e5); await e.ap.run("daily"); assert.equal(e.calls.length > first ? 1 : 0, again); e.ap.stop();
+  }
+}
+/* "Already claimed" from GOG is about its giveaway of the moment: a game that is not in the library is handed over. */
+{
+  const { ap } = rig({ GOG: async () => ({ r: "already" }) }, { after: lib => lib });
+  ap.set("GOG", true, true);
+  const x = (await ap.run("manual")).items[0]; assert.equal(x.r, "needs-you"); assert.match(x.note, /not in your GOG library/); ap.stop();
+}
+/* A game spotted while a run is going gets a run of its own right after. */
+{
+  let list = [OFFERS[0]], go; const gate = new Promise(r => { go = r; }), calls = [];
+  const ap = createAutopilot({ file: tmp(), offers: async () => list, library: async () => ({}), readLibraries: async () => ({}), claimable: (o, n) => claimable(o, n), ownedIn, now: () => T0,
+    steps: { "Epic Games": async ({ url }) => { calls.push(url.slice(-2)); if (calls.length === 1) await gate; return { r: "needs-you", note: "x" }; } } });
+  ap.set("Epic Games", true, true);
+  const first = ap.run("spotted"); await new Promise(r => setTimeout(r, 10));
+  list = OFFERS.slice(0, 2); assert.equal(ap.run("spotted"), first); go(); await first; await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(calls, ["e1", "e2"]); ap.stop();
+}
+
 console.log("autopilot: all checks passed");

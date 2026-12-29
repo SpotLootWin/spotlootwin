@@ -29,5 +29,29 @@ s = await look(`<html><body><egs-navigation isloggedin="true"></egs-navigation><
 check(s.btn === null && !s.pressed, "still loading: no other button is taken for it");
 s = await look(page(``).replace("<aside></aside>", "<aside></aside><button>Continue</button>"));
 check(s.cont === true, "the mature-content Continue is seen before the purchase button appears");
+/* Money safety: the checkout is read on a real page, and Place Order is pressed only when the total is 0. */
+async function checkout(summary, js, looks = 10, extra = "") {
+  await p.setContent(`<html><body><h1>Checkout</h1>${summary}<button id="o">Place Order</button>${extra}</body></html>`);
+  await p.evaluate(() => { window.__slwOrdered = false; window.__slwLooks = 0; window.presses = 0; document.addEventListener("click", () => { window.presses++; }, true); });
+  let r; const paid = []; for (let i = 0; i < looks; i++) { r = await p.evaluate(js); paid.push(r.paid); }
+  return { ...r, paid: paid.includes(true), presses: await p.evaluate(() => window.presses) };
+}
+const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+for (const [name, js] of [["one game", c.EPIC_CHECKOUT], ["several games", c.EPIC_CHECKOUT_ALL]]) {
+  const say = (r, press, what) => check(press ? r.presses === 1 && !r.paid : r.presses === 0 && r.paid, name + ": " + what);
+  say(await checkout(row("Price", "$39.99") + row("Sale Discount", "-$39.99") + row("Total", "$0.00"), js), true, "total 0.00 is ordered, once");
+  say(await checkout(row("Price", "$39.99") + row("Total", "$39.99"), js), false, "a total above 0 is never ordered");
+  say(await checkout(row("Subtotal", "$0.00") + row("Total", "$5.99"), js), false, "a zero subtotal does not count");
+  say(await checkout(row("Total", "$9.99") + row("Total Discount", "-$0.00"), js), false, "nor does a zero discount");
+  say(await checkout(row("Total (2 items)", "₪0.00") + row("Earn", "5% back"), js), true, "shekels, and a count beside the total");
+  say(await checkout(row("Total", "0,00 €"), js), true, "euros with a comma");
+  say(await checkout(row("Total", "1.299,00 €"), js), false, "a large euro total");
+  say(await checkout(row("Total", "ILS 129.90"), js), false, "a currency code");
+  say(await checkout(row("Price", "$12.00"), js), false, "a price and no total");
+  check((await checkout(row("Total", "$39.99"), js, 3, "<button>I Accept</button>")).presses === 0, name + ": I Accept is not pressed either when it costs money");
+}
+check((await checkout("", c.EPIC_CHECKOUT, 3)).presses === 0, "one game, no total to read yet: it waits");
+check((await checkout("", c.EPIC_CHECKOUT, 10)).presses === 1, "one game, still no total: its own page said Get, so it is ordered");
+check((await checkout("", c.EPIC_CHECKOUT_ALL, 20)).presses === 0, "several games, no total: never ordered");
 await browser.close();
 if (bad) { console.log(bad + " failed"); process.exit(1); } console.log("epic page: all passed");
