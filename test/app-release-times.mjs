@@ -25,11 +25,11 @@ const T = s => Date.parse(s), Z = t => new Date(t).toISOString().slice(0, 16) + 
   assert.equal(Z(lastDailyBefore(T("2026-12-22T19:30:00Z"))), "2026-12-22T19:30Z");
   assert.equal(Z(nextDaily(T("2026-12-23T03:00:00Z"))), "2026-12-23T19:30Z", "evening in the US is already the next day in UTC");
 }
-{ // extra looks: a few minutes after the hour, then again; and after a start time a store announced
-  assert.equal(Z(nextLook(T("2026-12-22T10:43:00Z"))), "2026-12-22T16:02Z");
+{ // extra looks: seconds after the hour, then again; and after a start time a store announced
+  assert.equal(Z(nextLook(T("2026-12-22T10:43:00Z"))), "2026-12-22T16:00Z");
   assert.equal(Z(nextLook(T("2026-12-22T16:02:00Z"))), "2026-12-22T16:06Z");
-  assert.equal(Z(nextLook(T("2026-12-22T16:30:00Z"))), "2026-12-23T16:02Z");
-  assert.equal(Z(nextLook(T("2026-12-22T17:00:00Z"), [{ from: "2026-12-22T18:00:00Z" }, { from: "soon" }, null])), "2026-12-22T18:02Z");
+  assert.equal(Z(nextLook(T("2026-12-22T16:30:00Z"))), "2026-12-23T16:00Z");
+  assert.equal(Z(nextLook(T("2026-12-22T17:00:00Z"), [{ from: "2026-12-22T18:00:00Z" }, { from: "soon" }, null])), "2026-12-22T18:00Z");
 }
 { // the watch: capped waits, one look per moment, a failed look does not end it, and stop means stop
   const real = [globalThis.setTimeout, globalThis.clearTimeout], timers = []; let clock = T("2026-12-22T14:30:00Z"), looks = 0;
@@ -38,8 +38,8 @@ const T = s => Date.parse(s), Z = t => new Date(t).toISOString().slice(0, 16) + 
   try {
     const w = createReleaseWatch({ look: () => { looks++; throw new Error("offline"); }, upcoming: () => [], now: () => clock });
     assert.equal(timers[0].ms, 36e5); await fire(); assert.equal(looks, 0, "an hour on: not time yet");
-    await fire(); assert.equal(Z(clock), "2026-12-22T16:02Z"); assert.equal(looks, 1);
-    await fire(); assert.equal(Z(clock), "2026-12-22T16:06Z"); assert.equal(looks, 2);
+    await fire(); assert.equal(Z(clock), "2026-12-22T16:00Z"); assert.equal(looks, 1);
+    await fire(); assert.equal(Z(clock), "2026-12-22T16:01Z"); assert.equal(looks, 2);
     w.stop(); assert.equal(timers.length, 0);
   } finally { [globalThis.setTimeout, globalThis.clearTimeout] = real; }
 }

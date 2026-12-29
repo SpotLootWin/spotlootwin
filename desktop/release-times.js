@@ -13,7 +13,8 @@ const TIMES = { "Epic Games": { h: 8, m: 0, sure: true }, "Steam": { h: 10, m: 0
 // The daily catch-up: after Epic (8:00), Xbox (9:00), Steam (10:00) and Prime (11:00) have changed.
 const DAILY = { h: 11, m: 30 };
 // A store can be a little late to show its new game: look a few times after the hour.
-const LOOK_AFTER_MIN = [2, 6, 15, 30];
+// The first looks are quick: the page counts down to this moment and then shows the game with a button.
+const LOOK_AFTER_MIN = [0.25, 1, 2, 6, 15, 30];
 
 const parts = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
 const wall = t => Object.fromEntries(parts.formatToParts(t).map(x => [x.type, Number(x.value)]));
