@@ -471,6 +471,7 @@ html{overflow-x:clip}
 .runitem>.row{align-items:center;gap:4px 14px} .runitem>.row .btn{flex:1 1 150px}
 .lnk{background:none;border:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font:500 13.5px var(--body);cursor:pointer;padding:6px 2px;min-height:32px;white-space:nowrap} .lnk:hover{color:var(--ink)}
 .runitem span small{display:block;margin-top:2px}
+.runitem.tap{color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer;border:1px solid transparent} .runitem.tap.done{border-color:var(--line)} .runitem.tap:hover{border-color:var(--accent)} .runitem.tap:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .rtop{display:flex;gap:10px;align-items:flex-start;min-width:0} .rtop>span{flex:1;min-width:0}
 .rpic{flex:0 0 112px;width:112px;aspect-ratio:16/9;border:0;padding:0;cursor:pointer;overflow:hidden;display:block;background-color:var(--panel)} .rpic .art{width:100%;height:100%;object-fit:cover;display:block}
 .rdesc{margin:0;color:var(--muted);font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -1619,11 +1620,18 @@ function apBlock(now){
     <p class="meta">SpotLootWin will loot a new free ${esc(apAsk)} game by itself, in its own window signed in to ${esc(apAsk)}, soon after spotting it, and a daily catch-up run at ${esc(hhmm(auto.daily))} your time takes anything it missed and writes your report. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.</p>
     <button class="apok" role="checkbox" aria-checked="${apOk}" data-act="ap-ok" id="apok"><span aria-hidden="true">${apOk?"✓":""}</span>I read ${esc(apAsk)}'s rule and accept the risk for my account</button>
     <div class="row"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}" id="apgo"${apOk?"":" disabled"}>Turn on autopilot</button><button class="btn ghost slim" data-act="ap-cancel">Keep one tap</button></div></div>`:"";
-  const line=x=>{ const [ic,say]=AP_SAY[x.r]||["?",x.r], o=offers.find(y=>y.id===x.id), act=x.r==="signed-out"?`<button class="btn slim ghost" data-act="ext-connect">Sign in</button>`:(x.r==="needs-you"||x.r==="failed"||x.r==="pressed"||x.r==="paused")&&o&&!owned(o)&&isLive(o,now)?`<a class="btn slim" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Loot it ↗</a>`:"";
-    return `<div class="runitem${x.r==="looted"||x.r==="already"?" done":""}"><span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${x.note?" · "+esc(x.note):""}</small></span>${act?`<span class="row" style="flex:0 0 auto;gap:6px">${act}</span>`:""}</div>`; };
+  /* What a line says now, not only what the run saw: a game your library lists by now is yours, one whose offer ended is over. */
+  const cur=x=>{ const o=offers.find(y=>y.id===x.id), done=x.r==="looted"||x.r==="already"; return done||x.r==="ended"?x.r:o&&owned(o)?"already":x.r!=="pressed"&&(!o||!isLive(o,now))?"ended":x.r; };
+  /* The whole card is the button: the store page while the game still needs you, sign-in when signed out, else the game's own page here. */
+  const line=x=>{ const r=cur(x), [ic,say]=AP_SAY[r]||["?",r], o=offers.find(y=>y.id===x.id), done=r==="looted"||r==="already", note=r===x.r?x.note:"";
+    const txt=`<span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${note?" · "+esc(note):""}</small></span>`, go=t=>`<span class="row"><b class="btn slim">${t}</b></span>`;
+    if(r==="signed-out") return `<button class="runitem tap" data-act="ext-connect">${txt}${go("Sign in")}</button>`;
+    if(["needs-you","failed","pressed","paused"].includes(r)&&o) return `<a class="runitem tap" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${txt}${go("Loot it ↗")}</a>`;
+    if(o) return `<button class="runitem tap${done?" done":""}" data-open="${esc(o.id)}">${txt}</button>`;
+    return x.u?`<a class="runitem tap${done?" done":""}" href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener">${txt}</a>`:`<div class="runitem${done?" done":""}">${txt}</div>`; };
   const when=r=>(r.why==="daily"?"Daily catch-up":r.why==="spotted"?"On sight":"Run by you")+", "+fmtDate(new Date(r.at).toISOString(),true);
-  const tally=r=>{ const it=r.items||[], got=it.filter(x=>x.r==="looted").length, you=it.filter(x=>x.r==="needs-you"||x.r==="failed"||x.r==="pressed").length, sin=it.filter(x=>x.r==="signed-out").length;
-    return got||you||sin?`<p class="aphead">${got?`<b class="ok">${got} looted.</b> `:""}${you?`<b>${you} need${you===1?"s":""} one tap.</b> `:""}${sin?`<b class="warn">${sin} need${sin===1?"s":""} a sign-in.</b>`:""}</p>`:""; };
+  const tally=r=>{ const it=(r.items||[]).map(cur), n=(...k)=>it.filter(c=>k.includes(c)).length, got=n("looted"), you=n("needs-you","failed","pressed"), sin=n("signed-out"), had=n("already");
+    return got||you||sin||had?`<p class="aphead">${got?`<b class="ok">${got} looted.</b> `:""}${had?`<b class="ok">${had} already yours.</b> `:""}${you?`<b>${you} need${you===1?"s":""} one tap.</b> `:""}${sin?`<b class="warn">${sin} need${sin===1?"s":""} a sign-in.</b>`:""}</p>`:""; };
   const report=last?`<span class="lbl">Loot report · ${esc(when(last))}</span>`+tally(last)+(last.items&&last.items.length?`<div class="runlist">${last.items.map(line).join("")}</div>`:`<p class="meta">${last.off?"Autopilot is off for every store.":last.error?"The run stopped: "+esc(last.error):"Nothing new to loot."}</p>`)
     +(runs.length>1?`<details class="rdone"${ui.aprep?" open":""}><summary data-act="ap-earlier">Earlier runs (${runs.length-1})</summary>${runs.slice(1).map(r=>`<span class="lbl">${esc(when(r))}</span>`+(r.items.length?`<div class="runlist">${r.items.map(line).join("")}</div>`:`<p class="meta">Nothing new to loot.</p>`)).join("")}</details>`:""):"";
   return `<div class="apbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Autopilot</h3><span class="meta">${auto.running?"Looting now…":anyOn&&auto.next?"Next daily catch-up "+esc(hhmm(auto.next)):"Off: every store is one tap"}</span></div>

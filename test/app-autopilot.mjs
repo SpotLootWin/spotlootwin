@@ -18,12 +18,12 @@ const offer = (id, store, title, extra = {}) => ({ id, store, title, kind: "game
 const OFFERS = [offer("e1", "Epic Games", "Alpha Quest"), offer("e2", "Epic Games", "Beta Run"), offer("g1", "GOG", "Gamma Saga"), offer("s1", "Steam", "Delta Force Field", { url: "https://store.steampowered.com/app/1/" }), offer("i1", "itch.io", "Echo", { url: "https://x.itch.io/echo" })];
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "slw-ap-")), "autopilot.json");
 
-function rig(steps, { lib = {}, after } = {}) {
+function rig(steps, { lib = {}, after, early = false } = {}) {
   let library = JSON.parse(JSON.stringify(lib)), clock = T0;
   const calls = [], pushes = [], notes = [], reads = [];
   const wrap = Object.fromEntries(Object.entries(steps).map(([k, f]) => [k, async ctx => { calls.push([k, ctx.url]); return f(ctx); }]));
   const ap = createAutopilot({ file: tmp(), offers: async () => OFFERS, library: async () => library,
-    readLibraries: async keys => { reads.push(keys); if (after) library = after(library, keys); return library; },
+    readLibraries: async keys => { reads.push(keys); if (after && (calls.length || early)) library = after(library, keys); return library; },
     claimable: (o, now) => claimable(o, now), ownedIn, steps: wrap, push: s => pushes.push(s), notify: r => notes.push(r), now: () => clock });
   return { ap, calls, pushes, notes, reads, tick: ms => { clock += ms; } };
 }
@@ -54,7 +54,7 @@ const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || 
   const r = await ap.run("spotted");
   assert.deepEqual(calls.map(c => c[0]), ["Epic Games", "Epic Games"], "only Epic, one step per game");
   assert.ok(!calls.some(c => /steampowered|itch\.io/.test(c[1])));
-  assert.deepEqual(reads, [["Epic Games"]], "the library is read again after pressing");
+  assert.deepEqual(reads, [["Epic Games"], ["Epic Games"]], "the library is read before claiming, and again after pressing");
   const by = Object.fromEntries(r.items.map(x => [x.id, x]));
   assert.equal(by.e1.r, "looted");
   assert.equal(by.e2.r, "pressed", "pressed but not in the library yet stays unconfirmed");
@@ -215,7 +215,7 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   const NS = "a".repeat(32), ID1 = "b".repeat(32), ID2 = "c".repeat(32);
   const withIds = [offer("e1", "Epic Games", "Alpha Quest", { epic: { ns: NS, id: ID1 } }), offer("e2", "Epic Games", "Beta Run", { epic: { ns: NS, id: ID2 } })];
   const mk = (batchRes) => { const calls = [];
-    const ap = createAutopilot({ file: tmp(), offers: async () => withIds, library: async () => ({}), readLibraries: async () => ({ "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } }),
+    const ap = createAutopilot({ file: tmp(), offers: async () => withIds, library: async () => ({}), readLibraries: async () => calls.length ? { "Epic Games": { games: [{ t: "Alpha Quest" }, { t: "Beta Run" }] } } : {},
       claimable: (o, n) => claimable(o, n), ownedIn, now: () => T0,
       steps: { "Epic Games": async ({ url }) => { calls.push(["one", url]); return { r: "pressed" }; }, "Epic Games:batch": async ({ items }) => { calls.push(["batch", items.map(x => x.id)]); return batchRes; } } });
     ap.set("Epic Games", true, true); return { ap, calls }; };
@@ -320,6 +320,21 @@ function itchRun(pages, opts = {}) {
   assert.equal(ownedIn(lib, { s: "itch.io", t: "Echo", u: "https://x.itch.io/echo-2" }), false, "another page of the same maker is another game");
   assert.equal(ownedIn({ "itch.io": { games: [{ t: "A" }] } }, { s: "itch.io", t: "B", u: "" }), false, "no address never matches");
   ap.stop();
+}
+
+/* The list was read before you took the games yourself in the browser: they are neither tried nor handed back as "needs you". */
+{
+  const both = lib => add(add(lib, "Epic Games", "Alpha Quest"), "Epic Games", "Beta Run");
+  const { ap, calls } = rig({ "Epic Games": async () => ({ r: "needs-you", note: "x" }) }, { after: both, early: true });
+  ap.set("Epic Games", true, true);
+  const r = await ap.run("manual");
+  assert.equal(calls.length, 0, "a fresh read first"); assert.equal(r.items.length, 0); ap.stop();
+}
+/* The step did not recognise the page, but the library read after the run lists the game: yours. */
+{
+  const { ap } = rig({ "Epic Games": async ({ url }) => /e1$/.test(url) ? { r: "needs-you", note: "nothing to claim" } : { r: "pressed" } }, { after: lib => add(add(lib, "Epic Games", "Alpha Quest"), "Epic Games", "Beta Run") });
+  ap.set("Epic Games", true, true);
+  assert.deepEqual((await ap.run("manual")).items.map(x => [x.r, x.note]), [["already", ""], ["looted", ""]]); ap.stop();
 }
 
 console.log("autopilot: all checks passed");
