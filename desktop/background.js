@@ -6,9 +6,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const HIDDEN_ARG = "--hidden";
-// The free-games lists are tiny files on GitHub, rebuilt every few hours; looking every hour picks up a new
-// list without waking the PC more than needed. The stores' own release times get extra looks (release-times.js).
-const REFRESH_MS = 3600 * 1000;
+// The free-games lists are tiny files on GitHub, rebuilt about every hour; looking every 20 minutes picks up a new list
+// soon after it is built (a file that has not changed is not written again). The stores' own release times get extra
+// looks (release-times.js).
+const REFRESH_MS = 20 * 60 * 1000;
 // After the PC wakes, wait for the network to come back before looking.
 const WAKE_DELAY_MS = 20 * 1000;
 
