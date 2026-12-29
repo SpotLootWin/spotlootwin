@@ -292,6 +292,8 @@ function itchRun(pages, opts = {}) {
   const r = await itchRun([GAME, BUY, CLAIM, MINE]);
   assert.equal(r.r, "pressed"); assert.deepEqual(r.clicks, ["buy", "skip", "claim"], "each button once"); assert.ok(r.closed);
   assert.equal((await itchRun([GAME, BUY, CLAIM, { ...itchBase, host: "itch.io", at: "site", price: null }])).r, "pressed", "itch.io's front page after Claim: the library decides");
+  assert.equal((await itchRun([GAME, BUY, CLAIM, { ...itchBase, claimed: true }])).r, "pressed", "You claimed this game, on whichever page it is said");
+  assert.equal((await itchRun([GAME, BUY, { ...MINE, claimed: true }])).r, "already", "claimed before: nothing to press");
   assert.deepEqual((await itchRun([GAME, { ...GAME, skip: true }, CLAIM, MINE])).clicks, ["buy", "skip", "claim"], "the purchase box on top of the game page");
   const out = await itchRun([GAME, BUY, { ...CLAIM, account: true }]);
   assert.equal(out.r, "signed-out"); assert.deepEqual(out.clicks, ["buy", "skip"], "Create account is never pressed");

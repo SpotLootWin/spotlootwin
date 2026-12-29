@@ -203,7 +203,8 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
    its purchase box ("No thanks, just take me to the downloads") and the download page ("Claim"). A game that is always
    free has no Claim button: it cannot be added to an itch.io library, only downloaded. The price fields and the payment
    buttons in the purchase box are never touched, and a game whose price is not 0 is left alone.
-   Pages read on 29 Dec 2026, signed out; the page after "Claim" is confirmed by the library read. */
+   Pages read on 29 Dec 2026, signed out. After "Claim" the page says "You claimed this game" (seen signed in);
+   the library read has the last word. */
 const ITCH_URL = /^https:\/\/[a-z0-9-]+\.itch\.io\/[a-z0-9_-]+\/?(?:[?#].*)?$/i;
 const ITCH_PAGE = `(() => {
   const text = s => String(s || "").replace(/\\s+/g, " ").trim();
@@ -222,6 +223,7 @@ const ITCH_PAGE = `(() => {
     claim: !!btn,
     account: !!box && /log in or create|create (an )?account to claim/i.test(text(box.innerText)),
     owned: /you (already )?own this/i.test(body),
+    claimed: /you claimed this game|game is now linked to your account/i.test(body),
     files: !!document.querySelector(".upload_list_widget, a.download_btn"),
     captcha: !!document.querySelector('iframe[src*="captcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, .cf-turnstile') || /^just a moment/i.test(document.title),
     missing: /^(404|not found)|page not found|couldn't find your page/i.test(text(document.title) + " " + body.slice(0, 300)),
@@ -253,13 +255,13 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
       if (s.captcha) return { r: "needs-you", note: "itch.io shows a captcha" };
       if (s.at === "login") return { r: "signed-out" };
       // After Claim, itch.io shows the download page without the claim box, or its own front page. The library decides.
-      if (did.claim) { if (s.at === "site" || (s.at === "download" && !s.claim)) return { r: "pressed" }; continue; }
+      if (did.claim) { if (s.claimed || s.at === "site" || (s.at === "download" && !s.claim)) return { r: "pressed" }; continue; }
       if (s.at === "site" || String(s.host).toLowerCase() !== home) return { r: "needs-you", note: "itch.io opened a different page" };
       if (s.missing) return { r: "ended", note: "itch.io no longer has this page" };
       if (s.at === "download") {
         if (s.account) return { r: "signed-out" };
         if (s.claim) { if (await press("claim") === false) did.claim = false; continue; }
-        if (s.owned) return { r: "already" };
+        if (s.owned || s.claimed) return { r: "already" };
         if (s.files && ++empty >= 3) return { r: "needs-you", note: "itch.io gives this one as a plain download, with nothing to claim" };
         continue;
       }
