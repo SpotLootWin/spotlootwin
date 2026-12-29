@@ -59,6 +59,16 @@ function attach(win) {
   return true;
 }
 
+/* The page's app settings: where store pages open, the "Free now" notifications, and the stores hidden in the page
+   (which get no such notification). Asking without a setting only reads them. */
+function cleanPrefs(p) {
+  if (!p || typeof p !== "object") return null;
+  const out = {};
+  for (const k of ["lootHere", "freeNow"]) if (typeof p[k] === "boolean") out[k] = p[k];
+  if (Array.isArray(p.off)) out.off = p.off.filter(x => typeof x === "string").slice(0, 60).map(x => x.slice(0, 60));
+  return Object.keys(out).length ? out : null;
+}
+
 /* The app's own controls for the page: its version, the Update button (new free-games list + new app version),
    and Restart to update. Only on the app's own page. */
 function exposeApp(win) {
@@ -69,7 +79,7 @@ function exposeApp(win) {
     installUpdate: () => ipcRenderer.invoke("app:install-update"),
     onUpdate: fn => { if (typeof fn === "function") ipcRenderer.on("app:update-status", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
     // Where store pages open: in a SpotLootWin window signed in to the store (default), or in the user's browser.
-    prefs: p => ipcRenderer.invoke("app:prefs", p && typeof p.lootHere === "boolean" ? { lootHere: p.lootHere } : null),
+    prefs: p => ipcRenderer.invoke("app:prefs", cleanPrefs(p)),
     onLootClosed: fn => { if (typeof fn === "function") ipcRenderer.on("app:loot-closed", () => fn()); },
     // A game the library now lists: its store window can close.
     lootDone: url => ipcRenderer.invoke("app:loot-done", String(url || "").slice(0, 600)),
@@ -107,4 +117,4 @@ function exposeApp(win) {
 }
 
 if (typeof window !== "undefined") { attach(window); exposeApp(window); }
-if (typeof module !== "undefined") module.exports = { clean, cleanAccount, pushed, attach, exposeApp, ALLOWED };
+if (typeof module !== "undefined") module.exports = { clean, cleanAccount, cleanPrefs, pushed, attach, exposeApp, ALLOWED };

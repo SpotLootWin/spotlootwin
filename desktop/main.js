@@ -617,6 +617,7 @@ async function checkUpdates(asked) {
   if (updState.state === "downloading" || updState.state === "ready") return updState;   // already on its way
   try { await u.checkForUpdates(); } catch (e) { setUpd({ state: "error", msg: friendly(e) }); }
   if (asked && updState.state === "newest") notice("SpotLootWin is up to date", "You have the newest version, " + app.getVersion() + ".");
+  if (asked && updState.state === "error") notice("The update check did not work", updState.msg);
   return updState;
 }
 function installUpdate() { if (updater && updState.state === "ready") { quitting = true; if (autopilot) autopilot.stop(); if (games) games.stop(); if (stores) stores.stop(); stopHelper(); updater.quitAndInstall(false, true); } }
