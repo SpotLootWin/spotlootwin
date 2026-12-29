@@ -886,7 +886,7 @@ html[data-view=simple] .deck .nums,html[data-view=simple] #s-clock,html[data-vie
 
   <p class="foot pagefoot">Offer data comes from the open-source <a href="https://github.com/eikowagenknecht/lootscraper" target="_blank" rel="noopener">LootScraper</a> feed, GamerPower and the console makers' own announcements, and is refreshed automatically. Times are in your local time; list prices are shown in the currency the source gives. Claiming happens on each store with your own account, so confirm the price reads free before you check out.</p>
   <p class="foot"><button class="chip" data-act="welcome-show">Show the welcome guide</button></p>
-  <p class="foot pagefoot" id="appfoot" hidden>On a phone, open <a href="https://spotlootwin.github.io/spotlootwin/" target="_blank" rel="noopener">spotlootwin.github.io/spotlootwin</a>, and on a TV or console the same address with <b>/tv</b> at the end. Follow the same list elsewhere: <a href="feed.xml">RSS feed</a> for a reader or a Discord bot, and a <a href="free-games.ics">calendar feed</a> you can subscribe to so every giveaway start and last day shows in your calendar. Your library is stored only on this device; use “Back up my library” in the Platforms tab to move it.</p>
+  <p class="foot pagefoot" id="appfoot" hidden>On a phone, open <a href="https://spotlootwin.github.io/spotlootwin/" target="_blank" rel="noopener">spotlootwin.github.io/spotlootwin</a>, and on a TV or console the same address with <b>/tv</b> at the end. Follow the same list elsewhere: <a href="https://spotlootwin.github.io/spotlootwin/feed.xml" target="_blank" rel="noopener">RSS feed</a> for a reader or a Discord bot, and a <a href="https://spotlootwin.github.io/spotlootwin/free-games.ics" target="_blank" rel="noopener">calendar feed</a> you can subscribe to so every giveaway start and last day shows in your calendar. Your library is stored only on this device; use “Back up my library” in the Platforms tab to move it.</p>
   </div></div>
 </div>
 
@@ -3047,7 +3047,7 @@ document.addEventListener("submit",e=>{ if(e.target.id!=="pwform") return; e.pre
 setTimeout(()=>checkWatches(false),20000); setTimeout(()=>checkFollows(false),26000);
 if(location.hash==="#releases") ui.tab="releases";
 setTimeout(loadAutoRel,3000);
-$("dealform").addEventListener("submit",e=>{ e.preventDefault(); const q=$("dealq").value.trim(); if(q) findGame(q); });
+$("dealform").addEventListener("submit",e=>{ e.preventDefault(); const q=$("dealq").value.trim(); if(q) findGame(q); else { $("dealq").focus(); toast("Type a game's name first"); } });
 document.addEventListener("submit",e=>{ if(e.target.id!=="presetform"&&e.target.id!=="psideform") return; e.preventDefault(); const inp=e.target.id==="psideform"?$("psidename"):$("presetname"), n=inp.value.trim().slice(0,30); if(!n) return; presets[n]={}; for(const k of PKEYS) presets[n][k]=String(ui[k]||""); try{ localStorage.setItem("fgr-presets",JSON.stringify(presets)); }catch(x){} inp.value=""; inp.blur(); toast("Filters saved as “"+n+"”"); render(); });
 document.addEventListener("input",e=>{ if(e.target&&e.target.id==="csize"){ covers.size=+e.target.value; $("pgrid").style.setProperty("--cw",covers.size+"px"); } });
 document.addEventListener("change",e=>{ if(e.target&&e.target.id==="csize"){ saveCovers(); return; } const t=e.target.closest&&e.target.closest("[data-status]"); if(!t) return; const m=marks.meta[t.dataset.status]=marks.meta[t.dataset.status]||{}; if(t.value) m.st=t.value; else delete m.st; saveMarks(); render(); });
