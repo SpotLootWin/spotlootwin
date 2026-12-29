@@ -34,7 +34,7 @@ export function parseEpic(json, now = Date.now()) {
       kind: e.offerType === "ADD_ON" || e.offerType === "DLC" ? "loot" : "game",
       url: page ? "https://store.epicgames.com/en-US/p/" + page : "https://store.epicgames.com/en-US/free-games",
       from: iso(p.startDate), to: iso(p.endDate), price, cur: sym, desc: clip(e.description, 260), via: "Epic Games",
-      epic: { ns: e.namespace, id: e.id }, developer: attr("developerName"), publisher: attr("publisherName") || e.seller?.name || "",
+      epic: { ns: e.namespace, id: e.id }, developer: attr("developerName"), publisher: attr("publisherName") || (/^epic dev test/i.test(e.seller?.name || "") ? "" : e.seller?.name || ""),
     };
     if (wide) o.img = o.imgL = wide;
     for (const k of Object.keys(o)) if (o[k] === "" || o[k] === 0) delete o[k];

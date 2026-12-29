@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { pacific, trustOf, parseXboxWire, parsePsBlog, namesIn, health, silent, WATCHED, isCollection, parseGog, parseMsStore, xboxIds, parseXboxCatalog, parsePsStore, dropGone, parseEvents, loosespan, msCasual, psTier, crossPop, popOf, STORE_LISTS, appId, parseLootScraper, pickXbox, partial, directUrl, pickApple, gpSlug, parseEpic, parseGamerPower, merge, matchScore, pickSteam, tierOf, rss, ics } from "../scripts/build-feed.mjs";
+import { steamPrice, pacific, trustOf, parseXboxWire, parsePsBlog, namesIn, health, silent, WATCHED, isCollection, parseGog, parseMsStore, xboxIds, parseXboxCatalog, parsePsStore, dropGone, parseEvents, loosespan, msCasual, psTier, crossPop, popOf, STORE_LISTS, appId, parseLootScraper, pickXbox, partial, directUrl, pickApple, gpSlug, parseEpic, parseGamerPower, merge, matchScore, pickSteam, tierOf, rss, ics } from "../scripts/build-feed.mjs";
 const here = path.dirname(new URL(import.meta.url).pathname), now = Date.parse("2026-11-13T17:00:00Z");
 const fx = n => JSON.parse(fs.readFileSync(path.join(here, "fixtures", n + ".json"), "utf8"));
 
@@ -51,6 +51,13 @@ assert.equal(pickSteam("Sharknado VR", [{ type: "app", id: 7, name: "Sharknado V
 const old = merge([{ id: "apple-x", title: "X", store: "Apple App Store", platform: "iOS", kind: "game", via: "", from: "2026-08-01T00:00:00Z" }], [], ["Epic Games", "GamerPower"], now);
 assert.equal(old.offers[0].to, undefined, "hand-kept entries are never closed by the builder");
 assert.equal(tierOf({ kind: "game", platform: "PC", price: 59.99 }), "AAA"); assert.equal(tierOf({ kind: "game", platform: "iOS" }), "Mobile"); assert.equal(tierOf({ kind: "game", platform: "PC", released: "1997-01-01" }), "Retro");
+
+// Epic's holiday games have no price of their own: Steam's full dollar price stands in, never over a price the store gave
+{
+  const p = { price_overview: { currency: "USD", initial: 3999, final: 799 } }, o = { kind: "game", platform: "PC", tier: "Indie" };
+  assert.equal(steamPrice(o, p), true); assert.deepEqual([o.price, o.cur, o.tier], [39.99, "$", undefined]); assert.equal(tierOf(o), "AA");
+  assert.equal(steamPrice({ price: 5 }, p), false); assert.equal(steamPrice({}, { price_overview: { currency: "EUR", initial: 3999 } }), false); assert.equal(steamPrice({}, {}), false);
+}
 
 // whole run against fixtures, into a scratch folder
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "fgr-"));
