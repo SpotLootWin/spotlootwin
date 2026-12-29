@@ -2854,11 +2854,12 @@ function localPick(q){
     return {o,sc,hits:hit.length+(coop&&/co-?op|multi/i.test(o.modes||"")?1:0),why:[(o.genres||[]).slice(0,2).join(" and ")||tierOf(o),o.modes,o.rating?o.rating+"% "+(o.ratingFrom||""):"",has(o)?"already yours":"free until "+(o.to?fmtDate(o.to):"further notice")].filter(Boolean).join(" · ")}; })
     .filter(p=>p.hits>0||(!w.length&&mine)).sort((a,b)=>b.sc-a.sc).slice(0,3);
 }
-const alertsOn=()=>{ try{return localStorage.getItem("fgr-alerts")==="on"&&typeof Notification!=="undefined"&&Notification.permission==="granted";}catch(e){return false;} };
+/* The Windows, Mac and Linux app sends its own notifications: there the Alerts switch is that one, not the browser's. */
+const alertsOn=()=>{ if(DESK) return freeNowOn; try{return localStorage.getItem("fgr-alerts")==="on"&&typeof Notification!=="undefined"&&Notification.permission==="granted";}catch(e){return false;} };
 let installEvt=null;
 async function shareState(){ /* the service worker reads these to decide what is new while the app is closed */
   try{ if(!window.caches) return; const c=await caches.open("fgr-state"), put=(k,v)=>c.put(k,new Response(JSON.stringify(v),{headers:{"content-type":"application/json"}}));
-    await put("seen",offers.map(o=>o.id)); await put("wish",Object.values(marks.wish).map(w=>w.t)); await put("alerts",alertsOn()); await put("own",ownT.slice(0,1500)); await put("off",Object.keys(marks.off).filter(k=>marks.off[k])); await put("mine",[...new Set([...Object.keys(marks.claimed),...Object.keys(marks.meta).filter(k=>marks.meta[k].hide||marks.meta[k].na),...offers.filter(o=>owned(o)||elsewhere[o.id]).map(o=>o.id)])]); await put("noadult",!ui.adult);
+    await put("seen",offers.map(o=>o.id)); await put("wish",Object.values(marks.wish).map(w=>w.t)); await put("alerts",!DESK&&alertsOn()); await put("own",ownT.slice(0,1500)); await put("off",Object.keys(marks.off).filter(k=>marks.off[k])); await put("mine",[...new Set([...Object.keys(marks.claimed),...Object.keys(marks.meta).filter(k=>marks.meta[k].hide||marks.meta[k].na),...offers.filter(o=>owned(o)||elsewhere[o.id]).map(o=>o.id)])]); await put("noadult",!ui.adult);
     const sw=await (await c.match("opened")||new Response("[]")).json().catch(()=>[]); if(Array.isArray(sw)&&sw.length){ sw.forEach(id=>{ opened[id]=true; }); saveOpened(); await put("opened",[]); setTimeout(()=>{ render(); verifyOpened(); },0); } }catch(e){}
 }
 let seenInit=false;
@@ -2915,6 +2916,7 @@ async function appAct(a,d){
   if(a==="ap-agree"&&auto){ const r=await window.slwDesktop.autopilot.set(d.v,true,true); apAsk=""; if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+d.v+". It looks for new free games now"); window.slwDesktop.autopilot.run(); } render(); return; }
   if(a==="ap-cancel"){ apAsk=""; render(); return; }
   if(a==="ap-run"&&auto){ apBusy=true; render(); try{ await window.slwDesktop.autopilot.run(); }catch(e){} apBusy=false; render(); return; }
+  if(DESK&&(a==="alerts-on"||a==="alerts-off")){ freeNowOn=a==="alerts-off"; a="free-now"; }   // the switch below turns it round
   if(a==="free-now"){ try{ const p=await window.slwDesktop.prefs({freeNow:!freeNowOn}); if(p) freeNowOn=p.freeNow!==false; }catch(e){} toast(freeNowOn?"You'll get a notification when a game goes free in a store without autopilot":"No more notifications for new free games"); render(); return; }
   if(a==="loot-here"){ try{ const p=await window.slwDesktop.prefs({lootHere:!lootHereOn}); if(p) lootHereOn=p.lootHere!==false; }catch(e){} toast(lootHereOn?"Store pages open in a SpotLootWin window, signed in to the store":"Store pages open in your own browser"); render(); return; }
   if(a==="hub-close"){ closeHub(); return; }

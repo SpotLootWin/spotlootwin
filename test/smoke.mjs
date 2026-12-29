@@ -193,7 +193,7 @@ for (const scheme of ["dark", "light", "phone"]) {
     localStorage.setItem("fgr-welcome", "1");
     let st = { on: {}, can: ["GOG", "Epic Games"], never: ["Steam"], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", Steam: "Never." }, running: false, next: 0, runs: [] };
     window.__ap = []; window.__done = [];
-    window.slwDesktop = { lootDone(u) { window.__done.push(u); }, info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async () => ({ lootHere: true }), onLootClosed() {}, onOpen() {},
+    window.slwDesktop = { lootDone(u) { window.__done.push(u); }, info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async p => ({ ...Object.assign(window.__prefs = window.__prefs || { lootHere: true }, p) }), onLootClosed() {}, onOpen() {},
       saves: { state: async () => ({ found: true, auto: false, running: false, last: { at: Date.now() - 2 * 36e5, games: 12, found: 14, bytes: 1, failed: [], someFailed: false } }), backup: async () => ({ ok: true, last: { games: 12 } }), auto: async on => ({ found: true, auto: on, last: null }), onState() {} },
       autopilot: { state: async () => st, run: async () => ({}), onState(f) { window.__push = s => { st = s; f(s); }; },
         set: async (s, on, agreed) => { window.__ap.push([s, on, agreed]); if (on && !agreed && !st.agreed) return { ok: false, error: "needs-consent" }; st = { ...st, agreed: true, on: { ...st.on, [s]: on } }; return { ok: true, state: st }; } } };
@@ -224,6 +224,10 @@ for (const scheme of ["dark", "light", "phone"]) {
     const out = { n: plat.length, plat: plat.every(e => e.querySelector('[data-act="ext-signin"]')), table: !!document.querySelector('.apbox [data-act="ext-signin"][data-v="Epic Games"]') };
     extStatus = keep; ui.tab = tab; render(); return out; });
   check(sign.n > 0 && sign.plat && sign.table, "app: Sign in on Platforms and in the autopilot table opens that store in the app " + JSON.stringify(sign));
+  // Alerts in the filters is the app's own notification switch: one setting, shown the same in both places.
+  const al = await page.evaluate(async () => { const said = () => document.querySelector('#auto [data-act="alerts-on"]').getAttribute("aria-pressed"), out = []; ui.tab = "live"; render();
+    for (const a of ["alerts-off", "alerts-on", "alerts-on"]) { document.querySelector(`#auto [data-act="${a}"]`).click(); await new Promise(r => setTimeout(r, 200)); out.push(freeNowOn + ":" + said()); } return out; });
+  check(al.join() === "false:false,true:true,true:true", "app: the Alerts switch turns the app's own notifications on and off (" + al.join() + ")");
   // "I didn't play this" also covers a last-played time that came from the PC scan; a later play counts again.
   const np = await page.evaluate(() => { const t = Date.now() - 864e5, g = { id: "t-np", lp: t }, a = lpOf(g); unplay("t-np"); const b = lpOf(g), c = lpOf({ id: "t-np", lp: Date.now() + 1000 }); delete marks.meta["t-np"]; saveMarks(); return { first: a === t, cleared: b === 0, again: c > 0 }; });
   check(np.first && np.cleared && np.again, "app: \"I didn't play this\" clears a play the PC scan found " + JSON.stringify(np));
