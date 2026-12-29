@@ -74,6 +74,7 @@ SpotLootWin reads one folder only, "SpotLootWin Clips" inside your Videos folder
 | `data/curated.json` | Hand-kept offers with no machine-readable source: PlayStation Plus monthly games and Xbox Free Play Days. Edit it on GitHub; the next feed run picks it up. |
 | `data/static.json` | Hand-kept lists: platforms, device/streaming routes, upcoming big releases. |
 | `.github/workflows/feed.yml` | Runs the feed builder every three hours, and twice an hour in the US Pacific morning when the stores change their free games, and commits the result. |
+| `.github/workflows/release-watch.yml` | Started by the feed workflow. Waits for the next hour at which stores change their free games, then refreshes the list, because GitHub skips many scheduled runs. |
 | `test/` | `node test/test.mjs` checks the parsers and the merge rules against saved samples. |
 
 ## Try it on a Windows PC first

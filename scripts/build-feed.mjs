@@ -285,7 +285,7 @@ export function parseGamerPower(list, now = NOW) {
     const platform = /android/i.test(plats) && !/pc/i.test(plats) ? "Android" : /ios/i.test(plats) && !/pc/i.test(plats) ? "iOS" : /playstation/i.test(plats) && !/pc/i.test(plats) ? "PlayStation"
       : /xbox/i.test(plats) && !/pc/i.test(plats) ? "Xbox" : /switch/i.test(plats) && !/pc/i.test(plats) ? "Switch" : /\bvr\b|oculus|meta quest/i.test(hay) && !/pc/i.test(plats) ? "VR" : "PC";
     let store = hit ? hit[1] : kind === "beta" ? "Open beta" : kind === "loot" ? "In-game loot" : platform === "PC" ? "Key giveaway" : platform, pre = kind !== "game" ? kind : hit ? hit[2] : slug(store);
-    const title = g.title.replace(/\s*\((Steam|Epic Games|Epic|GOG|IndieGala|Itch\.io|PC|Xbox|PS[45]|Stove|Amazon|Prime Gaming|Microsoft Store|Ubisoft)\)\s*(Giveaway)?$/i, "").replace(/\s+Giveaway$/i, "")
+    const title = g.title.replace(/\s*\((Steam|Epic Games|Epic|GOG|IndieGala|Itch\.?io|PC|Xbox|PS[45]|Stove|Amazon|Prime Gaming|Microsoft Store|Ubisoft)\)\s*(Giveaway)?$/i, "").replace(/\s+Giveaway$/i, "")
       .replace(/\s*\((Steam|Epic Games|Epic|GOG|PC|Xbox|PS[45])\)(?=\s+Key$)/i, "").replace(/\s+(Steam\s+|Epic\s+|GOG\s+)?Key$/i, "").trim();
     const worth = /([$€£])\s*([\d.]+)/.exec(g.worth || "");
     const end = g.end_date && g.end_date !== "N/A" ? Date.parse(g.end_date.replace(" ", "T") + "Z") : NaN;
@@ -617,6 +617,7 @@ async function main() {
   const pending = path.join(OUT, "data", "announce.json");
   if (flag("--announce")) { const list = read(pending, []); await announce(list); fs.rmSync(pending, { force: true }); console.log("announced", list.length); return; }
   const prev = read(path.join(OUT, "feed.json"), null) || read(path.join(ROOT, "feed.json"), { offers: [], upcoming: [] });
+  for (const o of prev.offers || []) if (o.store === "itch.io") o.title = String(o.title).replace(/\s*\(itch\.?io\)$/i, "");   // titles saved before "(itchio)" was cut; the id stays, so nobody's looted mark is lost
   const prevColl = read(path.join(OUT, "collection.json"), null);
   prev.offers = (prev.offers || []).filter(o => !/^(xboxf2p|psf2p)-/.test(o.id));    // the earlier hand-kept console lists; the stores' own lists replaced them
   if (prevColl && Array.isArray(prevColl.offers)) prev.offers = [...(prev.offers || []).filter(o => !prevColl.offers.some(c => c.id === o.id)), ...prevColl.offers];

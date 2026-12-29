@@ -8,9 +8,11 @@ on:
     # 11:00. Look twice an hour then. GitHub skips or delays many scheduled runs, so more chances also mean fewer long gaps.
     - cron: "9,39 8-11 * * *"
       timezone: "America/Los_Angeles"
+    - cron: "27 11-15 * * *"  # chances to start the wait for Epic's hour (release-watch.yml)
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write      # to start release-watch.yml
 concurrency: feed
 jobs:
   feed:
@@ -43,5 +45,10 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
           NTFY_SERVER: ${{ vars.NTFY_SERVER }}
+      - name: Wait for the next release hour (in its own run, so it holds nothing up)
+        run: gh workflow run release-watch.yml --ref main
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Check that every source answered within a day
         run: node scripts/build-feed.mjs --check
