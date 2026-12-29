@@ -42,10 +42,25 @@ async function gog({ fetch }) {
 /* Epic: the game's store page has one purchase button ("Get" for a free game, "In Library" when owned). Pressing it opens
    Epic's checkout in a frame, where "Place Order" completes a 0.00 order. Some accounts are asked once for the
    licence agreement ("I Accept"); Epic sometimes shows a captcha, which only a person can answer. */
+/* The game page's purchase button. Epic dropped its data-testid in December 2026 (the button now only has generated
+   class names such as _sidebarBuyButton_…), so it is also found by what it says, preferring a button in the side
+   panel or one whose class names say "buy". The one found is marked, so the click presses the same button. */
+const EPIC_CTA = `
+  const ctaRe = /^(get|free|get it free|claim|in library|owned|play|installed|buy now|add to cart|pre-purchase|coming soon|unavailable)$/i;
+  const findCta = () => {
+    const marked = document.querySelector("[data-slw-cta]"); if (marked && marked.isConnected) return marked;
+    let b = document.querySelector('button[data-testid="purchase-cta-button"]');
+    if (!b) {
+      const all = [...document.querySelectorAll("aside button, button")].filter(x => ctaRe.test(text(x.innerText)) && x.offsetParent !== null);
+      b = all.find(x => /buy|purchase|cta/i.test(String(x.className || ""))) || all.find(x => x.closest("aside")) || all[0] || null;
+    }
+    if (b) b.setAttribute("data-slw-cta", "1");
+    return b;
+  };`;
 const EPIC_PAGE = `(() => {
   const nav = document.querySelector("egs-navigation");
-  const btn = document.querySelector('button[data-testid="purchase-cta-button"]');
-  const text = s => String(s || "").replace(/\\s+/g, " ").trim();
+  const text = s => String(s || "").replace(/\\s+/g, " ").trim();${EPIC_CTA}
+  const btn = findCta();
   const buttons = [...document.querySelectorAll("button")];
   const byText = re => buttons.find(b => re.test(text(b.innerText)) && !b.disabled);
   return {
@@ -61,10 +76,10 @@ const EPIC_PAGE = `(() => {
   };
 })()`;
 const EPIC_CLICK = what => `(() => {
-  const text = s => String(s || "").replace(/\\s+/g, " ").trim();
+  const text = s => String(s || "").replace(/\\s+/g, " ").trim();${EPIC_CTA}
   const pick = ${JSON.stringify(what)};
   let el = null;
-  if (pick === "get") el = document.querySelector('button[data-testid="purchase-cta-button"]');
+  if (pick === "get") el = findCta();
   else if (pick === "eula") { const box = document.querySelector("input#agree"); if (box && !box.checked) box.click(); el = [...document.querySelectorAll("button")].find(b => /^accept$/i.test(text(b.innerText))); }
   else { const re = pick === "yes" ? /^yes, buy now$/i : /^continue$/i; el = [...document.querySelectorAll("button")].find(b => re.test(text(b.innerText))); }
   if (!el || el.disabled) return false;
@@ -109,9 +124,9 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
       if (s.region) return { r: "ended", note: "Epic says it is not available in your region" };
       if (s.age) return { r: "needs-you", note: "Epic asks for your date of birth" };
       if (!pressed) {
+        if (s.cont) { await page.main(EPIC_CLICK("continue")); continue; }            // "mature content" notice, shown before the page
+        if (s.btn && /in library|owned|^play\b|installed/.test(s.btn)) return { r: "already" };   // a disabled "In Library" is owned, not loading
         if (s.btn == null || s.btn === "" || s.busy) continue;                        // still loading
-        if (/in library|owned|^play\b|installed/.test(s.btn)) return { r: "already" };
-        if (s.cont) { await page.main(EPIC_CLICK("continue")); continue; }            // "mature content" notice
         if (!/^get$|^free$|^get it free$|^claim/.test(s.btn)) return { r: "needs-you", note: "Epic's button says “" + s.btn.slice(0, 40) + "”" };
         if (await page.main(EPIC_CLICK("get"))) pressed = true;
         continue;
