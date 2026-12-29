@@ -6,7 +6,10 @@ $ErrorActionPreference = "Stop"
 $dir = Join-Path $env:LOCALAPPDATA "Programs\SpotLootWin"; $exe = Join-Path $dir "SpotLootWin.exe"; $asar = Join-Path $dir "resources\app.asar"
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "slw-update-test"; New-Item -ItemType Directory -Force $tmp | Out-Null
 function Setup($file, $setupArgs) {
+  # As on a normal PC: PowerShell 7's own module path (this script's) breaks the older PowerShell that installers use.
+  $mods = $env:PSModulePath; $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath", "Machine")
   $p = Start-Process $file -ArgumentList $setupArgs -PassThru; $null = $p.Handle
+  $env:PSModulePath = $mods
   if (-not $p.WaitForExit(150000)) { $p.Kill($true); return "stuck" }
   return $p.ExitCode
 }
