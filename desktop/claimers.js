@@ -245,7 +245,7 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
   try { page = await open(url); } catch (e) { return { r: "failed", note: "The itch.io page did not open" }; }
   const end = Date.now() + limit, did = {};
   const press = async what => { did[what] = true; try { return await within(page.main(ITCH_CLICK(what)), 5000); } catch (e) { return null; } };
-  let empty = 0;
+  let empty = 0, owns = false;
   try {
     while (Date.now() < end) {
       await wait(tick);
@@ -261,10 +261,11 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
       if (s.at === "download") {
         if (s.account) return { r: "signed-out" };
         if (s.claim) { if (await press("claim") === false) did.claim = false; continue; }
-        if (s.owned || s.claimed) return { r: "already" };
+        if (s.owned || s.claimed || owns) return { r: "already" };                      // "You own this" on the game page, and nothing left to claim here
         if (s.files && ++empty >= 3) return { r: "needs-you", note: "itch.io gives this one as a plain download, with nothing to claim" };
         continue;
       }
+      if (s.owned) owns = true;
       if (s.owned && !s.buy && !s.skip) return { r: "already" };                        // words like these in a description do not count while a button is there
       if (s.price > 0) return { r: "ended", note: "itch.io asks a price for it now" };
       if (s.price !== 0) continue;                                                      // still loading, or a page we do not know
