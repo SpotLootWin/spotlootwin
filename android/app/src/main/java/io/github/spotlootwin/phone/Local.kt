@@ -3,8 +3,10 @@ package io.github.spotlootwin.phone
 import android.content.Context
 import io.github.spotlootwin.core.AccountFile
 import io.github.spotlootwin.core.AutoState
+import io.github.spotlootwin.core.Browse
 import io.github.spotlootwin.core.Feed
 import io.github.spotlootwin.core.PhonePrefs
+import io.github.spotlootwin.core.SortBy
 import io.github.spotlootwin.core.parseFeed
 import io.github.spotlootwin.core.readAccount
 import io.github.spotlootwin.core.readAuto
@@ -97,7 +99,31 @@ class Local(context: Context) {
         get() = sp.getBoolean("storesPicked", false)
         set(v) = sp.edit().putBoolean("storesPicked", v).apply()
 
-    fun prefs(): PhonePrefs = PhonePrefs(includePc = includePc, includeLoot = includeLoot, storesOff = account().storesOff())
+    /** "system", "dark" or "light". */
+    var theme: String
+        get() = sp.getString("theme", "system")!!
+        set(v) = sp.edit().putString("theme", v).apply()
+    /** The card that explains the alerts was answered. */
+    var alertAsked: Boolean
+        get() = sp.getBoolean("alertAsked", false)
+        set(v) = sp.edit().putBoolean("alertAsked", v).apply()
+    /** No alerts between 23:00 and 08:00; what appeared meanwhile is told in the morning. */
+    var quietNights: Boolean
+        get() = sp.getBoolean("quiet", false)
+        set(v) = sp.edit().putBoolean("quiet", v).apply()
+    var includeNeeds: Boolean
+        get() = sp.getBoolean("needsSub", false)
+        set(v) = sp.edit().putBoolean("needsSub", v).apply()
+    /** Games put away with "Not interested". */
+    var hidden: Set<String>
+        get() = sp.getStringSet("hidden", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("hidden", v).apply()
+    /** How the list is narrowed and sorted, kept between visits. */
+    var browse: Browse
+        get() = Browse(store = sp.getString("fStore", null), genre = sp.getString("fGenre", null), sort = SortBy.entries.firstOrNull { it.name == sp.getString("sort", null) } ?: SortBy.ENDING)
+        set(v) = sp.edit().putString("fStore", v.store).putString("fGenre", v.genre).putString("sort", v.sort.name).apply()
+
+    fun prefs(): PhonePrefs = PhonePrefs(includePc = includePc, includeLoot = includeLoot, includeNeeds = includeNeeds, hidden = hidden, storesOff = account().storesOff())
 
     /** Google Drive sync: on once the user signed in. */
     var syncOn: Boolean

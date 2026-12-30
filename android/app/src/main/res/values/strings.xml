@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SpotLootWin</string>
+    <string name="widget_about">Free games you have not looted yet, the ones ending first on top</string>
 </resources>

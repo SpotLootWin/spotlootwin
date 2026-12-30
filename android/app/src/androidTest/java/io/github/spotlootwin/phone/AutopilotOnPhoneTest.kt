@@ -3,12 +3,18 @@ package io.github.spotlootwin.phone
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import androidx.work.WorkManager
 import io.github.spotlootwin.core.AccountFile
@@ -175,5 +181,38 @@ class AutopilotOnPhoneTest {
         assertTrue("Epic Games" in local.auto().on)
         Thread.sleep(8000); ui.takeScreenshot(File(shots, "4-sign-in.png"))
         ui.pressBack()
+    }
+
+    /** The list: search, a game's own page, putting a game away, the light colours, the widget. */
+    @Test fun listGamePageAndWidget() {
+        val ins = InstrumentationRegistry.getInstrumentation(); val ui = UiDevice.getInstance(ins)
+        val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        fun shot(n: String) { Thread.sleep(1500); ui.takeScreenshot(File(shots, n)) }
+        fun see(t: String) = assertNotNull(t, ui.wait(Until.findObject(By.textContains(t)), 10_000))
+        /** Scrolls down to it, as a person would. */
+        fun find(t: String): UiObject2 {
+            repeat(6) { ui.wait(Until.findObject(By.textContains(t)), 2000)?.let { return it }; ui.swipe(ui.displayWidth / 2, ui.displayHeight * 6 / 10, ui.displayWidth / 2, ui.displayHeight * 3 / 10, 20) }
+            throw AssertionError("not on the screen: $t")
+        }
+        local.storesPicked = true; local.hidden = emptySet(); local.theme = "light"; Slw.choice = "light"; local.feedCheckedAt = System.currentTimeMillis()
+        local.saveFeed("""{"offers":[${offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a'))},${offer("g", "GOG", "https://www.gog.com/en/game/g")}],
+            "upcoming":[{"id":"m","title":"Mystery game","store":"Epic Games","platform":"PC","kind":"game","url":"https://store.epicgames.com/","from":"${Instant.now().plusSeconds(90_000)}"}]}""")
+        ctx.startActivity(MainActivity.intent(ctx, "g"))
+        try {
+            see("Loot it on GOG"); see("Normal price"); shot("7-game-page-light.png")
+            ui.pressBack(); see("Coming next"); see("Mystery game"); shot("8-list-light.png")
+            find("Search free games"); ui.findObject(By.clazz("android.widget.EditText")).text = "game g"
+            find("Test game g"); assertEquals("the other game is filtered out", null, ui.findObject(By.text("Test game a"))); shot("8b-search.png")
+            ctx.startActivity(MainActivity.intent(ctx, "g")); see("Loot it on GOG"); find("Not interested").click()
+            find("No free game matches"); assertEquals(setOf("g"), local.hidden)
+            find("Show all").click(); find("Test game a")
+            assertEquals("not looted by autopilot either", listOf("a"), Autopilot.plan(local).map { it.id })
+            ins.runOnMainSync {
+                val v = FreeWidget.draw(ctx).apply(ctx, FrameLayout(ctx))
+                v.measure(View.MeasureSpec.makeMeasureSpec(700, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 700, 400)
+                assertEquals("1 free game", v.findViewById<TextView>(R.id.head).text.toString()); assertEquals("Test game a", v.findViewById<TextView>(R.id.title1).text.toString())
+                val b = Bitmap.createBitmap(700, 400, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); File(shots, "9-widget.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            }
+        } finally { local.hidden = emptySet(); local.theme = "system"; Slw.choice = "system"; ui.pressBack(); ui.pressBack() }
     }
 }

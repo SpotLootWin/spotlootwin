@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.AlertDialog
@@ -33,7 +34,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,7 +84,7 @@ class StoreActivity : ComponentActivity() {
             SlwTheme {
                 val i = pos.intValue
                 val g = stops[i]
-                Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding()) {
+                Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text((if (stops.size > 1) "${i + 1} of ${stops.size} · " else "") + g.title, color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -92,11 +92,11 @@ class StoreActivity : ComponentActivity() {
                         }
                         TextButton(onClick = { openOutside(web?.url ?: g.url) }) { Text("Browser", color = Slw.spot) }
                         if (stops.size > 1) TextButton(onClick = { next() }) { Text("Skip", color = Slw.dim) }
-                        Button(onClick = { gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("I got it", fontWeight = FontWeight.Bold) }
+                        Button(onClick = { gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("I got it", fontWeight = FontWeight.Bold) }
                     }
                     if (says.value == PageSays.CAPTCHA) Text(
                         "${g.store.substringBefore(' ')} wants to check you are a person. Answer its check, then press " + (if (g.store == "Epic Games") "Place order." else "the store's button."),
-                        color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        color = Slw.on, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth().background(Slw.spot).padding(horizontal = 12.dp, vertical = 8.dp),
                     )
                     StorePage(g.url)
@@ -105,7 +105,7 @@ class StoreActivity : ComponentActivity() {
                     onDismissRequest = { asking.value = false },
                     title = { Text("Did you get ${if (g.games.size == 1) g.games[0].title else "them"}?") },
                     text = { Text("Say so and it moves to Looted. The store's own page decides; SpotLootWin never presses its buttons.") },
-                    confirmButton = { Button(onClick = { asking.value = false; gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("Got it") } },
+                    confirmButton = { Button(onClick = { asking.value = false; gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("Got it") } },
                     dismissButton = { TextButton(onClick = { asking.value = false; next() }) { Text("Not yet") } },
                 )
             }
@@ -181,6 +181,7 @@ class StoreActivity : ComponentActivity() {
         }
         if (local.syncOn) CheckWorker.syncSoon(this)
         looted += stop.games.size
+        FreeWidget.refresh(this)
         next()
     }
 
