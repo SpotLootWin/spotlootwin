@@ -11,8 +11,8 @@
 //  - storage is one JSON file in the app's data folder;
 //  - the app window itself plays the part of "the SpotLootWin tab", so the Connector's messages reach the page.
 // Signing in happens on each store's own page in a visible SpotLootWin window, one store at a time; the session keeps
-// the cookie the store sets. Nothing here reads a password: the sign-in windows get signin-preload.js, which fills in
-// the sign-in the app keeps for that site (passwords.js), as Chrome's password manager would in Chrome.
+// the cookie the store sets. Nothing here reads, keeps or fills in a password: the sign-in windows get signin-preload.js, which only
+// shows where the user's own saved passwords are.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -70,7 +70,7 @@ function cleanAgent(ua) { return String(ua || "").replace(/\s(?:Electron|spotloo
  * @param {() => object} o.appWindow  the main SpotLootWin window, or null
  * @param {string} [o.icon]     window icon for sign-in windows
  * @param {boolean} [o.quiet]   start without the first checks (the app's smoke test)
- * @param {string} [o.signinPreload]  script for sign-in windows and their frames (fills saved sign-ins)
+ * @param {string} [o.signinPreload]  script for sign-in windows and their frames (points to Chrome's saved passwords)
  */
 function createStoreHost(o) {
   const { BrowserWindow, session, shell, dialog } = o.electron;
@@ -85,7 +85,7 @@ function createStoreHost(o) {
     ...(o.signinPreload ? { preload: o.signinPreload, nodeIntegrationInSubFrames: true } : {}) });
   const popupPrefs = () => { const p = signInPrefs(); delete p.partition; return p; };   // a pop-up keeps its opener's session
   /* A store's own sign-in pop-up (for example "Sign in with Steam" on Epic): a SpotLootWin window in the same session,
-     with the same filling, and the same rule for its own pop-ups. */
+     with the same help, and the same rule for its own pop-ups. */
   const popupRules = wc => {
     wc.setWindowOpenHandler(({ url }) => /^https:\/\//i.test(url) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: o.icon, width: 520, height: 760, webPreferences: popupPrefs() } } : { action: "deny" });
     if (wc.on) wc.on("did-create-window", child => { if (child && child.webContents) { signInContents.add(child.webContents); popupRules(child.webContents); } });
@@ -118,7 +118,7 @@ function createStoreHost(o) {
     const wc = bw.webContents;
     try { wc.setAudioMuted(true); } catch (e) {}
     if (group.kind === "offscreen") { try { wc.setFrameRate(4); } catch (e) {} }        // draws (so the page renders its list), but slowly
-    // Readers never open more windows and never get the filling. On a sign-in page, the store's own sign-in pop-ups open as
+    // Readers never open more windows and never get the sign-in help. On a sign-in page, the store's own sign-in pop-ups open as
     // SpotLootWin windows in the same session (popupRules); app links such as steam:// are not followed.
     if (signIn) { signInContents.add(wc); popupRules(wc); } else wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (e, url) => { if (!/^https?:|^about:blank$/i.test(url)) e.preventDefault(); });
@@ -387,7 +387,7 @@ function createStoreHost(o) {
     return out;
   }
 
-  /* True only for a visible sign-in window or a pop-up it opened: the only pages the saved sign-ins are filled into. */
+  /* True only for a visible sign-in window or a pop-up it opened: the only pages that get the sign-in help. */
   const isSignIn = wc => !!wc && signInContents.has(wc) && !(wc.isDestroyed && wc.isDestroyed()) && (!wc.session || wc.session === ses);
   /* Tells signin-preload.js which kind of window it is in: "signin", or "reader" for everything else. */
   if (o.electron.ipcMain) { try { o.electron.ipcMain.on("slw:window-kind", e => { e.returnValue = isSignIn(e.sender) ? "signin" : "reader"; }); } catch (e) {} }
