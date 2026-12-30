@@ -106,8 +106,8 @@ assert.equal(typeof B.checkAll, "function", "the Connector's own code runs in th
 
 // No alarm every minute: the Connector's picture lookups wake Chrome every minute; the app does them once a day instead.
 assert.equal(PICTURES_EVERY, 24 * 60);
-assert.equal((await host.chrome.alarms.get("steamNames")).periodInMinutes, 1, "the Connector still asks for its alarm");
-assert.equal(host._timers.has("steamNames"), false, "but the app runs no one-minute timer for it");
+assert.equal((await host.chrome.alarms.get("steamNames")).periodInMinutes, 5, "the Connector still asks for its alarm");
+assert.equal(host._timers.has("steamNames"), false, "but the app runs no such timer for it");
 assert.ok(host._timers.has("recheck") && host._timers.has("feed"), "the hourly re-check and the feed still run");
 await host.pictures();
 

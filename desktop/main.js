@@ -187,15 +187,18 @@ function startAccount() {
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
-/* Start in the page: the stores that are not signed in yet go to Chrome, or to the app's own windows. */
+/* Start in the page: the stores that are not signed in yet open in the app's own windows, with no browser add-on needed.
+   Through Chrome (its saved passwords, but the Connector must be in it) only when the user turned that on in the tray. */
+const throughChrome = () => getPrefs().chromeSignIn === true;
 async function connectStores(m) {
   const status = ((await stores.ask({ fgr: "status" })) || {}).status || {};
   const keys = (Array.isArray(m.keys) ? m.keys : []).filter(k => typeof k === "string" && !(status[k] && status[k].state === "in"));
   if (!keys.length) return { opened: 0 };
+  if (!viaChrome || !throughChrome()) return stores.ask({ ...m, keys });
   // Chrome first. Only a store Chrome could not hand over before (or every store when Chrome has no Connector) opens
   // in the app's own window, and only now that the user pressed Start again.
-  const missed = viaChrome ? viaChrome.missed() : [];
-  const inApp = viaChrome ? keys.filter(k => missed.includes(k)) : keys, inChrome = keys.filter(k => !inApp.includes(k));
+  const missed = viaChrome.missed();
+  const inApp = keys.filter(k => missed.includes(k)), inChrome = keys.filter(k => !inApp.includes(k));
   if (inChrome.length && await viaChrome.start(inChrome).catch(() => false)) {
     if (inApp.length) stores.ask({ ...m, keys: inApp }).catch(() => {});
     return { opened: keys.length, chrome: true, inApp: inApp.length };
@@ -232,7 +235,7 @@ async function startStores() {
   // If the store checks cannot start, the rest of the app still does; the page then shows them as not set up.
   let B = null;
   try { B = await stores.start(); storeChecks = B; ready = true; } catch (e) { console.error("store checks did not start: " + String(e && e.message || e)); }
-  /* Sign-in goes through the user's own Chrome when it has the Connector (chrome-signin.js); otherwise the app's windows. */
+  /* Sign-in through the user's own Chrome and the Connector in it (chrome-signin.js), only when turned on in the tray. */
   viaChrome = createChromeSignIn({ http: require("node:http"), session: stores.session, jobFile: path.join(work(), "handoff.json"), folder: path.join(work(), "extension"),
     appUrl: () => appUrl, chrome: () => chromePath(), launch: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }).unref(),
     sites: key => B && typeof B.handoffSites === "function" ? B.handoffSites(key) : [],
@@ -407,7 +410,7 @@ async function startAutopilot() {
       // A click takes you straight to what only you can do: the checkout with the captcha, in the signed-in window.
       // The loot report stays open behind it, and closing the window checks your library again.
       const pages = lootHere() ? claimers.handOffUrls(report.items) : [];
-      // A store that signed you out: the click starts its sign-in (through Chrome first, as Start does), so the next run
+      // A store that signed you out: the click starts its sign-in (as Start does), so the next run
       // can loot there again.
       const signIn = [...new Set(report.items.filter(x => x.r === "signed-out").map(x => x.s))];
       n.on("click", () => { show(); tellPage("app:open", { view: "run" }); for (const u of pages) if (STORE_PAGE.test(u)) openLoot(u);
@@ -511,6 +514,7 @@ function trayMenu() {
       // Saved passwords are only filled in after a Windows Hello check, so they are a Windows feature.
       ...(WIN ? [{ label: "Remember store passwords", type: "checkbox", checked: !!vault && vault.isOn(), click: item => rememberPasswords(item) },
         { label: "Forget saved store passwords", click: forgetSignIns }] : []),
+      { label: "Sign in to stores through Chrome (needs the add-on)", type: "checkbox", checked: throughChrome(), click: item => { setPrefs({ chromeSignIn: item.checked }); } },
       { label: "Copy the set-up for an AI assistant", click: () => { electron.clipboard.writeText(plat.assistantSetup({ exe: WIN || MAC ? process.execPath : plat.linuxExe(), folder: work() }));
         notice("Copied", "Paste it into your assistant's MCP settings. It can then read the free games and your library, and nothing else."); } },
       ...(menuEntry ? [{ label: "Add SpotLootWin to Steam", click: addSelfToSteam }] : []),

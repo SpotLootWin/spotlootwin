@@ -167,7 +167,7 @@ function epicPage(script) {
   let i = 0, closed = false;
   const clicks = [];
   const page = {
-    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
+    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes("/id/login?redirectUrl=") ? "renew" : js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
     frames: () => script.frames ? script.frames(i).map(f => ({ url: f.url, run: async () => f.state })) : [],
     close: () => { closed = true; },
   };
@@ -179,8 +179,16 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
   assert.equal((await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "already"); assert.ok(p.closed(), "the hidden window is closed");
 }
 {
-  const p = epicPage({ main: () => ({ ...base, logged: "false" }) });
-  assert.equal((await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "signed-out");
+  const url = "https://store.epicgames.com/en-US/p/x", out = { ...base, logged: "false" }, form = { ...base, logged: "", btn: null, login: true };
+  const p = epicPage({ main: () => p.clicks.length ? form : out });
+  assert.equal((await claimers.epic({ open: p.open, url, tick: 1 })).r, "signed-out");
+  assert.deepEqual(p.clicks, ["renew"], "Epic's own sign-in address is tried once first; no form is filled in");
+  // "signed out" for a moment while the page loads: nothing to renew
+  const q = epicPage({ main: i => i < 3 ? out : { ...base, btn: "in library" } });
+  assert.equal((await claimers.epic({ open: q.open, url, tick: 1 })).r, "already"); assert.deepEqual(q.clicks, []);
+  // the store's short sign-in had run out, the account's is good: the sign-in address brings it back signed in
+  let after = 0; const z = epicPage({ main: () => !z.clicks.length ? out : after++ < 4 ? form : { ...base, btn: "in library" } });
+  assert.equal((await claimers.epic({ open: z.open, url, tick: 1 })).r, "already"); assert.deepEqual(z.clicks, ["renew"]);
 }
 {
   let ordered = false;
@@ -233,6 +241,7 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   const items = withIds.map(o => ({ epic: o.epic }));
   assert.deepEqual(await claimers.epicBatch({ ...page([{ order: true, clicked: "order" }, { thanks: true }]), items, tick: 1 }), { r: "pressed", ordered: true });
   assert.equal((await claimers.epicBatch({ ...page([{ login: true }]), items, tick: 1 })).r, "signed-out");
+  assert.equal((await claimers.epicBatch({ ...page([{ login: true }, { login: true }, { thanks: true }]), items, tick: 1 })).r, "pressed", "a good sign-in passes the sign-in address by itself");
   assert.equal((await claimers.epicBatch({ ...page([{ captcha: true }]), items, tick: 1 })).note, "Epic shows a captcha");
   const slow = await claimers.epicBatch({ ...page([{}]), items, tick: 1, limit: 20 });
   assert.equal(slow.r, "needs-you"); assert.equal(slow.ordered, false);
@@ -351,7 +360,7 @@ function itchRun(pages, opts = {}) {
 /* The scripts put into the stores' pages are text here, so a slip in one shows only when a page runs it. Until 29 Dec 2026
    Epic's checkout script had such a slip (a lost backslash) and never ran: no Epic game was ever claimed. */
 {
-  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.ITCH_PAGE, ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
+  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.EPIC_RENEW("https://store.epicgames.com/en-US/p/x"), claimers.ITCH_PAGE, ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
   for (const js of all) assert.doesNotThrow(() => new vm.Script(js), js.slice(0, 200));
 }
 /* Epic asks money: nothing is ordered, and the daily catch-up looks again. A price shown for a moment does not stop it. */
