@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import io.github.spotlootwin.core.Item
 import io.github.spotlootwin.core.Offer
 import io.github.spotlootwin.core.alertBody
 import io.github.spotlootwin.core.alertTitle
@@ -19,11 +20,13 @@ object Notify {
     private const val NEW = "new-games"
     private const val ENDING = "ending-soon"
     private const val NEEDS = "needs-you"
+    private const val LOOTED = "looted"
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(NEW, "New free games", NotificationManager.IMPORTANCE_HIGH).apply { description = "A game just became free to keep" })
         nm.createNotificationChannel(NotificationChannel(NEEDS, "Needs you", NotificationManager.IMPORTANCE_HIGH).apply { description = "A claim stopped at a captcha or a sign-in: one tap opens it here" })
+        nm.createNotificationChannel(NotificationChannel(LOOTED, "Looted for you", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Autopilot took a free game and the store confirmed it" })
         nm.createNotificationChannel(NotificationChannel(ENDING, "Ending soon", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "A free game you have not looted ends within a day" })
     }
 
@@ -58,6 +61,44 @@ object Notify {
             }
         } catch (e: SecurityException) { }
     }
+
+    /** Autopilot: the store's library lists these now. */
+    fun looted(context: Context, list: List<Item>) {
+        if (list.isEmpty()) return
+        val text = list.joinToString { it.t }
+        show(context, (LOOTED + list[0].id).hashCode(), NotificationCompat.Builder(context, LOOTED)
+            .setContentTitle(if (list.size == 1) "Looted: ${list[0].t}" else "Looted ${list.size} games")
+            .setContentText((if (list.size == 1) "" else "$text. ") + "In your ${list[0].s} library.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText((if (list.size == 1) "" else "$text. ") + "In your ${list[0].s} library."))
+            .setContentIntent(openApp(context)))
+    }
+
+    /** Autopilot stopped at something only a person can do. One tap opens the page. */
+    fun stopped(context: Context, list: List<Pair<Item, Offer>>) {
+        if (list.isEmpty()) return
+        val (x, o) = list[0]
+        val code = (NEEDS + x.id).hashCode()
+        val open = PendingIntent.getActivity(context, code, if (list.size == 1) StoreActivity.intent(context, o) else StoreActivity.run(context, list.map { it.second }), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        show(context, code, NotificationCompat.Builder(context, NEEDS)
+            .setContentTitle(if (list.size == 1) "Finish ${x.t}" else "Finish ${list.size} ${x.s} games")
+            .setContentText(x.note.ifEmpty { "${x.s} needs you" } + ". Tap to finish.")
+            .setContentIntent(open).addAction(0, "Finish it", open))
+    }
+
+    fun signIn(context: Context, store: String, games: Int) {
+        val code = ("signin$store").hashCode()
+        val open = PendingIntent.getActivity(context, code, SignInActivity.intent(context, store), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        show(context, code, NotificationCompat.Builder(context, NEEDS)
+            .setContentTitle("Sign in to $store")
+            .setContentText("Autopilot has ${if (games == 1) "1 game" else "$games games"} to loot there.")
+            .setContentIntent(open).addAction(0, "Sign in", open))
+    }
+
+    private fun show(context: Context, code: Int, b: NotificationCompat.Builder) {
+        if (!allowed(context)) return
+        try { NotificationManagerCompat.from(context).notify(code, b.setSmallIcon(R.drawable.ic_notify).setColor(0xFF7FD8FF.toInt()).setAutoCancel(true).build()) } catch (e: SecurityException) { }
+    }
+
     fun endingSoon(context: Context, list: List<Offer>) = post(context, ENDING, list) { "Last chance: ${it.title}" }
 
     private fun post(context: Context, channel: String, list: List<Offer>, title: (Offer) -> String) {

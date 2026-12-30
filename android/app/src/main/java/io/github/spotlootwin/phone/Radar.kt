@@ -24,10 +24,13 @@ object Radar {
         val now = Instant.now()
         val claimed = local.account().claimedIds()
         val list = phoneOffers(feed, now, local.prefs())
+        // What autopilot is about to loot by itself is not announced: its own notification says how it went.
+        Autopilot.readPauses(local)
+        val auto = if (alert) Autopilot.plan(local).filter { local.auto().signedIn[it.store] == true }.map { it.id }.toSet() else emptySet()
         val plan = planAlerts(list, local.seen, claimed)
         local.seen = plan.seen
         if (alert && local.alertsOn) {
-            Notify.newGames(context, plan.alert)
+            Notify.newGames(context, plan.alert.filter { it.id !in auto })
             val soon = endingSoon(list, now, claimed, local.reminded)
             Notify.endingSoon(context, soon)
             local.reminded = (local.reminded + soon.map { it.id }).intersect(list.map { it.id }.toSet())

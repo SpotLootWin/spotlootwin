@@ -65,14 +65,34 @@ once. A notification about several new games has the same "Loot them all" button
 platform, genres and description on each card, and the extra settings. The first start asks which stores you use.
 
 "Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
-storage. The user presses the store's button; the app presses nothing. "I got it" records the game as marked by
+storage. The user presses the store's button; on this screen the app presses nothing. "I got it" records the game as marked by
 you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play
 Store app. Google refuses its own sign-in inside app browsers, so "Browser" opens the same page in the phone's
 browser.
 
+## Autopilot: looting with the app closed and the PC off
+
+Settings → Autopilot, one switch per store (Epic Games, GOG, itch.io), each off until the user has read that store's
+rule and pressed "Turn on". Steam is never there. It follows the PC's autopilot:
+
+- After each of the phone's own checks (about every 30 minutes, the app closed) it takes the new games. With nothing
+  new it opens no page. A run stops starting new games after 5 minutes, because Android ends background work at 10.
+- It reads the store's library first and leaves games already in it alone. After an order it reads the library again:
+  a game counts as looted only when the store lists it.
+- The store pages run in the app's own browser part, on a display that exists only in memory (`OffscreenPage.kt`),
+  with the sign-ins the user made in SpotLootWin on the phone (`SignInActivity.kt`). No password is saved by the app;
+  Android's own password manager can fill the store's form.
+- An order is placed only when the checkout's total reads 0. A captcha, a PIN or an unknown page stops the run and
+  becomes a "Finish ..." notification that opens the page.
+- The page scripts are the PC's. `scripts/phone-steps.mjs` writes them from `desktop/claimers.js` to
+  `store-steps.json`; the tests fail when that file is out of date. The shared pause switch
+  (`autopilot-rules.json`) works on the phone too.
+- Tests: `AutopilotTest.kt` (rules, no Android) and `AutopilotOnPhoneTest.kt` (a real Android system on an emulator,
+  with stand-in store pages; `android.yml`).
+
 ## When a store asks "are you a person?"
 
-SpotLootWin never answers a captcha or presses a store's button for you, but it makes the part that is yours one tap:
+SpotLootWin never answers a captcha, on autopilot or by hand. It makes the part that is yours one tap:
 
 - **Epic opens at the checkout.** "Loot it" on an Epic game goes straight to Epic's checkout, and a loot run puts
   all of Epic's free games in one checkout (one order, at most one check).
@@ -112,6 +132,6 @@ Releases on Google Play will need their own private key, and its SHA-1 added as 
 ## Next
 
 - Another place for the account file for people without a Google account.
-- Store confirmation on the phone: read the library in the app's browser storage, like the PC's store checks.
+- Store confirmation for games looted by hand on the phone (autopilot already reads the store's library).
 - Release key, signed release builds, and a download on the Releases page.
 - Cover art on the cards, and the per-store one-tap/autopilot switch decided on 16 Dec.
