@@ -201,8 +201,8 @@ class AutopilotOnPhoneTest {
         try {
             see("Loot it on GOG"); see("Normal price"); shot("7-game-page-light.png")
             ui.pressBack(); see("Coming next"); see("Mystery game"); shot("8-list-light.png")
-            find("Search free games"); ui.findObject(By.clazz("android.widget.EditText")).text = "game g"
-            find("Test game g"); assertEquals("the other game is filtered out", null, ui.findObject(By.text("Test game a"))); shot("8b-search.png")
+            find("Search free games"); ui.findObject(By.clazz("android.widget.EditText")).text = "gog"
+            Thread.sleep(1500); find("Test game g"); assertEquals("the other game is filtered out", null, ui.findObject(By.text("Test game a"))); shot("8b-search.png")
             ctx.startActivity(MainActivity.intent(ctx, "g")); see("Loot it on GOG"); find("Not interested").click()
             find("No free game matches"); assertEquals(setOf("g"), local.hidden)
             find("Show all").click(); find("Test game a")

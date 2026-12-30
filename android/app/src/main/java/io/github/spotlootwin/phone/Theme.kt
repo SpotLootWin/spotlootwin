@@ -60,7 +60,7 @@ fun SlwTheme(content: @Composable () -> Unit) {
             primary = Slw.loot, onPrimary = Slw.on, secondary = Slw.spot, onSecondary = Slw.on, tertiary = Slw.win,
             secondaryContainer = Slw.line, onSecondaryContainer = Slw.text,
             background = Slw.bg, surface = Slw.card, onBackground = Slw.text, onSurface = Slw.text,
-            surfaceVariant = Slw.card, onSurfaceVariant = Slw.dim, outline = Slw.line, outlineVariant = Slw.line,
+            surfaceVariant = Slw.card, onSurfaceVariant = Slw.dim, outline = Slw.dim, outlineVariant = Slw.line,
             surfaceContainer = Slw.card, surfaceContainerHigh = Slw.card, surfaceContainerHighest = Slw.line, surfaceContainerLow = Slw.card,
         ),
         content = content,
