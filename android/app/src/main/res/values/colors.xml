@@ -1,5 +1,10 @@
 <resources>
-    <color name="bg">#0E1116</color>
+    <color name="bg">#F4F6F9</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text">#14181F</color>
+    <color name="dim">#566070</color>
+    <color name="accent">#B84600</color>
+    <color name="icon_bg">#0E1116</color>
     <color name="spot">#7FD8FF</color>
     <color name="loot">#FF7A1A</color>
     <color name="win">#3DDC84</color>

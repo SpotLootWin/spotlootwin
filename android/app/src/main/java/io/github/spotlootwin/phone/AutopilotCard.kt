@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,7 +68,7 @@ internal fun AutopilotCard(local: Local, reload: () -> Unit) {
         if (auto.on.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Button(onClick = { CheckWorker.lootSoon(ctx); Toast.makeText(ctx, "Looting. You'll get a notification", Toast.LENGTH_SHORT).show() },
-                colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("Loot now", fontWeight = FontWeight.Bold) }
+                colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("Loot now", fontWeight = FontWeight.Bold) }
             auto.runs.firstOrNull()?.let { r ->
                 Text("Last run · ${DateUtils.getRelativeTimeSpanString(r.at)}", color = Slw.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                 for (x in r.items.take(8)) Text("${x.t}: ${itemText(x)}", color = if (x.r == "looted" || x.r == "already") Slw.win else Slw.dim, fontSize = 13.sp)
@@ -90,7 +89,7 @@ internal fun AutopilotCard(local: Local, reload: () -> Unit) {
                 local.updateAuto { a -> a.withStore(s, true, System.currentTimeMillis()) }
                 if (local.auto().signedIn[s] != true) ctx.startActivity(SignInActivity.intent(ctx, s)) else CheckWorker.lootSoon(ctx)
                 reload()
-            }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Color.Black)) { Text("Turn on") } },
+            }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("Turn on") } },
             dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
         )
     }
@@ -105,13 +104,13 @@ internal fun AutopilotHint(local: Local, setUp: () -> Unit) {
         Text("Loot without lifting a finger", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text("Autopilot can take new free games on Epic, GOG and itch.io by itself, with this app closed and the PC off.", color = Slw.dim, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
-        Button(onClick = setUp, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Color.Black)) { Text("Set up autopilot", fontWeight = FontWeight.Bold) }
+        Button(onClick = setUp, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Slw.on)) { Text("Set up autopilot", fontWeight = FontWeight.Bold) }
     } else auto.on.firstOrNull { auto.signedIn[it] != true }?.let { s ->
         Card {
             Text("Autopilot needs your $s sign-in", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("Once, on this phone.", color = Slw.dim, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = { ctx.startActivity(SignInActivity.intent(ctx, s)) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Color.Black)) { Text("Sign in", fontWeight = FontWeight.Bold) }
+            Button(onClick = { ctx.startActivity(SignInActivity.intent(ctx, s)) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.spot, contentColor = Slw.on)) { Text("Sign in", fontWeight = FontWeight.Bold) }
         }
     }
 }

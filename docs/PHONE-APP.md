@@ -64,6 +64,14 @@ turn, and "I got it" or "Skip" goes straight on to the next. Leaving a page with
 once. A notification about several new games has the same "Loot them all" button. **Detailed** (Settings) adds
 platform, genres and description on each card, and the extra settings. The first start asks which stores you use.
 
+**The list.** Tapping a game opens its own page: pictures, price, rating, end date, share, add to calendar, "I have it
+already", "Not interested" and "Something is wrong" (a filled-in GitHub issue). The list has search, sorting, a store
+and a genre filter (`Browse.kt`), and "Coming next". A game put away with "Not interested" is not listed, not
+announced and not looted by autopilot. Games that need a paid subscription are off until switched on in Settings.
+
+**Around it.** A home screen widget (`FreeWidget.kt`) redrawn after each check and loot, light and dark colours, totals
+on the Looted tab, and quiet nights: between 23:00 and 8:00 new games are held back and told in the morning.
+
 "Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
 storage. The user presses the store's button; on this screen the app presses nothing. "I got it" records the game as marked by
 you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play
@@ -137,4 +145,4 @@ Releases on Google Play will need their own private key, and its SHA-1 added as 
 - Another place for the account file for people without a Google account.
 - Store confirmation for games looted by hand on the phone (autopilot already reads the store's library).
 - Release key, signed release builds, and a download on the Releases page.
-- Cover art on the cards, and the per-store one-tap/autopilot switch decided on 16 Dec.
+- More languages (Hebrew first), and a backup of the looted list.

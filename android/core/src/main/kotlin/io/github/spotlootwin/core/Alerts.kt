@@ -11,6 +11,10 @@ data class PhonePrefs(
     val includeLoot: Boolean = false,
     val includeTrials: Boolean = false,
     val includeThirdParty: Boolean = false,
+    /** Free only with a paid subscription (Prime, PS Plus). Off: "free" means free. */
+    val includeNeeds: Boolean = false,
+    /** Games put away with "Not interested": not shown, not announced, not looted by autopilot. */
+    val hidden: Set<String> = emptySet(),
     /** Stores switched off (shared with the PC through the account file). */
     val storesOff: Set<String> = emptySet(),
 )
@@ -22,6 +26,8 @@ fun phoneOffers(feed: Feed, now: Instant, prefs: PhonePrefs): List<Offer> = feed
         (o.kind == "game" || o.kind == "loot" && prefs.includeLoot) &&
         (!o.trial || prefs.includeTrials) &&
         (o.trust != "third" || prefs.includeThirdParty) &&
+        (o.needs == null || prefs.includeNeeds) &&
+        o.id !in prefs.hidden &&
         o.store !in prefs.storesOff
 }.sortedWith(compareBy<Offer> { it.msLeft(now) }.thenByDescending { it.price ?: 0.0 })
 

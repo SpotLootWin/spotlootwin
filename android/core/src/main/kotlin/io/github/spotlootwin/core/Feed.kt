@@ -34,12 +34,19 @@ data class Offer(
     /** What it takes besides the store account ("Needs Prime"), and offers that are free for good (nothing to hurry for). */
     val needs: String? = null,
     val always: Boolean = false,
+    /** For the game's own page. */
+    val shots: List<String> = emptyList(),
+    val developer: String? = null,
+    val released: String? = null,
+    val modes: String? = null,
+    val rating: Int? = null,
+    val ratingFrom: String? = null,
 ) {
     fun msLeft(now: Instant): Long = to?.let { it.toEpochMilli() - now.toEpochMilli() } ?: Long.MAX_VALUE
     fun isLive(now: Instant): Boolean = msLeft(now) > 0 && (from == null || !from.isAfter(now))
 }
 
-data class Feed(val updatedAt: Instant?, val offers: List<Offer>)
+data class Feed(val updatedAt: Instant?, val offers: List<Offer>, val upcoming: List<Offer> = emptyList())
 
 private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 private val HEX32 = Regex("^[0-9a-fA-F]{32}$")
@@ -56,7 +63,7 @@ private fun time(s: String?): Instant? = s?.let { runCatching { Instant.parse(it
 fun parseFeed(text: String): Feed {
     val root = json.parseToJsonElement(text) as? JsonObject ?: error("feed is not a JSON object")
     val status = root["status"] as? JsonObject
-    val offers = (root["offers"] as? JsonArray).orEmpty().mapNotNull { el ->
+    fun read(key: String) = (root[key] as? JsonArray).orEmpty().mapNotNull { el ->
         val o = el as? JsonObject ?: return@mapNotNull null
         val id = o.str("id") ?: return@mapNotNull null
         val title = o.str("title") ?: return@mapNotNull null
@@ -77,7 +84,10 @@ fun parseFeed(text: String): Feed {
             epicId = (o["epic"] as? JsonObject)?.str("id")?.takeIf { HEX32.matches(it) },
             needs = o.str("needs"),
             always = o.str("duration") == "always",
+            shots = (o["shots"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { u -> SAFE_URL.matches(u) } }.take(8),
+            developer = o.str("developer"), released = o.str("released"), modes = o.str("modes"),
+            rating = o.num("rating")?.toInt()?.takeIf { it in 1..100 }, ratingFrom = o.str("ratingFrom"),
         )
     }
-    return Feed(time(status?.str("updatedAt")), offers)
+    return Feed(time(status?.str("updatedAt")), read("offers"), read("upcoming"))
 }

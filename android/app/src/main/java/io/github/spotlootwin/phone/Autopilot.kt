@@ -68,6 +68,7 @@ object Autopilot {
                 acc.withClaim(x.id, Claim(t = x.t, s = x.s, p = o.price ?: 0.0, c = o.cur ?: "€", at = now, u = now, by = local.deviceId, confirmed = true)).withNeedDone(x.id, now) } }
             if (local.syncOn) CheckWorker.syncSoon(context)
         }
+        FreeWidget.refresh(context)
         Notify.looted(context, items.filter { it.r == "looted" })
         Notify.stopped(context, items.filter { it.r == "needs-you" }.map { it to byId.getValue(it.id) })
         for (store in items.filter { it.r == "signed-out" }.map { it.s }.distinct()) {

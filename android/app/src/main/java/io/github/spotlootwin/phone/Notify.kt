@@ -14,6 +14,8 @@ import io.github.spotlootwin.core.Item
 import io.github.spotlootwin.core.Offer
 import io.github.spotlootwin.core.alertBody
 import io.github.spotlootwin.core.alertTitle
+import io.github.spotlootwin.core.isQuiet
+import java.time.LocalTime
 
 /** The phone's own alerts, raised by the phone's own check: nothing here waits for the PC. */
 object Notify {
@@ -30,7 +32,7 @@ object Notify {
         nm.createNotificationChannel(NotificationChannel(ENDING, "Ending soon", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "A free game you have not looted ends within a day" })
     }
 
-    private fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 ||
+    fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     private fun lootIntent(context: Context, o: Offer, code: Int): PendingIntent =
@@ -96,7 +98,7 @@ object Notify {
 
     private fun show(context: Context, code: Int, b: NotificationCompat.Builder) {
         if (!allowed(context)) return
-        try { NotificationManagerCompat.from(context).notify(code, b.setSmallIcon(R.drawable.ic_notify).setColor(0xFF7FD8FF.toInt()).setAutoCancel(true).build()) } catch (e: SecurityException) { }
+        try { NotificationManagerCompat.from(context).notify(code, b.setSmallIcon(R.drawable.ic_notify).setColor(0xFF7FD8FF.toInt()).setAutoCancel(true).setSilent(Local(context).quietNights && isQuiet(LocalTime.now().hour)).build()) } catch (e: SecurityException) { }
     }
 
     fun endingSoon(context: Context, list: List<Offer>) = post(context, ENDING, list) { "Last chance: ${it.title}" }
