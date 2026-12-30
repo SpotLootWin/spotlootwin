@@ -10,12 +10,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import io.github.spotlootwin.core.Lang
 
 data class Palette(val bg: Color, val card: Color, val line: Color, val text: Color, val dim: Color, val spot: Color, val loot: Color, val win: Color, val on: Color)
 private val DARK = Palette(Color(0xFF0E1116), Color(0xFF171B22), Color(0xFF262C36), Color(0xFFE9EDF2), Color(0xFF98A1B0), Color(0xFF7FD8FF), Color(0xFFFF7A1A), Color(0xFF3DDC84), Color.Black)
@@ -45,7 +50,8 @@ object Slw {
 @Composable
 fun SlwTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    if (Slw.choice == null) Slw.choice = Local(ctx).theme
+    val saved = remember { Local(ctx) }              // also reads which language to speak
+    if (Slw.choice == null) Slw.choice = saved.theme
     val dark = when (Slw.choice) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     Slw.use(dark)
     // The clock and battery have to stay readable on our background, whatever the phone's own theme is.
@@ -63,6 +69,6 @@ fun SlwTheme(content: @Composable () -> Unit) {
             surfaceVariant = Slw.card, onSurfaceVariant = Slw.dim, outline = Slw.dim, outlineVariant = Slw.line,
             surfaceContainer = Slw.card, surfaceContainerHigh = Slw.card, surfaceContainerHighest = Slw.line, surfaceContainerLow = Slw.card,
         ),
-        content = content,
+        content = { CompositionLocalProvider(LocalLayoutDirection provides if (Lang.he) LayoutDirection.Rtl else LayoutDirection.Ltr, content = content) },
     )
 }

@@ -72,6 +72,9 @@ announced and not looted by autopilot. Games that need a paid subscription are o
 **Around it.** A home screen widget (`FreeWidget.kt`) redrawn after each check and loot, light and dark colours, totals
 on the Looted tab, and quiet nights: between 23:00 and 8:00 new games are held back and told in the morning.
 
+**Languages.** English and Hebrew, right to left; Settings has the switch, and the phone's own language is the default.
+Texts are written in English in the code as `tr("...")`; `he.json` has the Hebrew. `LangTest` fails when one is missing.
+
 "Loot it" opens the store's own page inside SpotLootWin, with the store sign-ins kept in the app's own browser
 storage. The user presses the store's button; on this screen the app presses nothing. "I got it" records the game as marked by
 you. PC games looted on the phone land in the store account and are ready on the PC. Android games open in the Play
@@ -145,4 +148,4 @@ Releases on Google Play will need their own private key, and its SHA-1 added as 
 - Another place for the account file for people without a Google account.
 - Store confirmation for games looted by hand on the phone (autopilot already reads the store's library).
 - Release key, signed release builds, and a download on the Releases page.
-- More languages (Hebrew first), and a backup of the looted list.
+- More languages, and a backup of the looted list.

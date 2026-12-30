@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 class SlwApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        Local(this)                                      // reads which language to speak
         Notify.channels(this)
         CheckWorker.schedule(this)
     }

@@ -38,6 +38,7 @@ import io.github.spotlootwin.core.AUTO_STORES
 import io.github.spotlootwin.core.StorePage
 import io.github.spotlootwin.core.Stores
 import io.github.spotlootwin.core.signInUrl
+import io.github.spotlootwin.core.tr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,23 +63,23 @@ class SignInActivity : ComponentActivity() {
         setContent {
             SlwTheme {
                 Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding().imePadding()) {
-                    Text("Sign in to $store", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                    Text(tr("Sign in to {0}", store), color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                     Text(
-                        "Use your $store email and password. The Google button does not work inside apps. SpotLootWin does not save your password.",
+                        tr("Use your {0} email and password. The Google button does not work inside apps. SpotLootWin does not save your password.", store),
                         color = Slw.dim, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 4.dp, 16.dp, 10.dp),
                     )
                     val app = passwordApp.value
                     Text(
                         when {
-                            app == null -> "No password app is switched on in this phone, so no saved password can show up here. Choose Google for the ones saved in Chrome, or Edge."
-                            app.isEmpty() -> "Tap the email field: your phone's password app offers what it has saved."
-                            else -> "Your phone fills passwords from: $app. Ones saved in Chrome need Google, ones saved in Edge need Edge."
+                            app == null -> tr("No password app is switched on in this phone, so no saved password can show up here. Choose Google for the ones saved in Chrome, or Edge.")
+                            app.isEmpty() -> tr("Tap the email field: your phone's password app offers what it has saved.")
+                            else -> tr("Your phone fills passwords from: {0}. Ones saved in Chrome need Google, ones saved in Edge need Edge.", app)
                         },
                         color = if (app == null) Slw.loot else Slw.text, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
                     )
                     Row(Modifier.padding(horizontal = 6.dp)) {
-                        TextButton(onClick = { choosePasswordApp() }) { Text("Choose password app", color = Slw.spot) }
-                        TextButton(onClick = { openGooglePasswords() }) { Text("Copy it from Google", color = Slw.spot) }
+                        TextButton(onClick = { choosePasswordApp() }) { Text(tr("Choose password app"), color = Slw.spot) }
+                        TextButton(onClick = { openGooglePasswords() }) { Text(tr("Copy it from Google"), color = Slw.spot) }
                     }
                     AndroidView(modifier = Modifier.fillMaxSize(), factory = { page(it, signInUrl(store)) })
                 }
@@ -99,7 +100,7 @@ class SignInActivity : ComponentActivity() {
                 CookieManager.getInstance().flush()
                 Local(this@SignInActivity).updateAuto { it.signedIn(store, System.currentTimeMillis()) }
                 CheckWorker.lootSoon(this@SignInActivity)
-                Toast.makeText(this@SignInActivity, "Signed in to $store", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@SignInActivity, tr("Signed in to {0}", store), Toast.LENGTH_SHORT).show()
                 finish(); break
             }
         }
@@ -121,11 +122,11 @@ class SignInActivity : ComponentActivity() {
     private fun choosePasswordApp() {
         // The first is Android 14 and later, the second older phones.
         val tries = listOf(Intent("android.settings.CREDENTIAL_PROVIDER"), Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:com.google.android.gms")), Intent(Settings.ACTION_SETTINGS))
-        if (tries.none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(this, "Open the phone's settings and search for \"autofill\"", Toast.LENGTH_LONG).show()
+        if (tries.none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(this, tr("Open the phone's settings and search for \"autofill\""), Toast.LENGTH_LONG).show()
     }
     private fun openGooglePasswords() {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://passwords.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Toast.makeText(this, "No browser can open your Google passwords", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, tr("No browser can open your Google passwords"), Toast.LENGTH_SHORT).show() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

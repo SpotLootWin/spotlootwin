@@ -51,14 +51,14 @@ fun endingSoon(current: List<Offer>, now: Instant, claimed: Set<String>, reminde
 
 fun alertTitle(list: List<Offer>): String = when (list.size) {
     0 -> ""
-    1 -> "Free now: ${list[0].title}"
-    else -> "${list.size} new free games"
+    1 -> tr("Free now: {0}", list[0].title)
+    else -> tr("{0} new free games", list.size)
 }
 
 fun alertBody(list: List<Offer>): String = when (list.size) {
     0 -> ""
-    1 -> list[0].store + worthText(list).takeIf { it.isNotEmpty() }?.let { " · worth $it" }.orEmpty()
-    else -> list.take(4).joinToString(", ") { "${it.title} (${it.store})" } + if (list.size > 4) ", and more" else ""
+    1 -> list[0].store + worthText(list).takeIf { it.isNotEmpty() }?.let { " · " + tr("worth {0}", it) }.orEmpty()
+    else -> list.take(4).joinToString(", ") { "${it.title} (${it.store})" } + if (list.size > 4) tr(", and more") else ""
 }
 
 /** The games a one-tap loot run goes through, in the order of the list (ending soonest first). */
@@ -72,7 +72,7 @@ fun worthText(list: List<Offer>): String = list.filter { (it.price ?: 0.0) > 0 }
 /** Time left in words, short: "3 days left", "5 h left", "40 min left". */
 fun leftText(o: Offer, now: Instant): String {
     val ms = o.msLeft(now)
-    if (ms == Long.MAX_VALUE) return "no end date"
+    if (ms == Long.MAX_VALUE) return tr("no end date")
     val h = ms / 3_600_000
-    return if (h >= 48) "${h / 24} days left" else if (h >= 1) "$h h left" else "${maxOf(1, ms / 60_000)} min left"
+    return if (h >= 48) tr("{0} days left", h / 24) else if (h == 1L) tr("1 h left") else if (h > 1) tr("{0} h left", h) else tr("{0} min left", maxOf(1, ms / 60_000))
 }
