@@ -65,6 +65,7 @@ const EPIC_PAGE = `(() => {
   const byText = re => buttons.find(b => re.test(text(b.innerText)) && !b.disabled);
   return {
     logged: nav ? String(nav.getAttribute("isloggedin")) : "",
+    login: location.hostname === "www.epicgames.com" && /\\/id\\//.test(location.pathname),
     btn: btn ? text(btn.innerText).toLowerCase() : null,
     busy: !!btn && (btn.disabled || btn.getAttribute("aria-disabled") === "true"),
     age: !!document.querySelector('[data-testid="AgeSelect"]'),
@@ -113,6 +114,12 @@ const epicCheckout = strict => `(() => {
     region: /unavailable in your (country|region)/i.test(body), error: /failed to challenge captcha|something went wrong|try again later/i.test(body) };
 })()`;
 const EPIC_CHECKOUT = epicCheckout(false), EPIC_CHECKOUT_ALL = epicCheckout(true);
+/* Epic's store page says "signed out" for a moment while it loads, and keeps saying it when only its own short sign-in has
+   run out while the account's is still good (30 Dec 2026: The Survivalists, "signed out" while the account page opened
+   fine). So one look is not believed. When it stays signed out, Epic's own sign-in address is opened once: with a good
+   account sign-in it comes straight back to the game, signed in; otherwise it stays on the sign-in form. */
+const OUT_LOOKS = 8, LOGIN_LOOKS = 25;
+const EPIC_RENEW = url => `(() => { location.href = ${JSON.stringify("https://www.epicgames.com/id/login?redirectUrl=" + encodeURIComponent(url))}; return true; })()`;
 const PAID_LOOKS = 4;      // a checkout can show the full price for a moment before the 100% discount is taken off
 
 /**
@@ -127,14 +134,20 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
   let page;
   try { page = await open(url); } catch (e) { return { r: "failed", note: "The Epic page did not open" }; }
   const end = Date.now() + limit;
-  let pressed = false, ordered = false, seenCheckout = false, paid = 0;
+  let pressed = false, ordered = false, seenCheckout = false, paid = 0, out = 0, renewed = false;
   try {
     while (Date.now() < end) {
       await wait(tick);
       let s = null;
       try { s = await page.main(EPIC_PAGE); } catch (e) { s = null; }
       if (!s) continue;
-      if (s.logged === "false") return { r: "signed-out" };
+      if (!pressed && (s.login || s.logged === "false")) {
+        if (++out < (renewed ? LOGIN_LOOKS : OUT_LOOKS)) continue;
+        if (renewed) return { r: "signed-out" };
+        renewed = true; out = 0;
+        try { await within(page.main(EPIC_RENEW(url)), 5000); } catch (e) {}
+        continue;
+      }
       if (s.thanks && (ordered || pressed)) return { r: "pressed" };
       if (s.region) return { r: "ended", note: "Epic says it is not available in your region" };
       if (s.age) return { r: "needs-you", note: "Epic asks for your date of birth" };
@@ -192,7 +205,7 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
   let page;
   try { page = await open(url); } catch (e) { return { r: "failed", note: "Epic's checkout did not open" }; }
   const end = Date.now() + limit;
-  let ordered = false, seen = false, paid = 0;
+  let ordered = false, seen = false, paid = 0, out = 0;
   try {
     while (Date.now() < end) {
       await wait(tick);
@@ -201,7 +214,7 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
         let c = null;
         try { c = await v.run(EPIC_CHECKOUT_ALL); } catch (e) { c = null; }
         if (!c) continue;
-        if (c.login) return { r: "signed-out", ordered };
+        if (c.login) { if (++out >= LOGIN_LOOKS) return { r: "signed-out", ordered }; continue; }   // the sign-in address passes a good sign-in straight on
         if (c.captcha) return { r: "needs-you", note: "Epic shows a captcha", ordered };
         if (c.pin) return { r: "needs-you", note: "Epic asks for your parental PIN", ordered };
         if (c.thanks) return { r: "pressed", ordered: true };
@@ -304,4 +317,4 @@ const RULES = {
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 
-module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, ITCH_PAGE, ITCH_CLICK };
+module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, EPIC_RENEW, ITCH_PAGE, ITCH_CLICK };

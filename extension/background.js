@@ -119,6 +119,7 @@ async function checkOnce(s, run) {
         // the frequent quick checks keep the last answer instead of opening a window each time
         const last = ((await get("status")) || {})[s.key];
         if (run.quick && last && last.state !== "unknown") return { state: last.state, how: last.how };
+        if (run.noWindow) return { state: "unknown", how: "the store asked for a human check" };
         const t = await pageInTab(s, run);
         // the human check kept the page shut: an earlier "signed in" (often confirmed in Chrome, which passes it) still stands
         return t.state === "unknown" && last && last.state === "in" ? { ...last, how: last.how || t.how } : t;
@@ -137,11 +138,11 @@ async function checkOnce(s, run) {
 
 // Checks run one after another (two at once would share and close each other's window).
 let queue = Promise.resolve();
-export function checkAll(keys, opts = {}) { const job = queue.then(() => runChecks(keys, opts)); queue = job.catch(() => {}); return job; }
+export function checkAll(keys, opts = {}) { const job = queue.then(() => ownWork(() => runChecks(keys, opts))); queue = job.catch(() => {}); return job; }
 async function runChecks(keys, opts) {
   const status = (await get("status")) || {}, mine = await get("mine"), last = (await get("lastTabRun")) || 0;
   const quick = opts.quick && now() - last < 6 * 36e5;                               // the windowed checks run on request, or at most every 6 hours
-  const run = { quick: !!opts.quick, keepWin: true };   // one minimized window for the whole round, closed at its end
+  const run = { quick: !!opts.quick, noWindow: !!opts.noWindow, keepWin: true };   // one minimized window for the whole round, closed at its end
   try {
     for (const s of STORES) {
       if (keys ? !keys.includes(s.key) : (mine && !mine.includes(s.key))) continue;
@@ -301,25 +302,45 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
   return true;
 });
 
-// A sign-in or sign-out anywhere in Chrome updates the app within seconds.
-let timer = null;
-const touched = new Set();
-chrome.cookies.onChanged.addListener(({ cookie }) => {
-  const hit = STORES.filter(s => s.domains.some(d => cookie.domain.replace(/^\./, "").endsWith(d))); if (!hit.length) return;
-  for (const s of hit) if (s.check.page) touched.add(s.key);
-  clearTimeout(timer); timer = setTimeout(async () => {   // sites change cookies in bursts: wait for the burst to end
-    await checkAll(null, { quick: true });
+// A sign-in or sign-out anywhere in the browser updates the app within seconds.
+// The checks themselves make the stores renew their cookies, and so does an open store page. Answering every one of those
+// with another check went round for ever (30 Dec 2026: a request to every store every half minute and a hidden window
+// each time, which slowed the whole PC). So a cookie that changes while a check or a library read runs, or just after, only
+// counts when the store never set one by that name before (signing in adds some); and a store is asked again at most
+// every 2 minutes, or every 30 when that takes a window. The times are kept in storage: the browser stops this worker often.
+const SETTLE = 8000, QUICK_GAP = 2 * 60000, WINDOW_GAP = 30 * 60000;
+let busy = 0, quietUntil = 0, timer = null, timerAt = 0;
+async function ownWork(fn) { busy++; try { return await fn(); } finally { busy--; quietUntil = now() + SETTLE; } }
+const touched = new Set(), namesSeen = new Set();
+function lookIn(ms) { const at = now() + ms; if (timer && timerAt >= at) return; clearTimeout(timer); timerAt = at; timer = setTimeout(cookieCheck, ms); }
+async function cookieCheck() {
+  timer = null;
+  const mine = await get("mine"), asked = (await get("cookieAsked")) || {}, quickAt = asked.quick || {}, windowAt = asked.window || {}, keys = [...touched].filter(k => !mine || mine.includes(k)); touched.clear();
+  const due = keys.filter(k => now() - (quickAt[k] || 0) >= QUICK_GAP), wait = keys.filter(k => !due.includes(k));
+  if (due.length) {
+    for (const k of due) quickAt[k] = now();
+    await put("cookieAsked", { quick: quickAt, window: windowAt });
+    await checkAll(due, { quick: true, noWindow: true });
     // A store behind a human check (quick checks keep its last answer) is read properly once its cookies changed, but
     // never while one of its pages is on the sign-in form: loading its pages then could spoil the form (captcha).
-    const keys = [...touched]; touched.clear();
     const st = (await get("status")) || {}, tabs = await chrome.tabs.query({}).catch(() => []);
     const onForm = s => tabs.some(t => { try { const u = new URL(t.url || ""); return s.domains.some(d => u.hostname.endsWith(d)) && LOGINISH.test(u.href); } catch (e) { return false; } });
-    const now2 = keys.filter(k => (st[k] || {}).state !== "in" && !onForm(byKey(k)));
-    if (now2.length) await checkAll(now2);
-  }, 5000);
+    const proper = due.filter(k => byKey(k).check.page && (st[k] || {}).state !== "in" && !onForm(byKey(k)) && now() - (windowAt[k] || 0) >= WINDOW_GAP);
+    if (proper.length) { for (const k of proper) windowAt[k] = now(); await put("cookieAsked", { quick: quickAt, window: windowAt }); await checkAll(proper); }
+  }
+  // asked a moment ago: look once more when its pause is over
+  if (wait.length) { for (const k of wait) touched.add(k); lookIn(Math.max(5000, Math.min(...wait.map(k => quickAt[k] + QUICK_GAP - now())))); }
+}
+chrome.cookies.onChanged.addListener(({ cookie, removed }) => {
+  // The stores that need a page opened to be checked (Ubisoft, EA, Xbox...) are left to the round every 6 hours and the sign-in windows.
+  const hit = STORES.filter(s => !s.check.tab && s.domains.some(d => cookie.domain.replace(/^\./, "").endsWith(d))); if (!hit.length) return;
+  const id = cookie.domain + "|" + cookie.name, fresh = !removed && !namesSeen.has(id); if (!removed) namesSeen.add(id);
+  if ((busy || now() < quietUntil) && !fresh) return;
+  for (const s of hit) touched.add(s.key);
+  lookIn(5000);   // sites change cookies in bursts: wait for the burst to end
 });
 // Creating an alarm that exists restarts its countdown, and this file runs again every time Chrome wakes the worker
-// (the one-minute art alarm wakes it often), so an hourly alarm made here unconditionally would never fire. Make each one only once.
+// (the five-minute art alarm wakes it often), so an hourly alarm made here unconditionally would never fire. Make each one only once.
 export async function ensureAlarm(name, periodInMinutes) {
   const a = await chrome.alarms.get(name).catch(() => null);
   if (!a || a.periodInMinutes !== periodInMinutes) await chrome.alarms.create(name, { periodInMinutes });
@@ -390,18 +411,27 @@ export const READERS = {
     }
     return out;
   },
-  async "Epic Games"() {
-    const out = [], seen = new Set(); let token = "";
+  // The order history is newest first. Within a day of a full read, reading stops at the first page with nothing new on it
+  // (one or two requests instead of one for every ten games), so the app can look often for a game taken elsewhere.
+  async "Epic Games"(prev) {
+    const known = prev && Array.isArray(prev.games) && now() - (prev.fullAt || 0) < 864e5 ? new Map(prev.games.map(g => [g.t, g])) : null;
+    const out = [], seen = new Set(); let token = "", short = false;
     for (let i = 0; i < 100; i++) {
       const d = await fetch("https://accounts.epicgames.com/account/v2/payment/ajaxGetOrderHistory?sortDir=DESC&sortBy=DATE&locale=en-US" + (token ? "&nextPageToken=" + encodeURIComponent(token) : ""), { credentials: "include" }).then(r => r.json());
+      let fresh = 0;
       for (const o of d.orders || []) for (const it of o.items || []) {
         const t = strip(it.description); if (!t || seen.has(t)) continue; seen.add(t);
+        if (known && known.has(t)) continue; fresh++;
         out.push({ t, at: o.createdAtMillis ? new Date(o.createdAtMillis).toISOString() : "", ns: it.namespace || "", oid: it.offerId || "" });
       }
+      if (known && (d.orders || []).length && !fresh) { short = true; break; }
       if (!d.nextPageToken || d.nextPageToken === token) break; token = d.nextPageToken;
     }
     await epicDetails(out);
-    return out.map(({ ns, oid, ...g }) => g);
+    const games = out.map(({ ns, oid, ...g }) => g);
+    if (!known) return games;
+    if (!short && !seen.size) return [];                                            // no answer: the caller keeps the last list
+    return Object.assign([...games, ...prev.games], { fullAt: prev.fullAt });
   },
   async "itch.io"() {
     const out = [], seen = new Set();
@@ -728,7 +758,8 @@ async function gameDetails(m) {
   }
   const c = cache[sid]; return c ? { id: m.id, steam: sid, desc: c.desc, vid: c.vid, dev: c.dev } : { id: m.id, steam: sid, none: true };
 }
-export async function readLibraries(keys, force) {
+export function readLibraries(keys, force) { return ownWork(() => readLibrariesNow(keys, force)); }
+async function readLibrariesNow(keys, force) {
   let lib = (await get("library")) || {}; const status = (await get("status")) || {}, touched = [];
   for (const key of Object.keys(READERS)) {
     if (keys && !keys.includes(key)) continue;
@@ -736,10 +767,10 @@ export async function readLibraries(keys, force) {
     if (!force && lib[key] && now() - lib[key].at < LIB_EVERY) continue;
     touched.push(key);
     try {
-      const games = await READERS[key](), had = lib[key] && Array.isArray(lib[key].games) ? lib[key].games.length : 0;
+      const games = await READERS[key](lib[key]), had = lib[key] && Array.isArray(lib[key].games) ? lib[key].games.length : 0;
       // A store that had games and now shows none almost always means the read failed. Keep the last good list and try again on the next read.
       if (!games.length && had && games.member !== false) lib[key] = { ...lib[key], at: now() - LIB_EVERY + 10 * 60000, stale: true, note: "The store showed no games just now; kept from the last read" };
-      else lib[key] = { at: now(), games: [...games], stale: false, fails: 0, note: games.member === false ? "No PS Plus membership on this account" : "", ...(games.member === false ? { member: false } : {}) };
+      else lib[key] = { at: now(), fullAt: games.fullAt || now(), games: [...games], stale: false, fails: 0, note: games.member === false ? "No PS Plus membership on this account" : "", ...(games.member === false ? { member: false } : {}) };
     }
     catch (e) { const fails = ((lib[key] || {}).fails || 0) + 1;   // after two failed reads in a row the likeliest cause is the store wanting the sign-in confirmed (Epic, 5 to 9 Dec)
       const wait = Math.min(2 ** (fails - 1), 24) * 3600e3;          // automatic reads back off: 1, 2, 4 ... up to 24 hours (Read again in the app still reads at once)
@@ -772,7 +803,7 @@ async function broadcastLib(lib) {
   const tabs = await chrome.tabs.query({ url: ["http://localhost/*", "http://127.0.0.1/*"] }).catch(() => []);
   for (const t of tabs) chrome.tabs.sendMessage(t.id, { fgr: "library", library: lib }).catch(() => {});
 }
-ensureAlarm("steamNames", 1);
+ensureAlarm("steamNames", 5);
 // The hourly library read covers only the stores the user said they use and is signed in to; a store they don't use never opens a window.
 async function readMine() { const mine = await get("mine"), status = (await get("status")) || {};
   const keys = Object.keys(READERS).filter(k => (!mine || mine.includes(k)) && status[k] && status[k].state === "in"); if (keys.length) return readLibraries(keys); }

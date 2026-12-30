@@ -20,7 +20,7 @@ const { pathToFileURL } = require("node:url");
 
 const PARTITION = "persist:stores";
 const APP_TAB = 1;                                   // the SpotLootWin window, as the Connector sees it
-const PICTURES_EVERY = 24 * 60;                      // minutes: picture lookups once a day (the Connector does it every minute)
+const PICTURES_EVERY = 24 * 60;                      // minutes: picture lookups once a day (the Connector does it every 5 minutes)
 const PICTURES_FIRST = 5;                            // minutes after start
 const SCRIPT_TIMEOUT = 8000;                         // a page that does not answer a read in time counts as "not yet"
 const HOST_ALARMS = { steamNames: true };            // alarms the app runs its own way (see pictures below)
@@ -132,7 +132,7 @@ function createStoreHost(o) {
       if (signIn && BLOCKED_SIGNIN.test(url) && Date.now() - googleTold > 60000) {
         googleTold = Date.now();
         dialog.showMessageBox(bw, { type: "info", message: "Google does not allow its sign-in inside apps",
-          detail: "Sign in to this store with its own email and password instead, or use the SpotLootWin Connector in Chrome for this store." }).catch(() => {});
+          detail: "Sign in to this store with its email and password instead. If you only ever used Google there, use the store's \"Forgot password\" with your Google email address to set a password." }).catch(() => {});
       }
     });
     if (signIn) {

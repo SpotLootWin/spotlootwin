@@ -1,4 +1,6 @@
 // Signing in to the stores through the user's own Chrome, for the app's store checks.
+// Off unless the user turns on "Sign in to stores through Chrome" in the tray (since 30 Dec 2026): the app needs no
+// browser add-on, and signs in in its own windows.
 //
 // The app's own sign-in windows cannot use Chrome's saved passwords, passkeys or "Sign in with Google". So Start opens
 // the stores' sign-ins in the user's Chrome instead, where Chrome fills everything in (or the store already knows the
@@ -9,7 +11,7 @@
 //  3. the Connector reads handoff.json itself, signs in there as usual, and POSTs each signed-in store's own cookies;
 //  4. the app checks the token and that every cookie belongs to that store's sites, puts them in its own browser
 //     session, and checks the store again.
-// Chrome is the one sign-in path: the app never opens its own sign-in windows by itself next to it. A store that did
+// While it is on, Chrome is the one sign-in path: the app never opens its own sign-in windows by itself next to it. A store that did
 // not come over yet is reported (tell), and pressing Sign in again opens Chrome again. Only when Chrome has no
 // Connector (nothing heard in 45 seconds) are the stores remembered (missed), so the next Start opens them in the
 // app's own window instead. When Chrome saw a store signed in but the app's own check can't tell (a human check in

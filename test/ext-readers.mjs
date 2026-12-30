@@ -57,6 +57,20 @@ pages.push([/games\/store\/fortnite/, () => oLook++ < 1 ? { own: false, ready: t
 { const g = await B.READERS.Xbox(); assert.notEqual(lastWin.state, "minimized", "Xbox reads in a window that can be seen"); assert.deepEqual(g.map(x => x.t), ["Minecraft", "Fortnite"]); assert.equal(g[0].played, "2026-10-18T00:00:00.000Z");
   const pc = await B.READERS["Microsoft Store"](); assert.deepEqual(pc.map(x => [x.t, x.p]), [["Forza Horizon 5", "PC"]]); assert.equal(winOpen, 0); }
 
+// Epic: a full read once a day; in between only the newest orders, so a game taken in another browser shows up quickly
+{ const orders = Array.from({ length: 35 }, (_, i) => ({ createdAtMillis: 1e12 - i, items: [{ description: "Epic Game " + i }] })); let pages = 0, quiet = false;
+  const was = globalThis.fetch;
+  globalThis.fetch = async u => { const m = /ajaxGetOrderHistory/.test(u) && /nextPageToken=(\d+)/.exec(u); if (!/ajaxGetOrderHistory/.test(u)) return was(u); pages++; const at = m ? +m[1] : 0;
+    return { ok: true, json: async () => quiet ? {} : { orders: orders.slice(at, at + 10), nextPageToken: at + 10 < orders.length ? String(at + 10) : "" } }; };
+  store.library = {}; store.status = { "Epic Games": { state: "in" } };
+  await B.readLibraries(["Epic Games"], true); assert.equal(pages, 4, "the first read takes every page"); assert.equal(store.library["Epic Games"].games.length, 35);
+  orders.unshift({ createdAtMillis: 2e12, items: [{ description: "The Survivalists" }] }); pages = 0;
+  await B.readLibraries(["Epic Games"], true); assert.ok(pages <= 2, "then only the newest orders: " + pages);
+  assert.equal(store.library["Epic Games"].games.length, 36); assert.equal(store.library["Epic Games"].games[0].t, "The Survivalists"); assert.equal(new Set(store.library["Epic Games"].games.map(g => g.t)).size, 36);
+  quiet = true; await B.readLibraries(["Epic Games"], true); assert.equal(store.library["Epic Games"].games.length, 36, "an empty answer never empties the list"); assert.equal(store.library["Epic Games"].stale, true); quiet = false;
+  store.library["Epic Games"].fullAt = Date.now() - 25 * 36e5; pages = 0; await B.readLibraries(["Epic Games"], true); assert.equal(pages, 4, "a day later every page again");
+  globalThis.fetch = was; }
+
 // the Connector reloads itself only when the folder holds a higher version
 assert.ok(B.newer("0.10.0", "0.9.8")); assert.ok(!B.newer("0.9.6", "0.9.6")); assert.ok(!B.newer("0.9.5", "0.9.6"));
 assert.equal(await B.selfUpdate(), false); assert.equal(reloaded, 0);
