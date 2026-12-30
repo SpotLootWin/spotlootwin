@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <!-- A stand-in password manager, chosen as the phone's autofill service by the sign-in test. Only in the test app. -->
-        <service android:name="io.github.spotlootwin.phone.SavedSignIns" android:exported="true" android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+        <service android:name="io.github.spotlootwin.phone.SavedSignIns" android:exported="true" android:label="Test Password App" android:permission="android.permission.BIND_AUTOFILL_SERVICE">
             <intent-filter><action android:name="android.service.autofill.AutofillService" /></intent-filter>
         </service>
     </application>

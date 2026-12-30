@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit
  * Google for the drive.appdata scope only, so it can see its own file and nothing else in the user's Drive.
  */
 object GoogleSync {
+    /** Google answers only once the project has its Google Cloud set-up (docs/PHONE-APP.md). Until then no button leads there. */
+    const val READY = false
     private val SCOPE = Scope("https://www.googleapis.com/auth/drive.appdata")
     val request: AuthorizationRequest get() = AuthorizationRequest.builder().setRequestedScopes(listOf(SCOPE)).build()
 

@@ -141,7 +141,8 @@ class AutopilotOnPhoneTest {
         try {
             ctx.startActivity(SignInActivity.intent(ctx, "Epic Games"))
             val field = ui.wait(Until.findObject(By.clazz("android.widget.EditText")), 30_000)
-            assertNotNull(field); Thread.sleep(1500); field.click()
+            assertNotNull(field); assertNotNull("the screen names the password app", ui.findObject(By.textContains("Test Password App")))
+            Thread.sleep(1500); field.click()
             val offer = ui.wait(Until.findObject(By.text("Saved sign-in")), 10_000)
             Thread.sleep(500); ui.takeScreenshot(File(shots, "5-autofill.png"))
             assertNotNull("the password manager's offer", offer)
@@ -164,6 +165,7 @@ class AutopilotOnPhoneTest {
         ui.wait(Until.findObject(By.text("Settings")), 5000).click()
         assertNotNull(ui.wait(Until.findObject(By.text("Autopilot")), 10_000))
         ui.takeScreenshot(File(shots, "2-off.png"))
+        assertEquals("no button that leads nowhere", null, ui.findObject(By.text("Sign in with Google")))
         ui.findObjects(By.checkable(true)).first().click()
         assertNotNull(ui.wait(Until.findObject(By.text("Loot on Epic Games by itself?")), 5000))
         assertFalse("not on before the rule was read", "Epic Games" in local.auto().on)
