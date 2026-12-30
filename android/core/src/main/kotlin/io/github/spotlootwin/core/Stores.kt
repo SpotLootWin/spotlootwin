@@ -1,6 +1,7 @@
 package io.github.spotlootwin.core
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -108,30 +109,35 @@ class Stores(private val page: StorePage, private val tick: Long = 750) {
         }
     }
 
-    suspend fun library(store: String, full: Boolean): Library = when (store) {
-        "Epic Games" -> epicLibrary(if (full) 60 else 2)
-        "GOG" -> gogLibrary()
-        else -> itchLibrary(if (full) 60 else 2)
-    }
+    // Android ends background work after 10 minutes, so no page may hold a run up for long.
+    suspend fun library(store: String, full: Boolean): Library = withTimeoutOrNull(75_000) {
+        when (store) {
+            "Epic Games" -> epicLibrary(if (full) 60 else 2)
+            "GOG" -> gogLibrary()
+            else -> itchLibrary(if (full) 60 else 2)
+        }
+    } ?: Library.Unread
+    /** Too slow: it may have been ordered, so the library is asked afterwards. */
+    private suspend fun step(store: String, run: suspend () -> Step): Step = withTimeoutOrNull(90_000) { run() } ?: Step("failed", "$store took too long", soon = true, ordered = true)
 
     /** One answer per game. [late] says when to stop starting new ones; those games are left out and wait for the next run. */
     suspend fun claim(store: String, games: List<Offer>, late: () -> Boolean): Map<Offer, Step> {
         val out = linkedMapOf<Offer, Step>()
         if (games.isEmpty()) return out
-        if (store == "GOG") { val s = gogClaim(); games.associateWithTo(out) { s }; return out }
+        if (store == "GOG") { val s = step(store) { gogClaim() }; games.associateWithTo(out) { s }; return out }
         val single = games.toMutableList()
         if (store == "Epic Games") {
             // All of Epic's games with offer ids share one checkout: one order, one captcha at most.
             val batch = games.filter { it.epicNs != null && it.epicId != null }.take(10)
             if (batch.size > 1) {
-                val s = epicCheckout(epicCheckoutUrl(batch)!!)
+                val s = step(store) { epicCheckout(epicCheckoutUrl(batch)!!) }
                 if (s.ordered || s.r in setOf("pressed", "signed-out") || s.captcha()) { batch.associateWithTo(out) { s }; single.removeAll(batch) }
                 if (s.r == "signed-out" || s.captcha()) { single.associateWithTo(out) { left(s) }; return out }
             }
         }
         for ((i, o) in single.withIndex()) {
             if (late()) break
-            val s = if (store == "Epic Games") epicCheckoutUrl(listOf(o))?.let { epicCheckout(it) } ?: epicPage(o.url) else itch(o.url)
+            val s = step(store) { if (store == "Epic Games") epicCheckoutUrl(listOf(o))?.let { epicCheckout(it) } ?: epicPage(o.url) else itch(o.url) }
             out[o] = s
             // Signed out, or the store asks for captchas: leave its other games alone, do not keep knocking.
             if (s.r == "signed-out" || s.captcha()) { single.drop(i + 1).associateWithTo(out) { left(s) }; break }

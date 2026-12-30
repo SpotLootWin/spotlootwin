@@ -76,7 +76,7 @@ Settings → Autopilot, one switch per store (Epic Games, GOG, itch.io), each of
 rule and pressed "Turn on". Steam is never there. It follows the PC's autopilot:
 
 - After each of the phone's own checks (about every 30 minutes, the app closed) it takes the new games. With nothing
-  new it opens no page. A run stops starting new games after 7 minutes, because Android ends background work at 10.
+  new it opens no page. A run stops starting new games after 5 minutes, because Android ends background work at 10.
 - It reads the store's library first and leaves games already in it alone. After an order it reads the library again:
   a game counts as looted only when the store lists it.
 - The store pages run in the app's own browser part, on a display that exists only in memory (`OffscreenPage.kt`),

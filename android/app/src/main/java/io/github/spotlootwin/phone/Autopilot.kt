@@ -26,7 +26,7 @@ import java.time.Instant
  */
 object Autopilot {
     private val one = Mutex()
-    private const val LONGEST = 7 * 60_000L          // Android stops background work after 10 minutes
+    private const val LONGEST = 5 * 60_000L          // no new game after this; the last one and its library check need up to 3 more: Android stops background work after 10 minutes
 
     /** What a run would take now. */
     fun plan(local: Local): List<Offer> {

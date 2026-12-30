@@ -3,7 +3,6 @@ package io.github.spotlootwin.phone
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import androidx.work.WorkManager
 import io.github.spotlootwin.core.AccountFile
 import io.github.spotlootwin.core.AutoState
 import kotlinx.coroutines.runBlocking
@@ -47,6 +47,8 @@ class AutopilotOnPhoneTest {
     private fun feed(vararg o: String) = local.saveFeed("""{"offers":[${o.joinToString()}]}""")
 
     @Before fun setUp() {
+        // The app's own background check starts with the app and would bring in the real list: it is not part of these tests.
+        WorkManager.getInstance(ctx).cancelAllWork().result.get(); Thread.sleep(3000)
         InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, Manifest.permission.POST_NOTIFICATIONS)
         local.update { AccountFile() }
         local.updateAuto { AutoState(on = setOf("Epic Games", "GOG", "itch.io")) }
@@ -134,9 +136,10 @@ class AutopilotOnPhoneTest {
         val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         local.updateAuto { AutoState() }; local.storesPicked = true
-        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertNotNull(ui.wait(Until.findObject(By.text("Free now")), 20_000)); Thread.sleep(3000)
+        println("start: " + ui.executeShellCommand("am start -W -n ${ctx.packageName}/${MainActivity::class.java.name}"))
+        val up = ui.wait(Until.findObject(By.text("Free now")), 30_000); Thread.sleep(3000)
         ui.takeScreenshot(File(shots, "1-free-now.png"))
+        assertNotNull(up)
         ui.wait(Until.findObject(By.text("Settings")), 5000).click()
         assertNotNull(ui.wait(Until.findObject(By.text("Autopilot")), 10_000))
         ui.takeScreenshot(File(shots, "2-off.png"))
