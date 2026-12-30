@@ -1,9 +1,9 @@
 name: Refresh free games feed
 on:
   schedule:
-    # Asked for every 20 minutes, at minutes when few other jobs start. GitHub runs only some scheduled jobs: from 27 to
-    # 29 Dec 2026 it ran 16 of about 58 asked for, with gaps of up to 10 hours. Asking more often keeps the real gaps
-    # near an hour. A run with nothing new commits nothing and announces nothing.
+    # The list keeps itself going: each run starts release-watch.yml, which starts the next run within the hour. The
+    # schedule only starts that chain again if it ever breaks. Asked for every 20 minutes, at minutes when few other jobs start. GitHub runs only some scheduled jobs: from 27 to
+    # 29 Dec 2026 it ran 16 of about 58 asked for, with gaps of up to 10 hours. A run with nothing new commits nothing and announces nothing.
     - cron: "4,24,44 * * * *"
     # The US stores change their free games in the Pacific morning: Epic at 8:00, Xbox at 9:00, Steam around 10:00, Prime at
     # 11:00. Look twice an hour then. GitHub skips or delays many scheduled runs, so more chances also mean fewer long gaps.
@@ -47,7 +47,8 @@ jobs:
           NTFY_TOPIC: ${{ vars.NTFY_TOPIC }}
           NTFY_SERVER: ${{ vars.NTFY_SERVER }}
       - name: Wait for the next release hour (in its own run, so it holds nothing up)
-        run: gh workflow run release-watch.yml --ref main
+        if: ${{ !cancelled() }}      # also after a failed run: the next try is an hour later, not whenever GitHub's schedule comes round
+        run: for i in 1 2 3; do gh workflow run release-watch.yml --ref main && exit 0; sleep 20; done; exit 1
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

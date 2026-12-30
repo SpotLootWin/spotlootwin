@@ -11,7 +11,7 @@ concurrency:
 jobs:
   wait:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          code=0; node scripts/release-watch.mjs || code=$?
-          if [ "$code" = 78 ]; then exit 0; fi
-          if [ "$code" != 0 ]; then exit "$code"; fi
-          gh workflow run feed.yml --ref main
+          node scripts/release-watch.mjs
+          for i in 1 2 3 4 5; do gh workflow run feed.yml --ref main && exit 0; sleep $((i * 30)); done
+          exit 1
