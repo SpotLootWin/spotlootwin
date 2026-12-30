@@ -1,6 +1,7 @@
 package io.github.spotlootwin.phone
 
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -63,12 +64,17 @@ class SignInActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding().imePadding()) {
                     Text("Sign in to $store", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                     Text(
-                        "Use the email and password of your $store account. \"Continue with Google\" does not work here, because Google blocks it inside apps. SpotLootWin does not save your password.",
+                        "Use your $store email and password. The Google button does not work inside apps. SpotLootWin does not save your password.",
                         color = Slw.dim, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 4.dp, 16.dp, 10.dp),
                     )
-                    if (noPasswordApp.value) Text(
-                        "Your saved passwords can't show up here yet: no password app is switched on in this phone's settings. Choose Google for the ones saved in Chrome, or Edge.",
-                        color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
+                    val app = passwordApp.value
+                    Text(
+                        when {
+                            app == null -> "No password app is switched on in this phone, so no saved password can show up here. Choose Google for the ones saved in Chrome, or Edge."
+                            app.isEmpty() -> "Tap the email field: your phone's password app offers what it has saved."
+                            else -> "Your phone fills passwords from: $app. Ones saved in Chrome need Google, ones saved in Edge need Edge."
+                        },
+                        color = if (app == null) Slw.loot else Slw.text, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
                     )
                     Row(Modifier.padding(horizontal = 6.dp)) {
                         TextButton(onClick = { choosePasswordApp() }) { Text("Choose password app", color = Slw.spot) }
@@ -100,8 +106,17 @@ class SignInActivity : ComponentActivity() {
     }
 
     /** Which password app fills forms is the phone's own setting: SpotLootWin can only see that there is none, and open it. */
-    private val noPasswordApp = mutableStateOf(false)
-    override fun onResume() { super.onResume(); noPasswordApp.value = getSystemService(AutofillManager::class.java)?.isEnabled != true }
+    private val passwordApp = mutableStateOf<String?>("")
+    override fun onResume() { super.onResume(); passwordApp.value = findPasswordApp() }
+
+    /** The name of the phone's password app, "" when Android does not tell which one it is, null when there is none. */
+    private fun findPasswordApp(): String? {
+        if (getSystemService(AutofillManager::class.java)?.isEnabled != true) return null
+        return runCatching {
+            val c = ComponentName.unflattenFromString(Settings.Secure.getString(contentResolver, "autofill_service"))!!
+            packageManager.getServiceInfo(c, 0).loadLabel(packageManager).toString()
+        }.getOrDefault("")
+    }
 
     private fun choosePasswordApp() {
         // The first is Android 14 and later, the second older phones.

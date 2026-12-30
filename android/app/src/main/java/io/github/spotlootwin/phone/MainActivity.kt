@@ -311,6 +311,10 @@ private fun Settings(local: Local, reload: () -> Unit) {
         item {
             Card {
                 Text("One account for PC and phone", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (!GoogleSync.READY && !local.syncOn) {
+                    Text("Not available yet: SpotLootWin's Google sign-in is not set up. Looting on this phone does not need it. The phone and the PC each keep their own list for now.", color = Slw.dim, fontSize = 13.sp)
+                    return@Card
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Sign in with the same Google account here and in the PC app. What you loot and the stores you switch off are kept in a hidden SpotLootWin file in your own Google Drive. SpotLootWin sees only that file and has no server of its own. Each app keeps working on its own when the other is off.",
@@ -352,6 +356,7 @@ private fun Settings(local: Local, reload: () -> Unit) {
                 for (s in stores) Toggle(s, s !in off) { on -> setStore(local, ctx, s, !on); reload() }
             }
         }
+        item { Text("SpotLootWin for Android " + (ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""), color = Slw.dim, fontSize = 12.sp, modifier = Modifier.padding(4.dp)) }
     }
 }
 
