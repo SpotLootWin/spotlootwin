@@ -160,7 +160,9 @@ class AutopilotOnPhoneTest {
         OffscreenPage.standIn = null
         for (s in listOf("Epic Games", "GOG", "itch.io")) {
             ui.executeShellCommand("am start -W -n ${ctx.packageName}/${MainActivity::class.java.name}")
-            ctx.startActivity(SignInActivity.intent(ctx, s)); Thread.sleep(12_000)
+            ctx.startActivity(SignInActivity.intent(ctx, s)); Thread.sleep(if (s == "itch.io") 25_000L else 12_000L)
+            ui.findObject(By.text("Reject all"))?.let { it.click(); Thread.sleep(6000) }
+            println("REAL $s before: " + ui.findObjects(By.pkg(ctx.packageName)).mapNotNull { it.text ?: it.contentDescription }.filter { it.length in 2..40 }.take(40))
             val f = ui.findObjects(By.clazz("android.widget.EditText"))
             println("REAL $s: ${f.size} fields"); f.firstOrNull()?.click(); Thread.sleep(3000)
             println("REAL $s: offered ${ui.findObject(By.text("Saved sign-in")) != null}")
