@@ -115,7 +115,7 @@ private fun Home(tick: Int, reload: () -> Unit) {
         Box(Modifier.weight(1f)) {
             key(tick) {
                 when (tab) {
-                    0 -> FreeNow(local, reload)
+                    0 -> FreeNow(local, reload) { tab = 2 }
                     1 -> Looted(local, reload)
                     else -> Settings(local, reload)
                 }
@@ -132,7 +132,7 @@ private fun Home(tick: Int, reload: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FreeNow(local: Local, reload: () -> Unit) {
+private fun FreeNow(local: Local, reload: () -> Unit, setUp: () -> Unit) {
     val ctx = LocalContext.current
     val feed = local.feed()
     if (feed == null) { Empty("Getting the free-games list…"); return }
@@ -194,6 +194,7 @@ private fun FreeNow(local: Local, reload: () -> Unit) {
                 }
             }
         }
+        item { AutopilotHint(local, setUp) }
         items(list, key = { it.id }) { o -> GameCard(o, account.claimed[o.id]?.takeIf { !it.gone }, now, detailed) { ctx.startActivity(StoreActivity.intent(ctx, o)) } }
         item {
             val at = feed.updatedAt?.toEpochMilli()
@@ -294,6 +295,7 @@ private fun Settings(local: Local, reload: () -> Unit) {
     val account = local.account()
     val detailed = local.detailed
     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { AutopilotCard(local, reload) }
         item {
             Card {
                 Text("How much to show", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -362,7 +364,7 @@ private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Slw.card, RoundedCornerShape(16.dp)).border(1.dp, Slw.line, RoundedCornerShape(16.dp)).padding(14.dp),
     ) { content() }

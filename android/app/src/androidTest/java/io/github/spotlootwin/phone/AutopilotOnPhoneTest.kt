@@ -1,0 +1,153 @@
+package io.github.spotlootwin.phone
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import io.github.spotlootwin.core.AccountFile
+import io.github.spotlootwin.core.AutoState
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Autopilot in a real Android system, with no screen of the app open: the real browser part, the real page scripts, and
+ * stand-in pages for the stores. No store is contacted. Run by android.yml on an emulator.
+ */
+@RunWith(AndroidJUnit4::class)
+class AutopilotOnPhoneTest {
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val local = Local(ctx)
+    private val ns = "d5241c76f178492ea1540fce45616757"
+    private val hits = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var signedIn = true
+    @Volatile private var total = "$0.00"
+    @Volatile private var captcha = false
+    @Volatile private var seen = ""
+
+    private fun id(c: Char) = c.toString().repeat(32)
+    private fun offer(id: String, store: String, url: String, epic: String? = null) =
+        """{"id":"$id","title":"Test game $id","store":"$store","platform":"PC","kind":"game","url":"$url","from":"${Instant.now().minusSeconds(3600)}","to":"${Instant.now().plusSeconds(80_000)}","price":9.99,"cur":"$","trust":"official"${if (epic != null) ""","epic":{"ns":"$ns","id":"$epic"}""" else ""}}"""
+    private fun feed(vararg o: String) = local.saveFeed("""{"offers":[${o.joinToString()}]}""")
+
+    @Before fun setUp() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(ctx.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        local.update { AccountFile() }
+        local.updateAuto { AutoState(on = setOf("Epic Games", "GOG", "itch.io")) }
+        local.paused = emptySet()
+        ctx.getSystemService(NotificationManager::class.java).cancelAll()
+        OffscreenPage.standIn = ::answer
+    }
+    @After fun tearDown() { OffscreenPage.standIn = null }
+
+    private fun page(html: String, type: String = "text/html") = WebResourceResponse(type, "utf-8", html.byteInputStream())
+    /** The stores. What a page's button does is a request here, so an order counts only when the page really made it. */
+    private fun answer(r: WebResourceRequest): WebResourceResponse {
+        val u = r.url; val at = u.host + u.path
+        if (at.startsWith("store.epicgames.com/did/")) { hits += "order " + u.lastPathSegment; return page("ok") }
+        if (at.startsWith("store.epicgames.com/seen/")) { seen = u.toString(); return page("ok") }
+        return when {
+            at == "www.epicgames.com/id/login" -> if (signedIn) page("<script>location.href='https://accounts.epicgames.com/account/transactions'</script>") else page("<h1>Sign in</h1>")
+            at == "accounts.epicgames.com/account/transactions" -> page("<h1>Transactions</h1>")
+            at.endsWith("ajaxGetOrderHistory") -> page("""{"orders":[{"items":[${hits.filter { it.startsWith("order ") }.flatMap { it.removePrefix("order ").split("_") }.joinToString { """{"description":"g","namespace":"$ns","offerId":"$it"}""" }}]}]}""", "application/json")
+            at == "store.epicgames.com/purchase" -> {
+                val ids = u.getQueryParameters("offers").joinToString("_") { it.substringAfterLast('-') }
+                // Drawn the way the store draws: only once the browser gives it a frame.
+                page("""<body><div id=r></div>${if (captcha) "<iframe src='https://newassets.hcaptcha.com/x'></iframe>" else ""}<script>
+                    fetch('/seen/x?lang='+navigator.language+'&hidden='+document.hidden+'&w='+innerWidth);
+                    requestAnimationFrame(()=>{r.innerHTML='<p>Total <b>$total</b></p><button>Place Order</button>';
+                    r.querySelector('button').onclick=()=>fetch('/did/$ids').then(()=>{r.innerHTML='<h1>Thanks for your order!</h1>'})})</script>""")
+            }
+            at == "store.epicgames.com/en-US/p/noid" -> page("""<egs-navigation isloggedin="true"></egs-navigation><aside><button class="_sidebarBuyButton_x">Get</button></aside>
+                <script>document.querySelector('button').onclick=()=>{const f=document.createElement('iframe');f.src='https://store.epicgames.com/purchase?x=1&offers=1-$ns-${id('d')}#/purchase/payment-methods';document.body.append(f)}</script>""")
+            at == "www.gog.com/userData.json" -> page("""{"isLoggedIn":$signedIn}""", "application/json")
+            at == "www.gog.com/account/getFilteredProducts" -> page("""{"totalPages":1,"products":[${if ("gog" in hits) """{"title":"Test game g","url":"/game/g"}""" else ""}]}""", "application/json")
+            at == "www.gog.com/giveaway/claim" -> { hits += "gog"; page("{}", "application/json") }
+            at == "itch.io/my-purchases" -> page(if ("itch" in hits) """<div class="game_cell" data-game_id="7"><div class="game_title"><a href="https://dev.itch.io/i">Test game i</a></div></div>""" else "<p>none</p>")
+            at == "dev.itch.io/i" -> page("""<script type="x">{"actual_price":0}</script><a class="buy_btn" href="https://dev.itch.io/i/purchase">Download or claim</a>""")
+            at == "dev.itch.io/i/purchase" -> page("""<script type="x">{"actual_price":0}</script><a class="direct_download_btn" href="https://dev.itch.io/i/download/k">No thanks</a>""")
+            at == "dev.itch.io/i/download/k" -> page("""<div class="claim_to_download_box"><form method="get" action="https://dev.itch.io/i/claim-key"><button>Claim</button></form></div>""")
+            at == "dev.itch.io/i/claim-key" -> { hits += "itch"; page("<p>You claimed this game 1 second ago</p>") }
+            else -> page("")
+        }
+    }
+    private fun run() = runBlocking { Autopilot.run(ctx, tick = 250) }
+    private fun last() = local.auto().runs.first().items.associate { it.id to it.r }
+    private fun told(): List<String> { Thread.sleep(800); return ctx.getSystemService(NotificationManager::class.java).activeNotifications.map { it.notification.extras.getCharSequence("android.title").toString() } }
+
+    @Test fun lootsEveryStoreWithTheAppClosed() {
+        feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')), offer("b", "Epic Games", "https://store.epicgames.com/en-US/p/b", id('b')),
+            offer("d", "Epic Games", "https://store.epicgames.com/en-US/p/noid"), offer("g", "GOG", "https://www.gog.com/en/game/g"), offer("i", "itch.io", "https://dev.itch.io/i"))
+        run()
+        println("seen: $seen")
+        // The game without an offer id is confirmed by its id on the PC's side only: Epic's list names it differently here.
+        assertEquals(mapOf("a" to "looted", "b" to "looted", "d" to "pressed", "g" to "looted", "i" to "looted"), last())
+        assertTrue("one checkout for both", "order ${id('a')}_${id('b')}" in hits); assertTrue("order ${id('d')}" in hits)
+        assertTrue("the page is really on a display: $seen", "hidden=false" in seen && "lang=en-US" in seen)
+        assertEquals(setOf("a", "b", "g", "i"), local.account().claimedIds())
+        assertTrue(local.account().claimed.getValue("a").confirmed)
+        assertTrue(told().toString(), told().any { it.startsWith("Looted 2 games") })
+        // The next check has nothing to do and opens nothing.
+        hits.clear(); seen = ""; run(); assertTrue(hits.isEmpty()); assertEquals("", seen)
+    }
+
+    @Test fun neverOrdersWhenItCostsMoney() {
+        total = "$9.99"
+        feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')))
+        run(); assertEquals(mapOf("a" to "ended"), last()); assertTrue(hits.isEmpty()); assertTrue(local.account().claimedIds().isEmpty())
+    }
+
+    @Test fun aCaptchaIsHandedToThePerson() {
+        captcha = true
+        feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')))
+        run(); assertEquals(mapOf("a" to "needs-you"), last()); assertTrue(hits.isEmpty())
+        assertTrue(told().toString(), "Finish Test game a" in told())
+    }
+
+    @Test fun signedOutAsksOnceForTheSignIn() {
+        signedIn = false
+        feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')))
+        run(); assertEquals(mapOf("a" to "signed-out"), last()); assertTrue(hits.isEmpty())
+        assertTrue(told().toString(), "Sign in to Epic Games" in told())
+        signedIn = true; local.updateAuto { it.signedIn("Epic Games", System.currentTimeMillis()) }
+        run(); assertEquals("taken right after the sign-in", mapOf("a" to "looted"), last())
+    }
+
+    /** The switches on the screen: a store goes on only after its rule was shown. Pictures are kept for the pull request. */
+    @Test fun switchesAndSignInScreen() {
+        val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        local.updateAuto { AutoState() }; local.storesPicked = true
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        assertNotNull(ui.wait(Until.findObject(By.text("Free now")), 20_000)); Thread.sleep(3000)
+        ui.takeScreenshot(File(shots, "1-free-now.png"))
+        ui.wait(Until.findObject(By.text("Settings")), 5000).click()
+        assertNotNull(ui.wait(Until.findObject(By.text("Autopilot")), 10_000))
+        ui.takeScreenshot(File(shots, "2-off.png"))
+        ui.findObjects(By.checkable(true)).first().click()
+        assertNotNull(ui.wait(Until.findObject(By.text("Loot on Epic Games by itself?")), 5000))
+        assertFalse("not on before the rule was read", "Epic Games" in local.auto().on)
+        Thread.sleep(500); ui.takeScreenshot(File(shots, "3-rule.png"))
+        ui.findObject(By.text("Turn on")).click()
+        assertNotNull(ui.wait(Until.findObject(By.text("Sign in to Epic Games")), 15_000))
+        assertTrue("Epic Games" in local.auto().on)
+        Thread.sleep(8000); ui.takeScreenshot(File(shots, "4-sign-in.png"))
+        ui.pressBack()
+    }
+}

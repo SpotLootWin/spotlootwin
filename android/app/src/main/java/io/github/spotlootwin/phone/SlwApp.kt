@@ -30,6 +30,7 @@ class SlwApp : Application() {
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val problem = Radar.check(applicationContext)
+        Autopilot.run(applicationContext)
         if (problem != null && runAttemptCount < 3) Result.retry() else Result.success()
     }
 
@@ -41,6 +42,11 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 "check", ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<CheckWorker>(30, TimeUnit.MINUTES).setConstraints(online).build(),
             )
+        }
+
+        /** An autopilot run now. A run already going finishes first. */
+        fun lootSoon(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork("loot", ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<LootWorker>().setConstraints(online).build())
         }
 
         /** A sync soon after a change (a game looted, a store switched), so the PC sees it without waiting. */

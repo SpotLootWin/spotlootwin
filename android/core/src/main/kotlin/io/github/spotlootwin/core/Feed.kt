@@ -31,6 +31,9 @@ data class Offer(
     /** Epic's namespace and offer id, when the feed has them: enough for a direct checkout. */
     val epicNs: String? = null,
     val epicId: String? = null,
+    /** What it takes besides the store account ("Needs Prime"), and offers that are free for good (nothing to hurry for). */
+    val needs: String? = null,
+    val always: Boolean = false,
 ) {
     fun msLeft(now: Instant): Long = to?.let { it.toEpochMilli() - now.toEpochMilli() } ?: Long.MAX_VALUE
     fun isLive(now: Instant): Boolean = msLeft(now) > 0 && (from == null || !from.isAfter(now))
@@ -72,6 +75,8 @@ fun parseFeed(text: String): Feed {
             genres = (o["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
             epicNs = (o["epic"] as? JsonObject)?.str("ns")?.takeIf { HEX32.matches(it) },
             epicId = (o["epic"] as? JsonObject)?.str("id")?.takeIf { HEX32.matches(it) },
+            needs = o.str("needs"),
+            always = o.str("duration") == "always",
         )
     }
     return Feed(time(status?.str("updatedAt")), offers)

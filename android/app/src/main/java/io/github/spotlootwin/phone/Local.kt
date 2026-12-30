@@ -2,10 +2,13 @@ package io.github.spotlootwin.phone
 
 import android.content.Context
 import io.github.spotlootwin.core.AccountFile
+import io.github.spotlootwin.core.AutoState
 import io.github.spotlootwin.core.Feed
 import io.github.spotlootwin.core.PhonePrefs
 import io.github.spotlootwin.core.parseFeed
 import io.github.spotlootwin.core.readAccount
+import io.github.spotlootwin.core.readAuto
+import io.github.spotlootwin.core.writeAuto
 import io.github.spotlootwin.core.writeAccount
 import java.io.File
 import java.util.UUID
@@ -37,6 +40,20 @@ class Local(context: Context) {
         tmp.writeText(writeAccount(next)); tmp.renameTo(accountFile)
         next
     }
+
+    /** Autopilot's switches, tries and reports. Kept on this phone only: its store sign-ins are here too. */
+    private val autoFile = File(ctx.filesDir, "autopilot.json")
+    fun auto(): AutoState = synchronized(LOCK) { runCatching { readAuto(autoFile.readText()) }.getOrDefault(AutoState()) }
+    fun updateAuto(change: (AutoState) -> AutoState): AutoState = synchronized(LOCK) {
+        val next = change(auto())
+        val tmp = File(ctx.filesDir, "autopilot.json.new")
+        tmp.writeText(writeAuto(next)); tmp.renameTo(autoFile)
+        next
+    }
+    /** Stores paused for everyone (autopilot-rules.json), as last read. */
+    var paused: Set<String>
+        get() = sp.getStringSet("paused", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("paused", v).apply()
 
     fun feed(): Feed? = runCatching { parseFeed(feedFile.readText()) }.getOrNull()
     fun saveFeed(text: String) { val tmp = File(ctx.filesDir, "feed.json.new"); tmp.writeText(text); tmp.renameTo(feedFile) }
