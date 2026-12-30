@@ -95,6 +95,7 @@ class SignInActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.scheme != "https"
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = OffscreenPage.standIn?.invoke(request)
         }
         loadUrl(url)
         web = this

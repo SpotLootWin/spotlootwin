@@ -8,5 +8,5 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb shell am instrument -w -r io.github.spotlootwin.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
 adb pull /sdcard/Android/data/io.github.spotlootwin/files/shots shots || true
-adb logcat -d -s System.out:I AndroidRuntime:E chromium:W | tail -60
+adb logcat -d -s System.out:I AndroidRuntime:E chromium:W SavedSignIns:I | tail -120
 grep -q "^OK (" result.txt
