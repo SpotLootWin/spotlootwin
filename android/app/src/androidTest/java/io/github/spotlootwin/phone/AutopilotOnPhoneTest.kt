@@ -215,4 +215,26 @@ class AutopilotOnPhoneTest {
             }
         } finally { local.hidden = emptySet(); local.theme = "system"; Slw.choice = "system"; ui.pressBack(); ui.pressBack() }
     }
+
+    /** The same screens in Hebrew, right to left, picked in Settings; then back to English there. */
+    @Test fun hebrew() {
+        val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        fun shot(n: String) { Thread.sleep(1500); ui.takeScreenshot(File(shots, n)) }
+        fun see(t: String): UiObject2 { val o = ui.wait(Until.findObject(By.textContains(t)), 10_000); assertNotNull(t, o); return o }
+        local.storesPicked = true; local.feedCheckedAt = System.currentTimeMillis(); local.language = "he"
+        feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')), offer("g", "GOG", "https://www.gog.com/en/game/g"))
+        ctx.startActivity(MainActivity.intent(ctx, "g"))
+        try {
+            see("לאיסוף ב-"); shot("he-1-game.png")
+            ui.pressBack(); val first = see("חינם עכשיו"); shot("he-2-list.png")
+            assertTrue("right to left: the first tab is on the right", first.visibleCenter.x > ui.displayWidth / 2)
+            see("הגדרות").click(); see("טייס אוטומטי"); shot("he-3-settings.png")
+            ui.swipe(ui.displayWidth / 2, ui.displayHeight * 7 / 10, ui.displayWidth / 2, ui.displayHeight * 3 / 10, 20)
+            see("English"); shot("he-4-language.png"); see("English").click()
+            assertNotNull("English again", ui.wait(Until.findObject(By.text("Free now")), 10_000))
+            assertEquals("en", local.language)
+            local.language = "he"; ctx.startActivity(SignInActivity.intent(ctx, "Epic Games")); see("התחברות ל-"); shot("he-5-sign-in.png")
+        } finally { local.language = "system"; repeat(3) { ui.pressBack() } }
+    }
 }

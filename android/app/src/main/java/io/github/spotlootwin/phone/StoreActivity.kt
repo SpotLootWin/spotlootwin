@@ -43,8 +43,10 @@ import io.github.spotlootwin.core.Claim
 import io.github.spotlootwin.core.Offer
 import io.github.spotlootwin.core.PageSays
 import io.github.spotlootwin.core.RunStop
+import io.github.spotlootwin.core.iso
 import io.github.spotlootwin.core.planRun
 import io.github.spotlootwin.core.readPage
+import io.github.spotlootwin.core.tr
 import org.json.JSONObject
 
 /**
@@ -87,15 +89,15 @@ class StoreActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text((if (stops.size > 1) "${i + 1} of ${stops.size} · " else "") + g.title, color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${g.store} · press the store's own button", color = Slw.dim, fontSize = 12.sp)
+                            Text((if (stops.size > 1) tr("{0} of {1}", i + 1, stops.size) + " · " else "") + iso(g.title), color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(g.store + " · " + tr("press the store's own button"), color = Slw.dim, fontSize = 12.sp)
                         }
-                        TextButton(onClick = { openOutside(web?.url ?: g.url) }) { Text("Browser", color = Slw.spot) }
-                        if (stops.size > 1) TextButton(onClick = { next() }) { Text("Skip", color = Slw.dim) }
-                        Button(onClick = { gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("I got it", fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { openOutside(web?.url ?: g.url) }) { Text(tr("Browser"), color = Slw.spot) }
+                        if (stops.size > 1) TextButton(onClick = { next() }) { Text(tr("Skip"), color = Slw.dim) }
+                        Button(onClick = { gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text(tr("I got it"), fontWeight = FontWeight.Bold) }
                     }
                     if (says.value == PageSays.CAPTCHA) Text(
-                        "${g.store.substringBefore(' ')} wants to check you are a person. Answer its check, then press " + (if (g.store == "Epic Games") "Place order." else "the store's button."),
+                        if (g.store == "Epic Games") tr("Epic wants to check you are a person. Answer its check, then press Place order.") else tr("{0} wants to check you are a person. Answer its check, then press the store's button.", g.store),
                         color = Slw.on, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth().background(Slw.spot).padding(horizontal = 12.dp, vertical = 8.dp),
                     )
@@ -103,10 +105,10 @@ class StoreActivity : ComponentActivity() {
                 }
                 if (asking.value) AlertDialog(
                     onDismissRequest = { asking.value = false },
-                    title = { Text("Did you get ${if (g.games.size == 1) g.games[0].title else "them"}?") },
-                    text = { Text("Say so and it moves to Looted. The store's own page decides; SpotLootWin never presses its buttons.") },
-                    confirmButton = { Button(onClick = { asking.value = false; gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text("Got it") } },
-                    dismissButton = { TextButton(onClick = { asking.value = false; next() }) { Text("Not yet") } },
+                    title = { Text(if (g.games.size == 1) tr("Did you get {0}?", g.games[0].title) else tr("Did you get them?")) },
+                    text = { Text(tr("Say so and it moves to Looted. The store's own page decides; SpotLootWin never presses its buttons.")) },
+                    confirmButton = { Button(onClick = { asking.value = false; gotIt(g) }, colors = ButtonDefaults.buttonColors(containerColor = Slw.loot, contentColor = Slw.on)) { Text(tr("Got it")) } },
+                    dismissButton = { TextButton(onClick = { asking.value = false; next() }) { Text(tr("Not yet")) } },
                 )
             }
         }
@@ -141,7 +143,7 @@ class StoreActivity : ComponentActivity() {
                 val now = readPage(stop.store, j.optString("t"), j.optBoolean("c"))
                 if (now == PageSays.TOOK_IT && says.value != PageSays.TOOK_IT && stops.getOrNull(pos.intValue) === stop) {
                     says.value = PageSays.TOOK_IT
-                    Toast.makeText(this@StoreActivity, "${stop.store} took it. Looted", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@StoreActivity, tr("{0} took it. Looted", stop.store), Toast.LENGTH_SHORT).show()
                     tick.postDelayed({ if (stops.getOrNull(pos.intValue) === stop) gotIt(stop) }, 1500)
                 } else if (now != PageSays.TOOK_IT) says.value = now
             }
@@ -189,9 +191,9 @@ class StoreActivity : ComponentActivity() {
         says.value = PageSays.NOTHING
         if (pos.intValue >= stops.lastIndex) {
             Toast.makeText(this, when {
-                looted == 1 && stops.size == 1 -> "Looted. It's in your store account"
-                looted > 0 -> "Run done: $looted looted"
-                else -> "Nothing looted this time"
+                looted == 1 && stops.size == 1 -> tr("Looted. It's in your store account")
+                looted > 0 -> tr("Run done: {0} looted", looted)
+                else -> tr("Nothing looted this time")
             }, Toast.LENGTH_SHORT).show()
             finish(); return
         }
@@ -201,7 +203,7 @@ class StoreActivity : ComponentActivity() {
 
     private fun openOutside(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, tr("No app can open this link"), Toast.LENGTH_SHORT).show() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putInt("pos", pos.intValue) }

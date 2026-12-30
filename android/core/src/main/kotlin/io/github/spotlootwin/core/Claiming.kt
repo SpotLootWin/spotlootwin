@@ -18,7 +18,7 @@ fun claimUrl(o: Offer): String = epicCheckoutUrl(listOf(o)) ?: o.url
 
 /** One stop of a loot run: a page and the games it claims (several for Epic's shared checkout). */
 data class RunStop(val url: String, val games: List<Offer>) {
-    val title: String get() = if (games.size == 1) games[0].title else "${games.size} ${games[0].store} games in one checkout"
+    val title: String get() = if (games.size == 1) games[0].title else tr("{0} {1} games in one checkout", games.size, games[0].store)
     val store: String get() = games[0].store
 }
 

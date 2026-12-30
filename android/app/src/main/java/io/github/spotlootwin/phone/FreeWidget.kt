@@ -7,9 +7,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.view.View
 import android.widget.RemoteViews
+import io.github.spotlootwin.core.Lang
+import io.github.spotlootwin.core.iso
 import io.github.spotlootwin.core.leftText
 import io.github.spotlootwin.core.lootQueue
 import io.github.spotlootwin.core.phoneOffers
+import io.github.spotlootwin.core.tr
 import java.time.Instant
 
 /** Home screen widget: the free games not looted yet, ending first on top. Redrawn after every check and every loot. */
@@ -29,13 +32,14 @@ class FreeWidget : AppWidgetProvider() {
             val local = Local(context); val now = Instant.now()
             val list = local.feed()?.let { lootQueue(phoneOffers(it, now, local.prefs()), local.account().claimedIds()) }
             val v = RemoteViews(context.packageName, R.layout.widget)
-            v.setTextViewText(R.id.head, when { list == null -> "Open SpotLootWin once"; list.isEmpty() -> "All looted"; list.size == 1 -> "1 free game"; else -> "${list.size} free games" })
+            v.setInt(R.id.root, "setLayoutDirection", if (Lang.he) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
+            v.setTextViewText(R.id.head, when { list == null -> tr("Open SpotLootWin once"); list.isEmpty() -> tr("All looted"); list.size == 1 -> tr("1 free game"); else -> tr("{0} free games", list.size) })
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(context, 0, MainActivity.intent(context, null), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             for ((i, row) in ROWS.withIndex()) {
                 val o = list?.getOrNull(i)
                 v.setViewVisibility(row.first, if (o == null) View.GONE else View.VISIBLE)
                 if (o == null) continue
-                v.setTextViewText(row.second, o.title); v.setTextViewText(row.third, "${o.store} · ${leftText(o, now)}")
+                v.setTextViewText(row.second, iso(o.title)); v.setTextViewText(row.third, "${o.store} · ${leftText(o, now)}")
                 v.setOnClickPendingIntent(row.first, PendingIntent.getActivity(context, 100 + i, MainActivity.intent(context, o.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             }
             return v

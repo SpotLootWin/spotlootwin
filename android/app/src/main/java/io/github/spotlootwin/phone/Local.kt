@@ -5,6 +5,7 @@ import io.github.spotlootwin.core.AccountFile
 import io.github.spotlootwin.core.AutoState
 import io.github.spotlootwin.core.Browse
 import io.github.spotlootwin.core.Feed
+import io.github.spotlootwin.core.Lang
 import io.github.spotlootwin.core.PhonePrefs
 import io.github.spotlootwin.core.SortBy
 import io.github.spotlootwin.core.parseFeed
@@ -13,6 +14,7 @@ import io.github.spotlootwin.core.readAuto
 import io.github.spotlootwin.core.writeAuto
 import io.github.spotlootwin.core.writeAccount
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -20,6 +22,7 @@ import java.util.UUID
  * alone, and the Google Drive copy is only merged in when a sync runs.
  */
 class Local(context: Context) {
+    init { Lang.he = when (context.getSharedPreferences("slw", Context.MODE_PRIVATE).getString("lang", "system")) { "he" -> true; "en" -> false; else -> Locale.getDefault().language in setOf("he", "iw") } }
     private val ctx = context.applicationContext
     private val sp = ctx.getSharedPreferences("slw", Context.MODE_PRIVATE)
     private val accountFile = File(ctx.filesDir, "account.json")
@@ -99,6 +102,10 @@ class Local(context: Context) {
         get() = sp.getBoolean("storesPicked", false)
         set(v) = sp.edit().putBoolean("storesPicked", v).apply()
 
+    /** "system", "he" or "en". */
+    var language: String
+        get() = sp.getString("lang", "system")!!
+        set(v) { sp.edit().putString("lang", v).apply(); Local(ctx) }
     /** "system", "dark" or "light". */
     var theme: String
         get() = sp.getString("theme", "system")!!
