@@ -3,9 +3,12 @@ package io.github.spotlootwin.phone
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.autofill.AutofillManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -16,11 +19,14 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +66,14 @@ class SignInActivity : ComponentActivity() {
                         "Use the email and password of your $store account. \"Continue with Google\" does not work here, because Google blocks it inside apps. SpotLootWin does not save your password.",
                         color = Slw.dim, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 4.dp, 16.dp, 10.dp),
                     )
+                    if (noPasswordApp.value) Text(
+                        "Your saved passwords can't show up here yet: no password app is switched on in this phone's settings. Choose Google for the ones saved in Chrome, or Edge.",
+                        color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
+                    )
+                    Row(Modifier.padding(horizontal = 6.dp)) {
+                        TextButton(onClick = { choosePasswordApp() }) { Text("Choose password app", color = Slw.spot) }
+                        TextButton(onClick = { openGooglePasswords() }) { Text("Copy it from Google", color = Slw.spot) }
+                    }
                     AndroidView(modifier = Modifier.fillMaxSize(), factory = { page(it, signInUrl(store)) })
                 }
             }
@@ -85,6 +99,20 @@ class SignInActivity : ComponentActivity() {
         }
     }
 
+    /** Which password app fills forms is the phone's own setting: SpotLootWin can only see that there is none, and open it. */
+    private val noPasswordApp = mutableStateOf(false)
+    override fun onResume() { super.onResume(); noPasswordApp.value = getSystemService(AutofillManager::class.java)?.isEnabled != true }
+
+    private fun choosePasswordApp() {
+        // The first is Android 14 and later, the second older phones.
+        val tries = listOf(Intent("android.settings.CREDENTIAL_PROVIDER"), Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:com.google.android.gms")), Intent(Settings.ACTION_SETTINGS))
+        if (tries.none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(this, "Open the phone's settings and search for \"autofill\"", Toast.LENGTH_LONG).show()
+    }
+    private fun openGooglePasswords() {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://passwords.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, "No browser can open your Google passwords", Toast.LENGTH_SHORT).show() }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun page(ctx: Context, url: String) = WebView(ctx).apply {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -95,6 +123,7 @@ class SignInActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.scheme != "https"
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = OffscreenPage.standIn?.invoke(request)
         }
         loadUrl(url)
         web = this

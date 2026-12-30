@@ -65,7 +65,7 @@ class AutopilotOnPhoneTest {
         if (at.startsWith("store.epicgames.com/did/")) { hits += "order " + u.lastPathSegment; return page("ok") }
         if (at.startsWith("store.epicgames.com/seen/")) { seen = u.toString(); return page("ok") }
         return when {
-            at == "www.epicgames.com/id/login" -> if (signedIn) page("<script>location.href='https://accounts.epicgames.com/account/transactions'</script>") else page("<h1>Sign in</h1>")
+            at == "www.epicgames.com/id/login" -> if (signedIn) page("<script>location.href='https://accounts.epicgames.com/account/transactions'</script>") else page("""<h1>Sign in</h1><form><p><input type="email" name="email" autocomplete="username" style="width:300px;height:44px"></p><p><input type="password" name="password" autocomplete="current-password" style="width:300px;height:44px" oninput="n.textContent='page has '+this.value.length+' letters'"></p></form><p id="n"></p>""")
             at == "accounts.epicgames.com/account/transactions" -> page("<h1>Transactions</h1>")
             at.endsWith("ajaxGetOrderHistory") -> page("""{"orders":[{"items":[${hits.filter { it.startsWith("order ") }.flatMap { it.removePrefix("order ").split("_") }.joinToString { """{"description":"g","namespace":"$ns","offerId":"$it"}""" }}]}]}""", "application/json")
             at == "store.epicgames.com/purchase" -> {
@@ -129,6 +129,27 @@ class AutopilotOnPhoneTest {
         assertTrue(told().toString(), "Sign in to Epic Games" in told())
         signedIn = true; local.updateAuto { it.signedIn("Epic Games", System.currentTimeMillis()) }
         run(); assertEquals("taken right after the sign-in", mapOf("a" to "looted"), last())
+    }
+
+    /** The phone's own password manager offers its saved sign-in in the store's form, and SpotLootWin only shows the page. */
+    @Test fun thePasswordManagerFillsTheSignInForm() {
+        val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        ui.executeShellCommand("settings put secure autofill_service ${InstrumentationRegistry.getInstrumentation().context.packageName}/${SavedSignIns::class.java.name}")
+        ui.executeShellCommand("am start -W -n ${ctx.packageName}/${MainActivity::class.java.name}")
+        signedIn = false
+        try {
+            ctx.startActivity(SignInActivity.intent(ctx, "Epic Games"))
+            val field = ui.wait(Until.findObject(By.clazz("android.widget.EditText")), 30_000)
+            assertNotNull(field); Thread.sleep(1500); field.click()
+            val offer = ui.wait(Until.findObject(By.text("Saved sign-in")), 10_000)
+            Thread.sleep(500); ui.takeScreenshot(File(shots, "5-autofill.png"))
+            assertNotNull("the password manager's offer", offer)
+            offer.click()
+            assertNotNull(ui.wait(Until.findObject(By.text("player@example.com")), 5000))
+            ui.takeScreenshot(File(shots, "6-filled.png"))
+            assertNotNull("both fields reach the page", ui.wait(Until.findObject(By.textContains("page has 12 letters")), 5000))
+        } finally { ui.executeShellCommand("settings delete secure autofill_service"); ui.pressBack(); ui.pressBack() }
     }
 
     /** The switches on the screen: a store goes on only after its rule was shown. Pictures are kept for the pull request. */
