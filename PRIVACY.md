@@ -12,7 +12,8 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 - in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
 - in the SpotLootWin app, once you install a game with it: which games it installed and where, and the sign-in keys the two downloaders (Legendary for Epic, gogdl for GOG) got from the store. They are made with a one-time code from the store's own sign-in page, never with your password, and stay in the `games` folder inside the app's own folder;
 - if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC;
-- in the SpotLootWin app for Windows, only if you turn on "Remember store passwords" in its tray menu (it is off until you do): the game-store sign-ins (user name and password) you typed into a SpotLootWin sign-in window and chose to save, so the app can fill them in on that store's own sign-in page after a Windows Hello check (PIN, fingerprint or face). Each password is encrypted by Windows for your Windows account, kept in `sign-ins.json` in the app's folder, never sent anywhere, and only ever filled into its own store's page. Turning the setting off forgets them all.
+
+SpotLootWin never keeps a store password. (Versions up to 0.1.21 for Windows could, if you turned that on; newer versions delete anything they saved.)
 
 You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
 
