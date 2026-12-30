@@ -9,4 +9,6 @@ adb logcat -c
 adb shell am instrument -w -r io.github.spotlootwin.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
 adb pull /sdcard/Android/data/io.github.spotlootwin/files/shots shots || true
 adb logcat -d -s System.out:I AndroidRuntime:E chromium:W SavedSignIns:I | tail -120
+adb logcat -d -b crash | tail -80
+adb logcat -d -s ActivityManager:I ActivityTaskManager:I | grep -i "spotlootwin\|webview" | tail -40
 grep -q "^OK (" result.txt
