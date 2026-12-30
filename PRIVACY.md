@@ -30,7 +30,7 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 
 ## What SpotLootWin never does
 
-- It never sends a password anywhere, and never reads the passwords of your browser. Sign-in happens on the store's own page; the Windows app only fills in the sign-ins you chose to keep in it (see above), and never on any other site.
+- It never sends a password anywhere, and never reads the passwords of your browser. Sign-in happens on the store's own page; neither the Windows app nor the Android app saves or fills in a store password. The Android app keeps its store sign-ins (the stores' cookies), its autopilot settings and its reports on the phone, in the app's own storage; removing the app removes them.
 - It never collects a game for you. You press the store's own button.
 - It never uploads your clips or posts for you.
 - It shows no ads and sells nothing.
