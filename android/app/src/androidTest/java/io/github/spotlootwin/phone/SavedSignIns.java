@@ -36,10 +36,10 @@ public class SavedSignIns extends AutofillService {
         if (n.getWebDomain() != null) site = n.getWebDomain();
         ViewStructure.HtmlInfo h = n.getHtmlInfo();
         Log.i("SavedSignIns", depth + " " + n.getClassName() + " site=" + site + " tag=" + (h == null ? "" : h.getTag()));
-        if (h != null && "input".equals(h.getTag()) && n.getAutofillId() != null && site.endsWith("epicgames.com")) {
+        if (h != null && "input".equals(h.getTag()) && n.getAutofillId() != null && site.length() > 0) {
             String type = "";
             if (h.getAttributes() != null) for (Pair<String, String> a : h.getAttributes()) if ("type".equals(a.first)) type = a.second;
-            if (type.equals("email") || type.equals("password")) { found.setValue(n.getAutofillId(), AutofillValue.forText(type.equals("email") ? "player@example.com" : "made-up-word")); fields++; }
+            if (type.equals("email") || type.equals("text") || type.equals("password")) { found.setValue(n.getAutofillId(), AutofillValue.forText(!type.equals("password") ? "player@example.com" : "made-up-word")); fields++; }
         }
         for (int i = 0; i < n.getChildCount(); i++) look(n.getChildAt(i), site, depth + 1);
     }

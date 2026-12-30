@@ -3,24 +3,35 @@ package io.github.spotlootwin.phone
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.autofill.AutofillManager
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
 import io.github.spotlootwin.core.AUTO_STORES
 import io.github.spotlootwin.core.StorePage
@@ -47,7 +58,26 @@ class SignInActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web?.canGoBack() == true) web?.goBack() else finish() }
         })
-        setContentView(screen(store))
+        setContent {
+            SlwTheme {
+                Column(Modifier.fillMaxSize().background(Slw.bg).systemBarsPadding().imePadding()) {
+                    Text("Sign in to $store", color = Slw.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                    Text(
+                        "Use the email and password of your $store account. \"Continue with Google\" does not work here, because Google blocks it inside apps. SpotLootWin does not save your password.",
+                        color = Slw.dim, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 4.dp, 16.dp, 10.dp),
+                    )
+                    if (noPasswordApp.value) Text(
+                        "Your saved passwords can't show up here yet: no password app is switched on in this phone's settings. Choose Google for the ones saved in Chrome, or Edge.",
+                        color = Slw.loot, fontSize = 13.sp, modifier = Modifier.padding(16.dp, 0.dp, 16.dp, 4.dp),
+                    )
+                    Row(Modifier.padding(horizontal = 6.dp)) {
+                        TextButton(onClick = { choosePasswordApp() }) { Text("Choose password app", color = Slw.spot) }
+                        TextButton(onClick = { openGooglePasswords() }) { Text("Copy it from Google", color = Slw.spot) }
+                    }
+                    AndroidView(modifier = Modifier.fillMaxSize(), factory = { page(it, signInUrl(store)) })
+                }
+            }
+        }
         lifecycleScope.launch {
             val stores = Stores(object : StorePage {
                 override suspend fun open(url: String) {}
@@ -69,39 +99,18 @@ class SignInActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Plain Android views, not Compose: Compose describes its own fields to the phone's password manager and leaves out
-     * a web page inside it, so no saved sign-in was ever offered here (30 Dec 2026).
-     */
-    private fun screen(store: String): View {
-        val d = resources.displayMetrics.density
-        fun px(dp: Int) = (dp * d).toInt()
-        fun text(t: String, size: Float, color: androidx.compose.ui.graphics.Color, bold: Boolean = false) = TextView(this).apply {
-            text = t; textSize = size; setTextColor(color.toArgb()); if (bold) setTypeface(typeface, Typeface.BOLD)
-        }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Slw.bg.toArgb()) }
-        // Room for the status bar, the navigation bar and the keyboard.
-        ViewCompat.setOnApplyWindowInsetsListener(col) { v, i ->
-            val r = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            v.setPadding(r.left, r.top, r.right, r.bottom); WindowInsetsCompat.CONSUMED
-        }
-        col.addView(text("Sign in to $store", 18f, Slw.text, bold = true).apply { setPadding(px(16), px(12), px(16), px(2)) })
-        col.addView(text("Use the email and password of your $store account. \"Continue with Google\" does not work here, because Google blocks it inside apps. SpotLootWin does not save your password.", 13f, Slw.dim).apply { setPadding(px(16), 0, px(16), px(4)) })
-        // Which password manager fills forms is the phone's own setting. SpotLootWin can only open it.
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(8), 0, px(8), px(4)) }
-        fun link(t: String, go: () -> Unit) = row.addView(text(t, 14f, Slw.spot, bold = true).apply { setPadding(px(8), px(10), px(12), px(10)); setOnClickListener { go() } })
-        link("Choose password app") {
-            // The first is Android 14 and later, the second older phones.
-            val tries = listOf(Intent("android.settings.CREDENTIAL_PROVIDER"), Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:com.google.android.gms")), Intent(Settings.ACTION_SETTINGS))
-            if (tries.none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(this, "Open the phone's settings and search for \"autofill\"", Toast.LENGTH_LONG).show()
-        }
-        link("Copy it from Google") {
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://passwords.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { Toast.makeText(this, "No browser can open your Google passwords", Toast.LENGTH_SHORT).show() }
-        }
-        col.addView(row)
-        col.addView(page(this, signInUrl(store)), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        return col
+    /** Which password app fills forms is the phone's own setting: SpotLootWin can only see that there is none, and open it. */
+    private val noPasswordApp = mutableStateOf(false)
+    override fun onResume() { super.onResume(); noPasswordApp.value = getSystemService(AutofillManager::class.java)?.isEnabled != true }
+
+    private fun choosePasswordApp() {
+        // The first is Android 14 and later, the second older phones.
+        val tries = listOf(Intent("android.settings.CREDENTIAL_PROVIDER"), Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:com.google.android.gms")), Intent(Settings.ACTION_SETTINGS))
+        if (tries.none { runCatching { startActivity(it) }.isSuccess }) Toast.makeText(this, "Open the phone's settings and search for \"autofill\"", Toast.LENGTH_LONG).show()
+    }
+    private fun openGooglePasswords() {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://passwords.google.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { Toast.makeText(this, "No browser can open your Google passwords", Toast.LENGTH_SHORT).show() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

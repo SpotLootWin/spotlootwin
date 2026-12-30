@@ -152,6 +152,24 @@ class AutopilotOnPhoneTest {
         } finally { ui.executeShellCommand("settings delete secure autofill_service"); ui.pressBack(); ui.pressBack() }
     }
 
+    /** TEMPORARY: what the stores' real sign-in pages show to a password manager. Nothing is typed or sent. */
+    @Test fun realPages() {
+        val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        ui.executeShellCommand("settings put secure autofill_service ${InstrumentationRegistry.getInstrumentation().context.packageName}/${SavedSignIns::class.java.name}")
+        OffscreenPage.standIn = null
+        for (s in listOf("Epic Games", "GOG", "itch.io")) {
+            ui.executeShellCommand("am start -W -n ${ctx.packageName}/${MainActivity::class.java.name}")
+            ctx.startActivity(SignInActivity.intent(ctx, s)); Thread.sleep(12_000)
+            val f = ui.findObjects(By.clazz("android.widget.EditText"))
+            println("REAL $s: ${f.size} fields"); f.firstOrNull()?.click(); Thread.sleep(3000)
+            println("REAL $s: offered ${ui.findObject(By.text("Saved sign-in")) != null}")
+            ui.takeScreenshot(File(shots, "real-${s.take(3)}.png"))
+            repeat(4) { ui.pressBack(); Thread.sleep(400) }
+        }
+        ui.executeShellCommand("settings delete secure autofill_service")
+    }
+
     /** The switches on the screen: a store goes on only after its rule was shown. Pictures are kept for the pull request. */
     @Test fun switchesAndSignInScreen() {
         val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
