@@ -81,7 +81,8 @@ rule and pressed "Turn on". Steam is never there. It follows the PC's autopilot:
   a game counts as looted only when the store lists it.
 - The store pages run in the app's own browser part, on a display that exists only in memory (`OffscreenPage.kt`),
   with the sign-ins the user made in SpotLootWin on the phone (`SignInActivity.kt`). No password is saved by the app;
-  Android's own password manager can fill the store's form.
+  the phone's own password manager (Google, Edge or another, chosen in Android's settings) fills the store's form.
+  That screen is plain Android views: inside Compose the web page was not offered to the password manager.
 - An order is placed only when the checkout's total reads 0. A captcha, a PIN or an unknown page stops the run and
   becomes a "Finish ..." notification that opens the page.
 - The page scripts are the PC's. `scripts/phone-steps.mjs` writes them from `desktop/claimers.js` to

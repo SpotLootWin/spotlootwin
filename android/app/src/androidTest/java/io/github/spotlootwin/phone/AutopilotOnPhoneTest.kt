@@ -147,6 +147,7 @@ class AutopilotOnPhoneTest {
             assertNotNull("the password manager's offer", offer)
             offer.click()
             assertNotNull(ui.wait(Until.findObject(By.text("player@example.com")), 5000))
+            ui.takeScreenshot(File(shots, "6-filled.png"))
             assertNotNull("both fields reach the page", ui.wait(Until.findObject(By.textContains("page has 12 letters")), 5000))
         } finally { ui.executeShellCommand("settings delete secure autofill_service"); ui.pressBack(); ui.pressBack() }
     }
