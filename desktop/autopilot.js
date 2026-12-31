@@ -146,9 +146,10 @@ function createAutopilot(o) {
         let res = await step({ url: x.u, title: x.t }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         // The game's page says signed out (Epic's checkout asks Epic's sign-in by itself, so it has a say too), or its
         // button did not open the checkout (31 Dec 2026, Another Crab's Treasure): open the checkout by its own address.
-        const saw = res.saw;
+        let saw = res.saw;
         if ((res.r === "signed-out" || res.unopened) && batch && x.epic) {
           const at = await batch({ items: [x] }).catch(() => null);
+          if (at && at.saw) saw = { ...(saw || {}), direct: at.saw };
           if (at && (at.ordered || at.r !== "needs-you" || /captcha|PIN/i.test(at.note || ""))) res = at;
         }
         // Still a page nobody knows: the user's own AI, if connected, may find the button (ai-help.js).

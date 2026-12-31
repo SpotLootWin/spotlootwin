@@ -222,6 +222,11 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
   assert.equal(r.unopened, true); assert.deepEqual(p.clicks, ["get", "get"]); assert.equal(r.saw.presses, 2); assert.equal(r.saw.btn, "get");
   const c = epicPage({ main: () => ({ ...base, captcha: c.clicks.length > 0 }) }), rc = await claimers.epic({ open: c.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
   assert.match(rc.note, /captcha/, "a captcha on the game page is said as such"); assert.ok(!rc.unopened, "and the checkout is not knocked on after it"); assert.deepEqual(c.clicks, ["get"]);
+  // Epic's checkout since late 2026: its frame is /checkout, and when the order is done it closes and the page says In Library
+  { let done = false; const n = epicPage({ main: () => ({ ...base, btn: done ? "in library" : "get" }), frames: i => i > 2 && !done ? [{ url: "https://store.epicgames.com/checkout?purchaseToken=x#/free-checkout", get state() { done = true; return { clicked: "order", order: true, says: ["Add to library"] }; } }] : [] });
+    assert.equal((await claimers.epic({ open: n.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed"); assert.deepEqual(n.clicks, ["get"]);
+    let looks = 0; const EP32 = { ns: "a".repeat(32), id: "b".repeat(32) }, view = { main: async () => looks++ ? { order: false } : { order: true, clicked: "order" }, frames: () => [], close() {} };
+    const b = await claimers.epicBatch({ open: async () => view, items: [{ epic: EP32 }], tick: 1 }); assert.equal(b.r, "pressed"); assert.equal(b.ordered, true); }
   // a notice after Get is passed, and a checkout that takes over the whole page is worked there
   let n = 0; const z = epicPage({ main: () => z.clicks.length === 1 ? { ...base, cont: true } : z.clicks.length > 1 ? { ...base, btn: null, purchase: true, thanks: ++n > 2 } : base });
   assert.equal((await claimers.epic({ open: z.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed"); assert.deepEqual(z.clicks.slice(0, 2), ["get", "continue"]);

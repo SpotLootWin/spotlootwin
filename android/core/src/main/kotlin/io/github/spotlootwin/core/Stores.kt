@@ -66,6 +66,8 @@ private const val ITCH_LIST = "https://itch.io/my-purchases"
 /** Epic's checkout address for one game, out of the checkout frame its own page opened. */
 fun checkoutFrom(frame: String): String? {
     if (!frame.startsWith("https://store.epicgames.com/")) return null
+    // Epic's checkout since late 2026 names the order by a token instead of the offers: it is opened as it is.
+    if (frame.startsWith("https://store.epicgames.com/checkout?")) return frame
     val m = Regex("offers=(1-[0-9a-f]{32}-[0-9a-f]{32})(?![0-9a-f])", RegexOption.IGNORE_CASE).findAll(frame).map { it.groupValues[1] }.distinct().toList()
     return if (m.size == 1) "https://store.epicgames.com/purchase?offers=${m[0]}&showNavigation=true" else null
 }
@@ -191,10 +193,12 @@ class Stores(private val page: StorePage, private val tick: Long = 750) {
     private suspend fun epicCheckout(url: String): Step {
         page.open(url)
         val js = StoreSteps.js("epicCheckout")
-        var ordered = false; var seen = false; var paid = 0; var login = 0
+        var ordered = false; var seen = false; var paid = 0; var login = 0; var gone = 0
         repeat(LOOKS) {
             delay(tick)
             val c = page.js(js).obj() ?: return@repeat
+            // Epic closes the checkout without a word when the order is done; the library read that follows confirms it.
+            if (ordered && !c.b("order") && !c.b("captcha") && !c.b("pin") && !c.b("error")) { if (++gone >= 6) return Step("pressed", ordered = true) } else gone = 0
             if (c.s("clicked") == "order") ordered = true
             if (c.b("order")) seen = true
             when {
@@ -223,7 +227,7 @@ class Stores(private val page: StorePage, private val tick: Long = 750) {
             if (s.b("age")) return Step("needs-you", "Epic asks for your date of birth")
             if (pressed) {
                 if (s.b("captcha")) return Step("needs-you", "Epic shows a captcha")
-                val frame = (page.js("([location.href].concat([...document.querySelectorAll('iframe')].map(f=>f.src)).find(u=>/\\/purchase\\?/.test(u))||'')") as? JsonPrimitive)?.contentOrNull ?: ""
+                val frame = (page.js("([location.href].concat([...document.querySelectorAll('iframe')].map(f=>f.src)).find(u=>/\\/(purchase|checkout)\\?/.test(u))||'')") as? JsonPrimitive)?.contentOrNull ?: ""
                 checkoutFrom(frame)?.let { return epicCheckout(it) }
                 if (s.b("yes")) page.js(StoreSteps.js("epicYes")) else if (s.b("eula")) page.js(StoreSteps.js("epicEula"))
                 return@repeat
