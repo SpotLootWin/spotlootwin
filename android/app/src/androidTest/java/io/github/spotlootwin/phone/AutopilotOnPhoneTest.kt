@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -15,7 +16,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.work.WorkManager
 import io.github.spotlootwin.core.AccountFile
 import io.github.spotlootwin.core.AutoState
@@ -137,6 +139,23 @@ class AutopilotOnPhoneTest {
         run(); assertEquals("taken right after the sign-in", mapOf("a" to "looted"), last())
     }
 
+    /** Looks at the screen as it is now: the test system otherwise goes on reading a remembered copy after the app has redrawn. */
+    private fun look(ui: UiDevice, what: BySelector, ms: Long): UiObject2? {
+        val end = System.currentTimeMillis() + ms
+        while (true) {
+            if (Build.VERSION.SDK_INT >= 34) InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+            try { ui.findObject(what)?.let { it.visibleBounds; return it } } catch (e: StaleObjectException) { }   // redrawn while it was read: look again
+            if (System.currentTimeMillis() > end) return null
+            Thread.sleep(200)
+        }
+    }
+
+    /** Presses it; when the screen was redrawn between finding and pressing, finds it again. */
+    private fun tap(ui: UiDevice, what: BySelector) {
+        repeat(3) { try { val o = look(ui, what, 5000); assertNotNull("$what", o); o!!.click(); return } catch (e: StaleObjectException) { } }
+        throw AssertionError("redrawn all the time: $what")
+    }
+
     /** The phone's own password manager offers its saved sign-in in the store's form, and SpotLootWin only shows the page. */
     @Test fun thePasswordManagerFillsTheSignInForm() {
         val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -146,16 +165,16 @@ class AutopilotOnPhoneTest {
         signedIn = false
         try {
             ctx.startActivity(SignInActivity.intent(ctx, "Epic Games"))
-            val field = ui.wait(Until.findObject(By.clazz("android.widget.EditText")), 30_000)
+            val field = look(ui, By.clazz("android.widget.EditText"), 30_000)
             assertNotNull(field); assertNotNull("the screen names the password app", ui.findObject(By.textContains("Test Password App")))
-            Thread.sleep(1500); field.click()
-            val offer = ui.wait(Until.findObject(By.text("Saved sign-in")), 10_000)
+            Thread.sleep(1500); tap(ui, By.clazz("android.widget.EditText"))
+            val offer = look(ui, By.text("Saved sign-in"), 10_000)
             Thread.sleep(500); ui.takeScreenshot(File(shots, "5-autofill.png"))
             assertNotNull("the password manager's offer", offer)
-            offer.click()
-            assertNotNull(ui.wait(Until.findObject(By.text("player@example.com")), 5000))
+            tap(ui, By.text("Saved sign-in"))
+            assertNotNull(look(ui, By.text("player@example.com"), 5000))
             ui.takeScreenshot(File(shots, "6-filled.png"))
-            assertNotNull("both fields reach the page", ui.wait(Until.findObject(By.textContains("page has 12 letters")), 5000))
+            assertNotNull("both fields reach the page", look(ui, By.textContains("page has 12 letters"), 5000))
         } finally { ui.executeShellCommand("settings delete secure autofill_service"); ui.pressBack(); ui.pressBack() }
     }
 
@@ -165,19 +184,19 @@ class AutopilotOnPhoneTest {
         val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         local.updateAuto { AutoState() }; local.storesPicked = true
         println("start: " + ui.executeShellCommand("am start -W -n ${ctx.packageName}/${MainActivity::class.java.name}"))
-        val up = ui.wait(Until.findObject(By.text("Free now")), 30_000); Thread.sleep(3000)
+        val up = look(ui, By.text("Free now"), 30_000); Thread.sleep(3000)
         ui.takeScreenshot(File(shots, "1-free-now.png"))
         assertNotNull(up)
-        ui.wait(Until.findObject(By.text("Settings")), 5000).click()
-        assertNotNull(ui.wait(Until.findObject(By.text("Autopilot")), 10_000))
+        tap(ui, By.text("Settings"))
+        assertNotNull(look(ui, By.text("Autopilot"), 10_000))
         ui.takeScreenshot(File(shots, "2-off.png"))
         assertEquals("no button that leads nowhere", null, ui.findObject(By.text("Sign in with Google")))
         ui.findObjects(By.checkable(true)).first().click()
-        assertNotNull(ui.wait(Until.findObject(By.text("Loot on Epic Games by itself?")), 5000))
+        assertNotNull(look(ui, By.text("Loot on Epic Games by itself?"), 5000))
         assertFalse("not on before the rule was read", "Epic Games" in local.auto().on)
         Thread.sleep(500); ui.takeScreenshot(File(shots, "3-rule.png"))
-        ui.findObject(By.text("Turn on")).click()
-        assertNotNull(ui.wait(Until.findObject(By.text("Sign in to Epic Games")), 15_000))
+        tap(ui, By.text("Turn on"))
+        assertNotNull(look(ui, By.text("Sign in to Epic Games"), 15_000))
         assertTrue("Epic Games" in local.auto().on)
         Thread.sleep(8000); ui.takeScreenshot(File(shots, "4-sign-in.png"))
         ui.pressBack()
@@ -188,14 +207,14 @@ class AutopilotOnPhoneTest {
         val ins = InstrumentationRegistry.getInstrumentation(); val ui = UiDevice.getInstance(ins)
         val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         fun shot(n: String) { Thread.sleep(1500); ui.takeScreenshot(File(shots, n)) }
-        fun see(t: String) = assertNotNull(t, ui.wait(Until.findObject(By.textContains(t)), 10_000))
+        fun see(t: String) = assertNotNull(t, look(ui, By.textContains(t), 10_000))
         /** Scrolls down to it, as a person would. */
         fun find(t: String): UiObject2 {
             // Down to the end, then back up; well above the keyboard, where a swipe would type.
             val x = ui.displayWidth / 2; val low = ui.displayHeight * 5 / 10; val high = ui.displayHeight * 2 / 10
-            repeat(12) { i -> ui.wait(Until.findObject(By.textContains(t)), 2000)?.let { return it }; if (i < 6) ui.swipe(x, low, x, high, 20) else ui.swipe(x, high, x, low, 20) }
+            repeat(12) { i -> look(ui, By.textContains(t), 2000)?.let { return it }; if (i < 6) ui.swipe(x, low, x, high, 20) else ui.swipe(x, high, x, low, 20) }
             shot("not-found.png")
-            throw AssertionError("not on the screen: $t; search says: ${ui.findObject(By.clazz("android.widget.EditText"))?.text}")
+            throw AssertionError("not on the screen: $t; search says: ${runCatching { look(ui, By.clazz("android.widget.EditText"), 2000)?.text }.getOrNull()}")
         }
         local.storesPicked = true; local.hidden = emptySet(); local.theme = "light"; Slw.choice = "light"; local.feedCheckedAt = System.currentTimeMillis()
         local.saveFeed("""{"offers":[${offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a'))},${offer("g", "GOG", "https://www.gog.com/en/game/g")}],
@@ -207,9 +226,9 @@ class AutopilotOnPhoneTest {
             find("Search free games"); ui.findObject(By.clazz("android.widget.EditText")).text = "gog"
             if ("mInputShown=true" in ui.executeShellCommand("dumpsys input_method")) ui.pressBack()   // the keyboard closes, the search stays
             Thread.sleep(1500); find("Test game g"); assertEquals("the other game is filtered out", null, ui.findObject(By.text("Test game a"))); shot("8b-search.png")
-            ctx.startActivity(MainActivity.intent(ctx, "g")); see("Loot it on GOG"); find("Not interested").click()
+            ctx.startActivity(MainActivity.intent(ctx, "g")); see("Loot it on GOG"); find("Not interested"); tap(ui, By.textContains("Not interested"))
             find("No free game matches"); assertEquals(setOf("g"), local.hidden)
-            find("Show all").click(); find("Test game a")
+            find("Show all"); tap(ui, By.textContains("Show all")); find("Test game a")
             assertEquals("not looted by autopilot either", listOf("a"), Autopilot.plan(local).map { it.id })
             ins.runOnMainSync {
                 val v = FreeWidget.draw(ctx).apply(ctx, FrameLayout(ctx))
@@ -225,7 +244,7 @@ class AutopilotOnPhoneTest {
         val ui = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
         fun shot(n: String) { Thread.sleep(1500); ui.takeScreenshot(File(shots, n)) }
-        fun see(t: String): UiObject2 { val o = ui.wait(Until.findObject(By.textContains(t)), 10_000); assertNotNull(t, o); return o }
+        fun see(t: String): UiObject2 { val o = look(ui, By.textContains(t), 10_000); assertNotNull(t, o); return o!! }
         local.storesPicked = true; local.feedCheckedAt = System.currentTimeMillis(); local.language = "he"
         feed(offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a')), offer("g", "GOG", "https://www.gog.com/en/game/g"))
         ctx.startActivity(MainActivity.intent(ctx, "g"))
@@ -233,10 +252,10 @@ class AutopilotOnPhoneTest {
             see("לאיסוף ב-"); shot("he-1-game.png")
             ui.pressBack(); val first = see("חינם עכשיו"); shot("he-2-list.png")
             assertTrue("right to left: the first tab is on the right", first.visibleCenter.x > ui.displayWidth / 2)
-            see("הגדרות").click(); see("טייס אוטומטי"); shot("he-3-settings.png")
+            tap(ui, By.textContains("הגדרות")); see("טייס אוטומטי"); shot("he-3-settings.png")
             ui.swipe(ui.displayWidth / 2, ui.displayHeight * 7 / 10, ui.displayWidth / 2, ui.displayHeight * 3 / 10, 20)
-            see("English"); shot("he-4-language.png"); see("English").click()
-            assertNotNull("English again", ui.wait(Until.findObject(By.text("Free now")), 10_000))
+            see("English"); shot("he-4-language.png"); tap(ui, By.textContains("English"))
+            assertNotNull("English again", look(ui, By.text("Free now"), 10_000))
             assertEquals("en", local.language)
             local.language = "he"; ctx.startActivity(SignInActivity.intent(ctx, "Epic Games")); see("התחברות ל-"); shot("he-5-sign-in.png")
         } finally { local.language = "system"; repeat(3) { ui.pressBack() } }
