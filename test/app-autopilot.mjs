@@ -473,4 +473,12 @@ function itchRun(pages, opts = {}) {
   ap.set("GOG", true, true); await ap.run("spotted"); const n = calls.length;
   tick(60000); await ap.run("spotted"); assert.equal(calls.length, n); await ap.run("manual"); assert.ok(calls.length > n); ap.stop();
 }
+// A game left to you is tried once more by a new version, by itself, and then left to you again.
+{
+  const file = tmp(); let clock = T0, calls = 0;
+  const make = version => { const ap = createAutopilot({ file, version, offers: async () => [offer("e1", "Epic Games", "Alpha Quest")], library: async () => ({}), readLibraries: async () => ({}), claimable: (x, n) => claimable(x, n), ownedIn, now: () => clock, rereads: [], steps: { "Epic Games": async () => { calls++; return { r: "needs-you", note: "Epic shows a captcha" }; } } }); ap._data().lastDailyAt = T0 + 9e9; return ap; };
+  let ap = make("1"); ap.set("Epic Games", true, true); await ap.run("spotted"); clock += 36e5; await ap.look(); assert.equal(calls, 1); ap.stop();
+  ap = make("2"); await ap.look(); assert.equal(calls, 2, "once more after the update");
+  for (let i = 0; i < 3; i++) { clock += 36e5; await ap.look(); } assert.equal(calls, 2, "and no more than that"); ap.stop();
+}
 console.log("autopilot: all checks passed");
