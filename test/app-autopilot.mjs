@@ -167,7 +167,7 @@ function epicPage(script) {
   let i = 0, closed = false;
   const clicks = [];
   const page = {
-    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes("/id/login?redirectUrl=") ? "renew" : js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
+    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes("/id/login?") ? "renew" : js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
     frames: () => script.frames ? script.frames(i).map(f => ({ url: f.url, run: async () => f.state })) : [],
     close: () => { closed = true; },
   };
@@ -274,6 +274,40 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
     "https://store.epicgames.com/purchase?offers=1-" + ns + "-" + id(1) + "&offers=1-" + ns + "-" + id(2) + "&showNavigation=true",
     "https://store.epicgames.com/p/three", "https://www.gog.com/en/game/four"], "hand-off pages");
   assert.deepEqual(claimers.handOffUrls([]), []); assert.deepEqual(claimers.handOffUrls(null), []);
+}
+
+// 31 Dec 2026: woken up, Epic looked signed out and the game waited for hours. Now: the checkout is asked too, a sign-in
+// that is there is not asked for again, the game is tried again after 15 minutes, and "Loot now" tries at once.
+{
+  const EP = { ns: "a".repeat(32), id: "b".repeat(32) };
+  const mk = ({ batch, lib }) => { let clock = T0, page = { r: "signed-out" }; const calls = [], notes = [];
+    const ap = createAutopilot({ file: tmp(), offers: async () => [offer("e1", "Epic Games", "Alpha Quest", { epic: EP })], library: async () => lib(clock), readLibraries: async () => lib(clock),
+      claimable: (o, n) => claimable(o, n), ownedIn, now: () => clock, notify: r => notes.push(r),
+      steps: { "Epic Games": async () => { calls.push("page"); return page; }, "Epic Games:batch": async () => { calls.push("checkout"); return batch; } } });
+    ap.set("Epic Games", true, true); ap._data().lastDailyAt = T0 + 9e9;
+    return { ap, calls, notes, tick: ms => { clock += ms; }, page: p => { page = p; } }; };
+  const inNow = c => ({ "Epic Games": { at: c, games: [] } }), out = () => ({ "Epic Games": { at: 5, stale: true, games: [] } });
+
+  { const { ap, calls } = mk({ batch: { r: "pressed", ordered: true }, lib: inNow });
+    const x = (await ap.run("spotted")).items[0]; assert.deepEqual(calls, ["page", "checkout"]); assert.equal(x.r, "pressed", "the checkout had the sign-in"); ap.stop(); }
+
+  { const { ap, calls, notes, tick, page } = mk({ batch: { r: "signed-out" }, lib: inNow });
+    const x = (await ap.run("spotted")).items[0]; assert.equal(x.r, "failed"); assert.match(x.note, /did not pick up your sign-in/); assert.equal(notes.length, 0, "it tries again before it bothers you");
+    calls.length = 0; tick(10 * 60000); await ap.look(); assert.deepEqual(calls, [], "not before 15 minutes");
+    tick(5 * 60000); await ap.look(); assert.equal(calls.length, 2, "tried again");
+    for (let i = 0; i < 6; i++) { tick(16 * 60000); await ap.look(); }
+    assert.equal(calls.length, 6, "three retries, no more"); assert.equal(notes.length, 1, "told once, when the retries are used up");
+    page({ r: "pressed" }); await ap.run("manual"); assert.equal(calls.length, 7, "Loot now tries at once"); ap.stop(); }
+
+  { let signed = false; const { ap, calls, notes, tick } = mk({ batch: { r: "signed-out" }, lib: c => signed ? inNow(c) : out() });
+    assert.equal((await ap.run("spotted")).items[0].r, "signed-out", "really signed out"); assert.equal(notes.length, 1);
+    for (let i = 0; i < 5; i++) { tick(16 * 60000); await ap.look(); }
+    assert.equal(notes.length, 2, "once more at the end, not every time");
+    calls.length = 0; tick(60000); await ap.look(); assert.equal(calls.length, 0);
+    signed = true; tick(60000); await ap.look(); assert.ok(calls.length > 0, "signed in on the store's own page: tried again without being told"); ap.stop(); }
+
+  { const { ap, tick, calls } = mk({ batch: { r: "signed-out" }, lib: inNow });
+    await ap.run("spotted"); ap.pauseFor(36e5); calls.length = 0; tick(20 * 60000); await ap.look(); assert.equal(calls.length, 0, "paused is paused"); ap.stop(); }
 }
 
 // Signed out: the games wait until the store is signed in again, then go straight away, not hours later.

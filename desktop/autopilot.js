@@ -18,9 +18,16 @@ const KEEP_RUNS = 30;
 const SOON = 2 * 36e5;          // the store had not finished changing its games, or its page did not load: the daily catch-up tries again
 const RETRY_AFTER = { pressed: 20 * 36e5, failed: SOON, "needs-you": 20 * 36e5, "signed-out": 6 * 36e5, ended: 7 * 864e5 };   // a game is tried again after this long
 const DONE = new Set(["looted", "already"]);
+/* A try that failed for a reason that may be gone in a moment (31 Dec 2026: half a minute after the laptop woke up, Epic
+   looked signed out; ten minutes later it was signed in, and the game waited for hours). Tried again 15 minutes later,
+   three times, and at once by "Loot now". */
+const RETRY_IN = 15 * 60000, RETRIES = 3;
+const mayPass = t => !!t && (t.r === "signed-out" || t.r === "failed" || !!t.soon);
+/* The store's library was read after this moment: only a signed-in store answers that. */
+const readSince = (library, store, at) => { const l = library && library[store]; return !!l && !l.stale && (l.at || 0) > at; };
 
 /* A free game this PC can loot on its own: the same rule as the claim run (extension/claims.js), applied by the caller. */
-function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {} }) {
+function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {}, again = false }) {
   const out = [];
   for (const o of Array.isArray(offers) ? offers : []) {
     if (!o || !on[o.store] || !CLAIMERS[o.store] || NEVER.includes(o.store)) continue;
@@ -28,7 +35,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt 
     if (ownedIn(library, o)) continue;
     const t = tried[String(o.id)];
     // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
-    const back = t && t.r === "signed-out" && (signedInAt[o.store] || 0) > t.at;
+    const back = t && (again && mayPass(t) || t.r === "signed-out" && ((signedInAt[o.store] || 0) > t.at || readSince(library, o.store, t.at)));
     if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
@@ -57,7 +64,7 @@ function createAutopilot(o) {
   // Older settings kept the day as text: take the moment from the reports, or start counting from now.
   if (!data.lastDailyAt) { const d = data.runs.find(r => r.why === "daily"); data.lastDailyAt = d ? d.at : now(); }
   delete data.lastDaily;
-  let running = null, again = false, timer = null, stopped = false;
+  let running = null, again = false, timer = null, stopped = false, scheduled = false;
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
   const anyOn = () => Object.keys(data.on).some(s => data.on[s]);
@@ -84,7 +91,7 @@ function createAutopilot(o) {
   async function runOnce(why) {
     const started = now();
     let [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} });
+    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry" });
     let todo = planned();
     // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
     // browser, on the phone) is not tried, and not handed back to you as one that needs you.
@@ -118,7 +125,12 @@ function createAutopilot(o) {
       }
       for (const x of list) {
         if (stopped) break;
-        const res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        let res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        // The game's page says signed out: Epic's checkout asks Epic's sign-in by itself, so it has a say too.
+        if (res.r === "signed-out" && batch && x.epic) {
+          const at = await batch({ items: [x] }).catch(() => null);
+          if (at && (at.ordered || at.r !== "needs-you" || /captcha|PIN/i.test(at.note || ""))) res = at;
+        }
         items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}) }); own.add(x.id);
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
@@ -141,7 +153,9 @@ function createAutopilot(o) {
         // GOG's claim address answers for its giveaway of the moment, which need not be this game.
         if (x.r === "already" && !mine && x.s === "GOG") { x.r = "needs-you"; x.note = "You have GOG's giveaway already, and this game is not in your GOG library: open it yourself"; }
         if (x.r === "already" && !mine) x.note = "The store says it is yours";
-        data.tried[x.id] = { r: x.r, at: started, sure: mine || own.has(x.id), ...(x.soon ? { soon: true } : {}) };
+        const was = data.tried[x.id], t = { r: x.r, at: started, sure: mine || own.has(x.id), ...(x.soon ? { soon: true } : {}) };
+        if (mayPass(t)) t.n = why === "retry" && mayPass(was) ? (was.n || 1) + 1 : 1;
+        data.tried[x.id] = t;
       }
       save(); tell();
     };
@@ -149,14 +163,20 @@ function createAutopilot(o) {
       if (stopped) break;
       const from = items.length;
       await lootStore(store, list);
+      // Its library was read a moment ago, so the account is signed in: do not send the user to a sign-in they have.
+      if (readSince(library, store, started - 1)) for (const x of items.slice(from)) if (x.r === "signed-out") { x.r = "failed"; x.soon = true; x.note = store + " did not pick up your sign-in"; }
       await confirm(items.slice(from));
     }
     for (const id of Object.keys(data.tried)) if (started - data.tried[id].at > 60 * 864e5) delete data.tried[id];
+    // Over, or taken meanwhile: nothing left to try again.
+    if (why === "retry") for (const t of Object.values(data.tried)) if (mayPass(t) && t.at < started) t.n = RETRIES + 1;
     const report = { at: started, why, items };
-    if (items.length || why !== "spotted") { data.runs.unshift(report); data.runs = data.runs.slice(0, KEEP_RUNS); }
+    if (items.length || (why !== "spotted" && why !== "retry")) { data.runs.unshift(report); data.runs = data.runs.slice(0, KEEP_RUNS); }
     if (why === "daily") data.lastDailyAt = started;
     save();
-    if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || x.r === "needs-you" || x.r === "signed-out" || x.r === "paused")) try { o.notify(report); } catch (e) {}
+    // The user hears about good news at once, about a problem once, and about a passing one only when the retries are used up.
+    const last = x => mayPass(data.tried[x.id]) && data.tried[x.id].n > RETRIES;
+    if (o.notify && items.some(x => x.r === "looted" || x.r === "pressed" || last(x) || (why !== "retry" && (x.r === "needs-you" || x.r === "signed-out" || x.r === "paused")) || (why === "retry" && x.r === "needs-you" && !x.soon))) try { o.notify(report); } catch (e) {}
     return report;
   }
 
@@ -167,21 +187,36 @@ function createAutopilot(o) {
     if (!anyOn()) return Promise.resolve({ at: now(), why, items: [], off: true });
     if (why !== "manual" && pausedNow()) return Promise.resolve({ at: now(), why, items: [], paused: true });
     if (running) { if (why === "spotted") again = true; return running; }
-    running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); if (again) { again = false; run("spotted"); } });
+    running = runOnce(why).catch(e => ({ at: now(), why, items: [], error: String(e && e.message || e) })).finally(() => { running = null; tell(); if (scheduled) schedule(); if (again) { again = false; run("spotted"); } });
     tell();
     return running;
   }
 
   /* The daily catch-up, and a missed one when the PC was off at that time. */
   loadPaused().then(tell, () => {});
+  const waiting = () => Object.values(data.tried).filter(t => mayPass(t) && (t.n || 1) <= RETRIES);
+  const retryAt = () => pausedNow() || !anyOn() ? Infinity : Math.min(Infinity, ...waiting().map(t => t.at + RETRY_IN));
+  /* A store that signed you out answers again: you signed in, in the app or by its own page. */
+  async function signedBackIn() {
+    if (pausedNow() || !anyOn()) return false;
+    const lib = await o.library();
+    return plan({ offers: await o.offers(), now: now(), library: lib, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {} }).some(x => data.tried[x.id]);
+  }
   function schedule() {
+    scheduled = true;
     clearTimeout(timer);
     if (stopped) return;
     const t = now();
     // Waits are capped, so a PC that slept or changed its clock looks again within the hour.
-    const wait = due(t) ? 2 * 60000 : Math.min(36e5, Math.max(30000, nextDaily(t) - t));
-    timer = setTimeout(() => { if (due(now())) run("daily").finally(schedule); else schedule(); }, wait);
+    const wait = due(t) ? 2 * 60000 : Math.min(waiting().length ? 5 * 60000 : 36e5, Math.max(30000, Math.min(nextDaily(t), retryAt()) - t));
+    timer = setTimeout(look, wait);
     if (timer.unref) timer.unref();
+  }
+  async function look() {
+    try {
+      if (due(now())) await run("daily");
+      else if (retryAt() <= now() || await signedBackIn()) await run("retry");
+    } catch (e) {} finally { schedule(); }
   }
   function due(t) { return anyOn() && !pausedNow() && data.lastDailyAt < lastDailyBefore(t); }
 
@@ -193,7 +228,7 @@ function createAutopilot(o) {
     data.signedInAt = { ...(data.signedInAt || {}), [store]: now() }; save();
     return run("spotted");
   }
-  return { state, set, run, schedule, stop, pauseFor, signedIn, _data: () => data };
+  return { state, set, run, schedule, look, stop, pauseFor, signedIn, _data: () => data };
 }
 
 module.exports = { createAutopilot, plan, RETRY_AFTER };
