@@ -133,7 +133,10 @@ function createAutopilot(o) {
           const at = await batch({ items: [x] }).catch(() => null);
           if (at && (at.ordered || at.r !== "needs-you" || /captcha|PIN/i.test(at.note || ""))) res = at;
         }
-        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(saw ? { saw } : {}) }); own.add(x.id);
+        // Still a page nobody knows: the user's own AI, if connected, may find the button (ai-help.js).
+        const ask = o.steps[store + ":ai"];
+        if (res.stuck && ask) res = await ask({ url: x.u, title: x.t, res }).catch(() => res);
+        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}), ...(saw ? { saw } : {}) }); own.add(x.id);
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
           for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });

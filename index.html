@@ -167,6 +167,8 @@ input[type=search]{flex:1 1 240px}
 .apask{border:1px solid var(--warn);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:var(--panel2)}
 .apask .btn:disabled{opacity:.45;cursor:default}
 .apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
+.aibox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px} .aibox h4{margin:0;font:600 16px var(--display)} .aibox h4 small{font:400 13px var(--body);color:var(--muted)} .aibox p{margin:0} .aibox .ok{color:var(--ok)}
+.aiway{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)} .aiway small{display:block;color:var(--muted);font-size:13.5px} .ainote{border:1px solid var(--ice);border-radius:10px;padding:10px 12px;display:grid;gap:6px;justify-items:start}
 .apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
@@ -1662,6 +1664,33 @@ if(DESK&&window.slwDesktop.autopilot){ try{
   window.slwDesktop.onOpen(v=>{ if(v==="run"){ ui.run=true; ui.tab="live"; render(); setTimeout(()=>$("run").scrollIntoView({block:"start"}),0); } else if(v==="library"){ closeInst(); closeGame(); ui.tab="play"; render(); scrollTo(0,0); } });
 }catch(e){} }
 if(DESK&&window.slwDesktop.saves){ try{ window.slwDesktop.saves.state().then(st=>{ if(st){ savesSt=st; renderRail(); } }).catch(()=>{}); window.slwDesktop.saves.onState(st=>{ savesSt=st; renderRail(); }); }catch(e){} }
+/* The user's own AI (desktop/ai.js). Optional: autopilot asks it only when a store's page is not one it knows. */
+let aiSt=null, aiOpen=false, aiKey="", aiKeyOn=false, aiBusy=false;
+if(DESK&&window.slwDesktop.ai){ try{ window.slwDesktop.ai.state().then(st=>{ if(st){ aiSt=st; render(); } }).catch(()=>{}); window.slwDesktop.ai.onState(st=>{ aiSt=st; render(); }); }catch(e){} }
+document.addEventListener("input",e=>{ if(e.target.id==="aikey") aiKey=e.target.value; });
+document.addEventListener("change",e=>{ if(e.target.id==="aimodel"&&aiSt) window.slwDesktop.ai.model(e.target.value).then(st=>{ if(st) aiSt=st; render(); }).catch(()=>{}); });
+document.addEventListener("submit",e=>{ if(e.target.id==="aiform") e.preventDefault(); });   // the button's own data-act does the work, for Enter too: the redraw after a click comes before "submit"
+async function aiDo(op,a,b){ aiBusy=true; render(); try{ const st=await window.slwDesktop.ai[op](a,b); if(st) aiSt=st; if(st&&op==="connect"&&st.kind&&!st.error){ aiOpen=false; aiKeyOn=false; toast(st.name+" is connected and answers"); } if(st&&op==="test") toast(st.error||st.name+" answers"); }catch(e){ toast("That did not work. Try again"); } aiBusy=false; render(); }
+function aiBlock(){
+  if(!aiSt) return "";
+  const s=aiSt, err=s.error?`<p class="meta" role="alert" style="color:var(--warn);margin:0">${esc(s.error)}</p>`:"", plan=s.kind==="chatgpt";
+  if(s.signing&&s.signing!=="claude"&&s.signing!=="ollama") return `<div class="aibox"><h4>Your AI</h4><p class="meta">Finish the sign-in in your browser, then come back here.</p><div class="row"><button class="btn ghost slim" data-act="ai-cancel">Cancel</button></div></div>`;
+  if(s.kind&&!aiOpen) return `<div class="aibox"><div class="row" style="justify-content:space-between"><h4>Your AI: <span class="ok">${esc(s.name)}</span></h4><span class="meta">${esc(s.who||"")}</span></div>
+    ${plan&&!s.seen?`<div class="ainote"><b>You're using your ChatGPT plan</b><p class="meta">SpotLootWin's questions count toward your ChatGPT plan, also when autopilot asks in the background. You can manage usage in ChatGPT's settings.</p><button class="btn slim" data-act="ai-seen">Got it</button></div>`:""}
+    <p class="meta">Autopilot asks it which button to press when a store changes its page. It cannot buy anything, and at most ${s.perDay} questions a day are asked.${s.keeps||s.kind==="ollama"?"":" This computer cannot store the sign-in safely, so you connect again after SpotLootWin closes."}</p>${err}
+    <div class="row">${s.models&&s.models.length>1?`<select id="aimodel" aria-label="Model">${s.models.map(m=>`<option value="${esc(m.id)}"${m.id===s.model?" selected":""}>${esc(m.name)}</option>`).join("")}</select>`:""}
+    ${plan?`<a class="btn ghost slim" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener">Manage usage</a>`:""}<button class="btn ghost slim" data-act="ai-test"${aiBusy?" disabled":""}>${aiBusy?"Asking…":"Test it"}</button><button class="btn ghost slim" data-act="ai-open">Change</button><button class="btn ghost slim" data-act="ai-off">Disconnect</button></div></div>`;
+  if(!aiOpen) return `<div class="aibox"><div class="row" style="justify-content:space-between"><h4>Your AI <small>optional</small></h4><button class="btn ghost slim" data-act="ai-open">Connect your AI</button></div>
+    <p class="meta">Autopilot works without one. When a store changes its page, your AI can find the right button so the game is still looted.</p>${err}</div>`;
+  const way=(k,name,say,btn)=>`<div class="aiway"><span><b>${name}</b><small>${say}</small></span><button class="btn slim${k==="chatgpt"?"":" ghost"}" data-act="${k==="claude"?"ai-key":"ai-go"}" data-v="${k}"${aiBusy?" disabled":""}>${btn}</button></div>`;
+  return `<div class="aibox"><div class="row" style="justify-content:space-between"><h4>Connect your AI</h4><button class="btn ghost slim" data-act="ai-open">Close</button></div>
+    ${way("chatgpt","ChatGPT","Uses the ChatGPT plan you already have. No key, nothing extra to pay.","Continue with ChatGPT")}
+    ${way("openrouter","OpenRouter","Free models, one sign-in. A free model may keep what it is asked.","Connect")}
+    ${way("ollama","On this PC","Uses Ollama if you have it. Nothing leaves your PC.","Use it")}
+    ${way("claude","Claude","Needs an API key from the Claude Console, paid separately. A Claude plan cannot be used in other apps.","Use a key")}
+    ${aiKeyOn?`<form class="row" id="aiform"><input type="password" id="aikey" autocomplete="off" placeholder="sk-ant-…" aria-label="Claude API key" value="${esc(aiKey)}" style="flex:1 1 220px"><button class="btn slim" type="submit" data-act="ai-key-go"${aiBusy?" disabled":""}>Connect</button></form>`:""}${err}
+    <p class="meta">What it is sent: the game's name, the text of the store's page and the names of its buttons. Never your sign-ins. By connecting you allow autopilot to ask it in the background.</p></div>`;
+}
 /* One line under "Free now" that says whether autopilot is on, and what stops it: it used to be reachable only from inside the loot run. */
 function apLine(){ if(!auto) return ""; const on=(auto.can||[]).filter(st=>(auto.on||{})[st]&&!marks.off[st]), out=on.filter(st=>signedOut({store:st}));
   if(!on.length) return `<p class="apline"><span>Autopilot is off.</span> <button class="lnk" data-act="ap-open">Let SpotLootWin claim free games for you</button></p>`;
@@ -1682,7 +1711,7 @@ function apBlock(now){
   const cur=x=>{ const o=offers.find(y=>y.id===x.id), done=x.r==="looted"||x.r==="already"; return done||x.r==="ended"?x.r:o&&owned(o)?"already":x.r!=="pressed"&&(!o||!isLive(o,now))?"ended":x.r; };
   /* The whole card is the button: the store page while the game still needs you, sign-in when signed out, else the game's own page here. */
   const line=x=>{ const r=cur(x), [ic,say]=AP_SAY[r]||["?",r], o=offers.find(y=>y.id===x.id), done=r==="looted"||r==="already", note=r===x.r&&r!=="pressed"?x.note:"";
-    const txt=`<span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${note?" · "+esc(note):""}</small></span>`, go=t=>`<span class="row"><b class="btn slim">${t}</b></span>`;
+    const txt=`<span>${ic} ${esc(x.t)}<small>${esc(x.s)} · ${esc(say)}${x.ai?" · with your AI's help":""}${note?" · "+esc(note):""}</small></span>`, go=t=>`<span class="row"><b class="btn slim">${t}</b></span>`;
     if(r==="signed-out") return `<button class="runitem tap" data-act="ext-signin" data-v="${esc(x.s)}">${txt}${go("Sign in")}</button>`;
     if(["needs-you","failed","paused"].includes(r)&&o) return `<a class="runitem tap" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${txt}${go("Loot it ↗")}</a>`;
     if(o) return `<button class="runitem tap${done?" done":""}" data-open="${esc(o.id)}">${txt}</button>`;
@@ -1696,7 +1725,7 @@ function apBlock(now){
     <p class="meta">Where you switch it on, SpotLootWin claims new free games for you and checks your library to confirm them. Anything only you can do, like a captcha, comes back here as “Needs you”.</p>
     <div class="row">${chips}</div>${ask}
     <div class="row">${anyOn?`<button class="btn slim" data-act="ap-run"${auto.running||apBusy?" disabled":""}>Loot now</button>`:""}<button class="chip" data-act="loot-here" aria-pressed="${lootHereOn}" title="Store pages open in a SpotLootWin window that is already signed in to the store">Open store pages in SpotLootWin</button><button class="chip" data-act="free-now" aria-pressed="${freeNowOn}" title="A Windows notification when a game goes free in a store where autopilot is off">Tell me when a game goes free</button></div>
-    ${report}</div>`;
+    ${aiBlock()}${report}</div>`;
 }
 async function deskUpdate(){ if(deskBusy) return; deskBusy=true; render();
   try{ const r=await window.slwDesktop.update(); if(r){ appVer=r.version||appVer; appUpd=r.update||appUpd; }
@@ -2924,6 +2953,8 @@ async function appAct(a,d){
   if(a==="saves-look"&&window.slwDesktop&&window.slwDesktop.saves){ savesSt=await window.slwDesktop.saves.state(); toast(savesSt&&savesSt.found?"Found Ludusavi":"Ludusavi is not on this PC yet"); renderRail(); return; }
   if(a==="ap-earlier"){ ui.aprep=!ui.aprep; render(); return; }
   if(a==="ap-noop") return;
+  if(a.startsWith("ai-")&&aiSt){ if(a==="ai-open"){ aiOpen=!aiOpen; aiKeyOn=false; aiKey=""; render(); } else if(a==="ai-key"){ aiKeyOn=!aiKeyOn; render(); if(aiKeyOn) $("aikey").focus(); }
+    else if(a==="ai-go") aiDo("connect",d.v); else if(a==="ai-key-go"){ const k=aiKey.trim(); aiKey=""; aiDo("connect","claude",k); } else if(a==="ai-cancel") window.slwDesktop.ai.cancel(); else if(a==="ai-test") aiDo("test"); else if(a==="ai-seen") aiDo("seen"); else if(a==="ai-off"){ aiOpen=false; aiDo("disconnect"); } return; }
   if(a==="kopen"){ kOpen(); return; }
   if(a==="run-list"){ ui.runList=!ui.runList; render(); return; }
   if(a==="simple-all"){ ui.simpleAll=!ui.simpleAll; render(); return; }

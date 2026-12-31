@@ -104,6 +104,17 @@ function exposeApp(win) {
       onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:games", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
       onEngine: fn => { if (typeof fn === "function") ipcRenderer.on("app:games-engine", (e, s) => fn(Number(s && s.pct) || 0)); },
     },
+    // The user's own AI (desktop/ai.js): connecting it, and its state. A key goes in once and never comes back.
+    ai: {
+      state: () => ipcRenderer.invoke("ai:do", "state"),
+      connect: (kind, key) => ipcRenderer.invoke("ai:do", "connect", String(kind || "").slice(0, 20), String(key || "").slice(0, 400)),
+      cancel: () => ipcRenderer.invoke("ai:do", "cancel"),
+      disconnect: () => ipcRenderer.invoke("ai:do", "disconnect"),
+      test: () => ipcRenderer.invoke("ai:do", "test"),
+      model: id => ipcRenderer.invoke("ai:do", "model", String(id || "").slice(0, 200)),
+      seen: () => ipcRenderer.invoke("ai:do", "seen"),
+      onState: fn => { if (typeof fn === "function") ipcRenderer.on("app:ai", (e, s) => fn(JSON.parse(JSON.stringify(s || {})))); },
+    },
     // Autopilot (desktop/autopilot.js): its state and loot reports, switching it per store, and a run now.
     autopilot: {
       state: () => ipcRenderer.invoke("autopilot:state"),

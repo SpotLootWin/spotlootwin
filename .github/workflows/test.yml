@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - name: Unit tests
-        run: node test/test.mjs && node scripts/phone-steps.mjs --check && node test/release-watch.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/ext-cookies.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs && node test/app-signin-window.mjs && node test/app-chrome-signin.mjs && node test/app-autopilot.mjs && node test/app-loot-watch.mjs && node test/app-saves.mjs && node test/app-games.mjs && node test/app-diagnostics.mjs && node test/app-spotted.mjs && node test/app-release-times.mjs && node test/app-digest.mjs && node test/app-account.mjs && node test/app-background.mjs && node test/app-linux-mac.mjs && node test/tv.mjs && node test/mcp.mjs
+        run: node test/test.mjs && node scripts/phone-steps.mjs --check && node test/release-watch.mjs && node test/ext-claims.mjs && node test/ext-readers.mjs && node test/ext-cookies.mjs && node test/no-personal.mjs && node test/app-store-host.mjs && node test/app-preload.mjs && node test/app-signin-window.mjs && node test/app-chrome-signin.mjs && node test/app-autopilot.mjs && node test/app-ai.mjs && node test/app-loot-watch.mjs && node test/app-saves.mjs && node test/app-games.mjs && node test/app-diagnostics.mjs && node test/app-spotted.mjs && node test/app-release-times.mjs && node test/app-digest.mjs && node test/app-account.mjs && node test/app-background.mjs && node test/app-linux-mac.mjs && node test/tv.mjs && node test/mcp.mjs
       - name: The built page matches the source
         run: |
           node scripts/build-app.mjs
@@ -31,6 +31,7 @@ jobs:
           if command -v google-chrome >/dev/null; then export CHROME=$(command -v google-chrome); else npx playwright install --with-deps chromium; fi
           node test/smoke.mjs
           node test/app-epic-page.mjs
+          node test/app-ai-page.mjs
   windows:
     # The PC helper and the update set-up are Windows-only: run them on a real Windows machine.
     runs-on: windows-latest
