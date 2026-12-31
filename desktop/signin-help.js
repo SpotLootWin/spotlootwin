@@ -38,12 +38,14 @@ const COVERS = { "IndieGala": ".sp-prompt,.sp-prompt-backdrop,#cookie-policy-pop
 /* Google's own sign-in page (not its captcha, which stores use and which works). */
 function isGoogle(url) { try { const u = new URL(url); return u.protocol === "https:" && u.hostname === "accounts.google.com"; } catch (e) { return false; } }
 
-/* What the bar in a sign-in window shows. step: "start", "google" (Google was pressed) or "way" (the other way is open). */
+/* What the bar in a sign-in window shows. step: "start", "google" (Google was pressed: the other way is open,
+   and the bar says why) or "way" (the other way was asked for). */
 function words(store, step, at, of) {
   const w = WAYS[store], way = w && w.go ? w.go : "";
   const where = store + (of > 1 ? " (" + at + " of " + of + ")" : "");
   const out = { step, skip: of > at, way: "", back: false, chrome: false, title: where, text: "" };
-  if (step === "google") return { ...out, title: "Google sign-in does not work inside apps", way, text: w ? (way ? "You can get a password for " + store + " instead, once. " : "") + w.how : "Sign in with your " + store + " email and password instead. No password? Use \"Forgot password\" on this page with your Google email." };
+  if (step === "google") return { ...out, title: "Google blocks its sign-in inside apps", back: !!way, text: !w ? "Sign in with your " + store + " email and password instead. No password? Use \"Forgot password\" on this page with your Google email."
+    : way ? "Set a password for " + store + " here instead, once: type your Google email." + w.how.slice(w.how.indexOf(". ") + 1) : w.how };
   if (step === "way" && w) return { ...out, back: !!way, text: w.how };
   return { ...out, chrome: true, way: way ? "No password, or used Google?" : w ? "Used Google?" : "", text: "Sign in once. This window closes by itself." + (TIPS[store] ? " " + TIPS[store] : "") };
 }
