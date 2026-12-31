@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { steamPrice, pacific, trustOf, parseXboxWire, parsePsBlog, namesIn, health, silent, WATCHED, isCollection, parseGog, parseMsStore, xboxIds, parseXboxCatalog, parsePsStore, dropGone, parseEvents, loosespan, msCasual, psTier, crossPop, popOf, STORE_LISTS, appId, parseLootScraper, pickXbox, partial, directUrl, pickApple, gpSlug, parseEpic, parseGamerPower, merge, matchScore, pickSteam, tierOf, rss, ics } from "../scripts/build-feed.mjs";
+import { steamPrice, pacific, trustOf, parseXboxWire, parsePsBlog, namesIn, health, silent, WATCHED, isCollection, parseGog, parseMsStore, xboxIds, parseXboxCatalog, parsePsStore, dropGone, parseEvents, loosespan, msCasual, psTier, crossPop, popOf, STORE_LISTS, appId, parseLootScraper, pickXbox, partial, directUrl, homeStore, pickApple, gpSlug, parseEpic, parseGamerPower, merge, matchScore, pickSteam, tierOf, rss, ics } from "../scripts/build-feed.mjs";
 const here = path.dirname(new URL(import.meta.url).pathname), now = Date.parse("2026-11-13T17:00:00Z");
 const fx = n => JSON.parse(fs.readFileSync(path.join(here, "fixtures", n + ".json"), "utf8"));
 
@@ -175,6 +175,7 @@ const kept = merge([{ id: "xbox-deadlink", title: "Deadlink", store: "Xbox Free 
 assert.equal(kept.offers[0].url, "https://www.xbox.com/en-US/games/store/deadlink/9mx7952w6psq", "a store page found before is kept");
 assert.equal(WATCHED.length, 9);
 assert.equal(trustOf("https://store.steampowered.com/app/70/"), "official"); assert.equal(trustOf("https://www.gamerpower.com/open/x"), "via"); assert.equal(trustOf("https://freekeys.example/win"), "third");
+assert.equal(homeStore({ store: "Key giveaway", platform: "PC", url: "https://www.xbox.com/en-US/games/store/x/9nmsm9fhgqx4" }), "Microsoft Store"); assert.equal(homeStore({ store: "VR", platform: "VR", url: "https://www.meta.com/en-gb/experiences/pcvr/x/1/" }), "Meta"); assert.equal(homeStore({ store: "Key giveaway", url: "https://keys.example/" }), "Key giveaway"); assert.equal(homeStore({ store: "Steam", url: "https://www.xbox.com/x" }), "Steam");
 assert.equal(trustOf("http://store.steampowered.com/app/70/"), "third", "not https is never official"); assert.equal(trustOf("https://steampowered.com.evil.example/x"), "third", "look-alike hosts are not stores");
 assert.equal(trustOf("https://play.google.com/store/apps/x"), "official"); assert.equal(trustOf("https://freebundle.bethesda.net/x"), "official", "a publisher's own site is trusted"); assert.equal(trustOf("https://na.alienwarearena.com/ucf/show/1"), "third", "a key-giveaway site is not"); assert.equal(trustOf("https://sites.google.com/x"), "third");
 assert.ok(feed.offers.every(o => ["official", "via", "third"].includes(o.trust)), "every offer says where its link goes");

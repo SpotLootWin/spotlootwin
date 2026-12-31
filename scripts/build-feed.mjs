@@ -440,6 +440,12 @@ const hostOf = u => { try { const x = new URL(u); return x.protocol === "https:"
 const inList = (h, list) => list.some(d => h === d || h.endsWith("." + d));
 export function trustOf(url) { const h = hostOf(url); return !h ? "third" : inList(h, STORE_HOSTS) || inList(h, PUBLISHER_HOSTS) ? "official" : inList(h, SOURCE_HOSTS) ? "via" : "third"; }
 const tidy = u => { try { const x = new URL(u); for (const k of [...x.searchParams.keys()]) if (/^(utm_|ref$|refid$|affiliate|aff_|partner|epic_affiliate|clickid|irclickid|mtm_)/i.test(k)) x.searchParams.delete(k); return x.href; } catch (e) { return u; } };
+/* A giveaway whose source did not name its store, but whose page is in one: "Key giveaway" at xbox.com, "VR" at meta.com. */
+export function homeStore(o) {
+  if (!["Key giveaway", "VR"].includes(o.store)) return o.store;
+  const h = hostOf(o.url);
+  return inList(h, ["xbox.com", "apps.microsoft.com"]) ? (o.platform === "Xbox" ? "Xbox" : "Microsoft Store") : inList(h, ["meta.com", "oculus.com"]) ? "Meta" : o.store;
+}
 /* Follow our sources' forwarding links to the page they end on (HTTP redirects and "refresh" pages, at most 4 steps),
    so the app can send people straight to the store. Results are kept; a link that would not resolve is tried again a day later. */
 async function resolveLinks(list, cache, max = 80) {
@@ -705,7 +711,7 @@ async function main() {
   if (!flag("--no-steam")) sources["Xbox pages"] = { ok: true, n: await enrichXbox(liveFirst, cache) };
   if (!flag("--no-steam")) sources["App Store"] = { ok: true, n: await enrichApple(liveFirst, cache) };
   if (!flag("--no-steam")) sources.Steam = { ok: true, n: await enrichSteam(liveFirst, cache, +opt("--max") || 40) };
-  for (const o of [...offers, ...up]) { o.url = directUrl(o); if (o.kind === "game" && !o.flag) { const pt = partial(o); if (pt && pt.flag) o.flag = pt.flag; else if (pt && !o.duration) o.duration = pt.duration; } if (o.kind === "game" && !o.tier) o.tier = tierOf(o); if (!o.kind) o.kind = "game"; delete o.seenAt;
+  for (const o of [...offers, ...up]) { o.url = directUrl(o); o.store = homeStore(o); if (o.kind === "game" && !o.flag) { const pt = partial(o); if (pt && pt.flag) o.flag = pt.flag; else if (pt && !o.duration) o.duration = pt.duration; } if (o.kind === "game" && !o.tier) o.tier = tierOf(o); if (!o.kind) o.kind = "game"; delete o.seenAt;
     o.trust = trustOf(o.url); if (o.trust === "third") o.host = hostOf(o.url) || "unknown site"; else delete o.host; }
   cache.health = health(cache.health, sources);
   const quiet = silent(cache.health); if (quiet.length) console.warn("silent for over a day:", quiet.join(", "));
