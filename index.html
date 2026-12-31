@@ -1423,11 +1423,18 @@ let extLib={}; try{ extLib=JSON.parse(localStorage.getItem("fgr-lib")||"{}")||{}
 const nameKey=t=>ctitle(String(t||"").replace(/\s*\((?:steam|epic|gog)?\s*key\)\s*$/i,"").replace(/\s+(?:steam\s+)?key$/i,""));
 /* After a store page was opened from the claim run, re-read that store's library when you come back to the app,
    so the game is ticked by the store itself. At most once every 20 seconds per store. */
-const LIBSTORES=["Steam","GOG","Epic Games","itch.io","IndieGala","Stove"];
+const LIBSTORES=["Steam","GOG","Epic Games","itch.io","IndieGala","Stove","PlayStation","PlayStation Plus"];
+/* PlayStation games count for you once your PlayStation library was read: they are listed, ticked and looted like PC games.
+   The names, the country and the membership rule are the same as in extension/claims.js. */
+const isPs=o=>/^PlayStation( Plus)?$/.test(o.store||"");
+const psKey=t=>nameKey(String(t||"").replace(/[™®©]/g,"").replace(/[\s([–-]*(?:for\s+)?\bPS[45]\b(?:\s*(?:&|and|\/|,)\s*PS[45]\b)*[\s)\]]*$/i,"").replace(/[+–—-]/g," "));
+const psGames=st=>(extLib[st]&&Array.isArray(extLib[st].games)?extLib[st].games:[]);
+const psMine=()=>!!window.FGR_APP&&(psGames("PlayStation").length>0||psGames("PlayStation Plus").length>0);
+const libDevice=o=>!o.platform||o.platform==="PC"||isPs(o);
 let verifying={}, lastVerify={};
 function verifyOpened(again){
   if(!window.FGR_APP||!ext) return;
-  const now=Date.now(), stores=[...new Set(offers.filter(o=>opened[o.id]&&!owned(o)&&LIBSTORES.includes(o.store)&&(!o.platform||o.platform==="PC")).map(o=>o.store))].filter(st=>now-(lastVerify[st]||0)>20000);
+  const now=Date.now(), stores=[...new Set(offers.filter(o=>opened[o.id]&&!owned(o)&&LIBSTORES.includes(o.store)&&libDevice(o)).map(o=>o.store))].filter(st=>now-(lastVerify[st]||0)>20000);
   if(!stores.length) return;
   stores.forEach(st=>{ lastVerify[st]=now; verifying[st]=true; });
   extAsk("library",{keys:stores,force:true}); render();
@@ -1447,7 +1454,7 @@ function lookOutside(){
 if(window.FGR_APP){ const back=()=>setTimeout(()=>{ verifyOpened(); lookOutside(); },1500); window.addEventListener("focus",back); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) back(); }); setInterval(()=>{ if(!document.hidden) lookOutside(); },5*60000); }
 /* elsewhere[offer id] = the other stores where you already own that game (Connector libraries and the PC scan). */
 let elsewhere={};
-const verifiable=o=>!!window.FGR_APP&&!!ext&&LIBSTORES.includes(o.store)&&(!o.platform||o.platform==="PC")&&!!extLib[o.store];
+const verifiable=o=>!!window.FGR_APP&&!!ext&&LIBSTORES.includes(o.store)&&libDevice(o)&&!!extLib[o.store];
 /* In the app, signing in goes through the app's own sign-in, which notices when it is done. A plain link would open the browser, which it can't see. */
 const signBtn=(st,cls,label)=>`<button class="${cls}" data-act="ext-signin" data-v="${esc(st)}">${label}</button>`;
 const signedOut=o=>!!window.FGR_APP&&!!ext&&!!extStatus[o.store]&&extStatus[o.store].state==="out";
@@ -1474,6 +1481,12 @@ function applyLib(){
   for(const k in claims) if(claims[k]&&claims[k].via==="library") delete claims[k];
   for(const o of offers){ if(!extLib[o.store]||(o.platform&&o.platform!=="PC")) continue;          // store lists do not say which device; phone versions are not assumed
     if(idx[o.store+"|"+nameKey(o.title)]||(o.store==="itch.io"&&itchPage(o.url)&&idx["itch|"+itchPage(o.url)])||(o.store==="Steam"&&o.steam&&idx["steam|"+o.steam])) claims[o.id]={status:"owned",via:"library",at:new Date(extLib[o.store].at||Date.now()).toISOString()}; }
+  { const got=new Set([...psGames("PlayStation"),...psGames("PlayStation Plus")].map(g=>psKey(g.t)).filter(Boolean)), at=Math.max(...["PlayStation","PlayStation Plus"].map(st=>(extLib[st]||{}).at||0))||Date.now();
+    const here=(psGames("PlayStation").map(g=>/^https:\/\/store\.playstation\.com\/([a-z]{2}-[a-z-]{2,7})\//i.exec(g.link||"")).find(Boolean)||[])[1];
+    if(got.size) for(const o of offers) if(isPs(o)){ if(got.has(psKey(o.title))) claims[o.id]={status:"owned",via:"library",at:new Date(at).toISOString()};
+      if(here) o.url=String(o.url).replace(/^(https:\/\/store\.playstation\.com\/)[a-z-]+(?=\/)/i,"$1"+here); }   // your own country's store: Sony sells to an account only there
+    // A member's library says so: the PS Plus games are listed without having to press "I have PS Plus" first. Your own choice stays.
+    if(psGames("PlayStation Plus").length&&extLib["PlayStation Plus"].member!==false&&marks.subs["Needs PS Plus"]==null){ marks.subs["Needs PS Plus"]=true; saveMarks(); } }
   for(const id of (auto&&auto.mine)||[]) if(!owned({id})) claims[id]={status:"owned",via:"library",at:new Date().toISOString()};   // autopilot: the store said so on the game's own page
   for(const o of offers){ if(o.kind!=="game"||(o.platform&&o.platform!=="PC")||(claims[o.id]&&claims[o.id].via==="library")) continue;
     const st=new Set(byTitle[nameKey(o.title)]||[]); if(o.steam&&idx["steam|"+o.steam]) st.add("Steam"); st.delete(o.store);
@@ -1970,7 +1983,7 @@ function chips(host,items,cur,attr){
    (Steam Deck included) count as "PC" for store versions and launch links; consoles, phones and tablets do not. */
 const UA=navigator.userAgent, FIREFOX=/firefox\//i.test(UA), OS=/android/i.test(UA)?"Android":(/iphone|ipad|ipod/i.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1))?"iOS":/xbox/i.test(UA)?"Xbox":/playstation/i.test(UA)?"PlayStation":/windows/i.test(UA)?"Windows":/mac os x|macintosh/i.test(UA)?"Mac":/linux|cros|x11/i.test(UA)?"Linux":"Other";
 const DEV=["Windows","Mac","Linux","Other"].includes(OS)?"PC":OS;
-const onDevice=o=>!o.platform||o.platform==="PC"||o.platform===DEV;
+const onDevice=o=>!o.platform||o.platform==="PC"||o.platform===DEV||(isPs(o)&&o.duration!=="always"&&psMine());
 /* Claim-run order: games this device can claim first, then by time left. */
 /* The Connector's own window has a quick claim run. Tell it which store games are waiting (it never learns anything else). */
 let runSent="";
@@ -2003,7 +2016,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
 // A word too long for a cover gets smaller letters, so it is not cut in the middle ("AdventureQues t").
 function longWord(t){ return String(t||"").split(/[\s:-]+/).some(w=>w.length>12)?" longw":""; }
-const EXT_WANT="0.9.23";
+const EXT_WANT="0.9.24";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

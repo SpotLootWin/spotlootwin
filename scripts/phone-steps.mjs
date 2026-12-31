@@ -13,7 +13,7 @@ const text = JSON.stringify({
     epicCheckout: c.EPIC_CHECKOUT_ALL,
     itchPage: c.ITCH_PAGE, itchBuy: c.ITCH_CLICK("buy"), itchSkip: c.ITCH_CLICK("skip"), itchClaim: c.ITCH_CLICK("claim"),
   },
-  rules: Object.fromEntries(Object.keys(c.CLAIMERS).map(s => [s, c.RULES[s]])),
+  rules: Object.fromEntries(["GOG", "Epic Games", "itch.io"].map(s => [s, c.RULES[s]])),
 }, null, 1) + "\n";
 if (process.argv.includes("--check")) {
   if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== text) { console.error("store-steps.json is out of date: run node scripts/phone-steps.mjs and commit it"); process.exit(1); }

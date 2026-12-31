@@ -409,7 +409,7 @@ function itchRun(pages, opts = {}) {
 /* The scripts put into the stores' pages are text here, so a slip in one shows only when a page runs it. Until 29 Dec 2026
    Epic's checkout script had such a slip (a lost backslash) and never ran: no Epic game was ever claimed. */
 {
-  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.EPIC_RENEW("https://store.epicgames.com/en-US/p/x"), claimers.ITCH_PAGE, ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
+  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.EPIC_RENEW("https://store.epicgames.com/en-US/p/x"), claimers.ITCH_PAGE, claimers.PS_PAGE, claimers.PS_OPEN("https://store.playstation.com/"), ...["add", "pick", "signin"].map(claimers.PS_CLICK), ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
   for (const js of all) assert.doesNotThrow(() => new vm.Script(js), js.slice(0, 200));
 }
 /* Epic asks money: nothing is ordered, and the daily catch-up looks again. A price shown for a moment does not stop it. */
@@ -480,5 +480,41 @@ function itchRun(pages, opts = {}) {
   let ap = make("1"); ap.set("Epic Games", true, true); await ap.run("spotted"); clock += 36e5; await ap.look(); assert.equal(calls, 1); ap.stop();
   ap = make("2"); await ap.look(); assert.equal(calls, 2, "once more after the update");
   for (let i = 0; i < 3; i++) { clock += 36e5; await ap.look(); } assert.equal(calls, 2, "and no more than that"); ap.stop();
+}
+/* PlayStation: one switch for both lists, only what is free to keep, and never without a membership once that is known. */
+{
+  const { psFree, psKey, psUrl } = await import("../extension/claims.js");
+  const ps = (id, title, extra = {}) => ({ id, store: "PlayStation Plus", title, kind: "game", platform: "PlayStation", needs: "Needs PS Plus", url: "https://store.playstation.com/en-us/search/" + id, from: new Date(T0 - day).toISOString(), to: new Date(T0 + day).toISOString(), ...extra });
+  const LIST = [ps("p1", "Tony Hawk’s Pro Skater 3+4"), ps("p2", "Dead Island 2"), ps("p3", "Later", { from: new Date(T0 + day / 2).toISOString() }), ps("p4", "Open Game", { store: "PlayStation", needs: undefined }), ps("p5", "Always Free", { store: "PlayStation", needs: undefined, duration: "always", to: undefined })];
+  let library = { PlayStation: { at: T0, games: [{ t: "Dead Island 2 PS4 & PS5", link: "https://store.playstation.com/en-il/product/X1" }] }, "PlayStation Plus": { at: T0, games: [{ t: "Old One" }] } };
+  const calls = [], ap = createAutopilot({ file: tmp(), offers: async () => LIST, library: async () => library, claimable: (o, now, lib) => claimable(o, now) || psFree(o, now, lib), ownedIn, now: () => T0, rereads: [],
+    readLibraries: async () => { if (calls.length) library = { ...library, PlayStation: { at: T0, games: [...library.PlayStation.games, { t: "Tony Hawk's™ Pro Skater™ 3 + 4" }] } }; return library; },
+    steps: { PlayStation: async x => { calls.push(x.title); return { r: "pressed" }; } } });
+  assert.equal(ap.set("PlayStation Plus", true, true).ok, false, "PS Plus has no switch of its own");
+  assert.equal(ap.set("PlayStation", true).error, "needs-consent"); ap.set("PlayStation", true, true);
+  const r = await ap.run("manual"); ap.stop();
+  assert.deepEqual(calls, ["Tony Hawk’s Pro Skater 3+4", "Open Game"], "owned, not started and always-free games are left out");
+  assert.deepEqual(r.items.map(x => x.r), ["looted", "pressed"], "looted only when the library lists it, also under Sony's spelling");
+  assert.equal(psFree(LIST[0], T0, { "PlayStation Plus": { games: [], member: false } }), false, "not a member");
+  assert.equal(psFree(LIST[0], T0, {}, true), false, "no notification before the membership is known");
+  assert.equal(psKey("Ghost of Yōtei Legends (PS5)"), psKey("Ghost of Yōtei Legends")); assert.notEqual(psKey("Dead Island 2 Gold Edition"), psKey("Dead Island 2"));
+  assert.equal(psUrl(LIST[1].url, library), "https://store.playstation.com/en-il/search/p2", "your own country's store"); assert.equal(psUrl(LIST[1].url, {}), LIST[1].url);
+}
+/* Always-free PlayStation games: ten a day after everything that ends, only in the daily catch-up or by hand, and two that
+   do not work end them for the day, so a changed page never leaves a pile of games for the user. */
+{
+  const { psAlways } = await import("../extension/claims.js");
+  const free = Array.from({ length: 25 }, (_, i) => ({ id: "f" + i, store: "PlayStation", title: "Free Game " + i, kind: "game", platform: "PlayStation", duration: "always", trust: "official", url: "https://store.playstation.com/en-us/concept/" + (i + 1) }));
+  assert.equal(psAlways(free[0]), true); assert.equal(psAlways({ ...free[0], needs: "Needs PS Plus" }), false); assert.equal(psAlways({ ...free[0], url: "https://evil.example/" }), false);
+  let clock = T0, answer = "pressed", got = []; const calls = [];
+  const ap = createAutopilot({ file: tmp(), offers: async () => [], slow: async () => free, library: async () => ({ PlayStation: { games: got } }), readLibraries: async () => ({ PlayStation: { games: got } }), claimable, ownedIn, now: () => clock, rereads: [],
+    steps: { PlayStation: async x => { calls.push(x.title); if (answer === "pressed") got = [...got, { t: x.title }]; return { r: answer }; } } });
+  await ap.run("manual"); assert.equal(calls.length, 0, "off: nothing"); ap.set("PlayStation", true, true);
+  await ap.run("spotted"); assert.equal(calls.length, 0, "a new list does not start them");
+  assert.equal((await ap.run("manual")).items.filter(x => x.r === "looted").length, 10); assert.equal(calls[0], "Free Game 0");
+  await ap.run("manual"); assert.equal(calls.length, 10, "ten a day, also by hand");
+  clock += day; answer = "needs-you"; assert.equal((await ap.run("daily")).items.length, 2); assert.equal(calls.length, 12);
+  clock += day; answer = "signed-out"; assert.equal((await ap.run("daily")).items.length, 1, "signed out is said once"); assert.equal(calls[12], "Free Game 12", "the two that did not work wait");
+  clock += day; answer = "pressed"; await ap.run("daily"); assert.equal(calls.length, 23); ap.stop();
 }
 console.log("autopilot: all checks passed");

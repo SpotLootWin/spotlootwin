@@ -8,7 +8,7 @@ const EVERY_MS = 1500;
 function saysYours() {
   const text = s => String(s || "").replace(/\s+/g, " ").trim(), body = text(document.body && document.body.innerText).slice(0, 20000);
   return /thanks for your order|order (is )?confirmed|you claimed this game|game is now linked to your account/i.test(body)
-    || [...document.querySelectorAll("button, .game_area_already_owned")].some(b => b.offsetParent !== null && /^in library$|already in your steam library/i.test(text(b.innerText)));
+    || [...document.querySelectorAll("button, .game_area_already_owned")].some(b => b.offsetParent !== null && /^(in library|purchased)$|already in your steam library/i.test(text(b.innerText)));
 }
 
 /* contents: the window's webContents. seen() is called once each time the words appear. Returns stop(). */

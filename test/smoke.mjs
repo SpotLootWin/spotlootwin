@@ -399,6 +399,31 @@ for (const view of ["detailed", "simple"]) { // Install and Play in the app: the
   check(errs.length === 0, "big screen and tv: no page errors (" + errs.slice(0, 3).join(" | ") + ")");
   await ctx.close();
 }
+/* PlayStation on a PC: a member's monthly games are listed without a setting, one already taken is ticked, the page opens in
+   the member's own country's store, and always-free games stay out of the way. Without a membership nothing changes. */
+for (const member of [true, false]) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: "block", colorScheme: "dark" });
+  await ctx.route("**/*", r => { const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname));
+    if (u.host !== "localhost:8765" || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.abort();
+    r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" }); });
+  const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
+  await page.addInitScript(member => {
+    localStorage.setItem("fgr-welcome", "1"); localStorage.setItem("fgr-look-v3", "1"); localStorage.setItem("fgr-look-v2", "1"); localStorage.setItem("fgr-look", JSON.stringify({ skin: "cinema", theme: "dark", view: "simple" }));
+    const library = { PlayStation: { at: Date.now(), games: [{ t: "Taken Quest PS4 & PS5", p: "PlayStation", link: "https://store.playstation.com/en-il/product/X" }] }, "PlayStation Plus": member ? { at: Date.now(), games: [{ t: "Older Quest", p: "PlayStation" }] } : { at: Date.now(), games: [], member: false } };
+    window.addEventListener("message", e => { const d = e.data; if (!d || d.fgrApp !== true) return; const reply = x => setTimeout(() => window.postMessage({ fgrExt: true, ...x }, location.origin), 50);
+      if (d.ask === "status" || d.ask === "check") reply({ kind: d.ask, status: { PlayStation: { state: "in" } } }); if (d.ask === "library") reply({ kind: "library", library }); });
+    document.addEventListener("DOMContentLoaded", () => window.postMessage({ fgrExt: true, kind: "hello", version: "9.9.9", inApp: true }, location.origin));
+  }, member);
+  await page.goto("http://localhost:8765/index.html"); await page.waitForTimeout(1500);
+  const got = await page.evaluate(() => { const now = Date.now(), base = { store: "PlayStation Plus", platform: "PlayStation", kind: "game", needs: "Needs PS Plus", from: new Date(now - 864e5).toISOString(), to: new Date(now + 864e5).toISOString() };
+    offers.push({ ...base, id: "ps-a", title: "Fresh Quest", url: "https://store.playstation.com/en-us/search/Fresh%20Quest" }, { ...base, id: "ps-b", title: "Taken Quest", url: "https://store.playstation.com/en-us/search/Taken%20Quest" }, { ...base, id: "ps-c", store: "PlayStation", needs: undefined, to: undefined, duration: "always", title: "Forever Quest", url: "https://store.playstation.com/en-us/concept/1" });
+    ui.tab = "live"; render(); const o = id => offers.find(x => x.id === id), run = collectTargets(now).map(x => x.id);
+    return { run: run.includes("ps-a"), card: !!document.querySelector('#live [data-claim="ps-a"]'), mine: owned(o("ps-b")), forever: simpleKeep(o("ps-c")), url: o("ps-a").url }; });
+  check(got.run === member && got.card === member, "playstation, member " + member + ": this month's games are " + (member ? "" : "not ") + "listed to loot " + JSON.stringify(got));
+  check(got.mine && !got.forever && got.url === "https://store.playstation.com/en-il/search/Fresh%20Quest", "playstation, member " + member + ": taken games are ticked, always-free ones stay behind the button, the own country's store is used " + JSON.stringify(got));
+  check(errs.length === 0, "playstation: no page errors (" + errs.slice(0, 3).join(" | ") + ")");
+  await ctx.close();
+}
 await browser.close();
 if (fails.length) { console.error("FAILED:\n- " + fails.join("\n- ")); process.exit(1); }
 console.log("browser check: all passed");

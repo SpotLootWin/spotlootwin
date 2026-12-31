@@ -45,7 +45,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 
 // Store pages where a free game is claimed. "Loot it" opens these in a SpotLootWin window that is signed in to the store
 // (the same session as the store checks), unless the user chose their own browser.
-const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
+const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com|playstation\.com)(\/|$)/i;
 
 let ai = null;                                       // the user's own AI, if connected (ai.js)
 let account = null;                                  // the shared account file (account-sync.js)
@@ -124,7 +124,8 @@ async function tellFresh() {
   let offers = []; try { offers = JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return; }
   let library = {}; try { library = stores ? ((await stores.storage.local.get("library")).library) || {} : {}; } catch (e) {}
   const a = autopilot ? autopilot.state() : {}, auto = a.pauseUntil ? [] : Object.keys(a.on || {}).filter(k => a.on[k] && !(a.paused || {})[k]);
-  const list = spotted.fresh(offers, { claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn, library, off: getPrefs().off || [], auto });
+  if (auto.includes("PlayStation")) auto.push("PlayStation Plus");
+  const list = spotted.fresh(offers, { claimable: (x, now) => claims.claimable(x, now) || claims.psFree(x, now, library, true), ownedIn: claims.ownedIn, library, off: getPrefs().off || [], auto });
   const w = spotted.words(list);
   if (w) notice(w.title, w.body, () => { if (w.url && lootHere() && STORE_PAGE.test(w.url)) openLoot(w.url); else tellPage("app:open", { view: "run" }); });
 }
@@ -396,11 +397,13 @@ async function startAutopilot() {
     file: path.join(app.getPath("userData"), "autopilot.json"), version: app.getVersion(),
     paused: async () => { try { const p = JSON.parse(fs.readFileSync(path.join(work(), "autopilot-rules.json"), "utf8")).paused; return p && typeof p === "object" ? p : {}; } catch (e) { return {}; } },
     offers: async () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return []; } },
+    slow: async () => { try { return (JSON.parse(fs.readFileSync(path.join(work(), "collection.json"), "utf8")).offers || []).filter(claims.psAlways).sort((a, b) => (b.pop || 0) - (a.pop || 0)); } catch (e) { return []; } },
     library: async () => ((await stores.storage.local.get("library")).library) || {},
-    readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
-    claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
+    readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys.some(k => claimers.switchOf(k) === "PlayStation") ? [...new Set([...keys, "PlayStation", "PlayStation Plus"])] : keys, true) : null,
+    claimable: (x, now, lib) => claims.claimable(x, now) || claims.psFree(x, now, lib), ownedIn: claims.ownedIn,
     steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
       "itch.io": ({ url }) => claimers.itch({ open: storePage, url }),
+      "PlayStation": async ({ url, title }) => claimers.playstation({ open: storePage, url: claims.psUrl(url, (await stores.storage.local.get("library")).library), title, same: (a, b) => !!claims.psKey(a) && claims.psKey(a) === claims.psKey(b) }),
       "Epic Games:ai": aiHelp({ ai, open: storePage, store: "Epic Games" }), "itch.io:ai": aiHelp({ ai, open: storePage, store: "itch.io" }),
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
