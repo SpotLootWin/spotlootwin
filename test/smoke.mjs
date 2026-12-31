@@ -134,6 +134,7 @@ for (const scheme of ["dark", "light", "phone"]) {
     const wait = ms => new Promise(r => setTimeout(r, ms)), keepUp = upcoming, keepOf = offers, keepLoad = window.FGR_RELOAD, bad = [], q = s => document.querySelector("#upcoming " + s); window.FGR_RELOAD = () => {};
     if (cdText(5 * 36e5 - 1000) !== "04:59:59" || cdText(50 * 36e5) !== "2d 2h") bad.push("clock text " + cdText(5 * 36e5 - 1000) + " " + cdText(50 * 36e5));
     const from = new Date(Date.now() + 2500).toISOString(); ui.tab = "live"; upSeen = {};
+    offers = offers.filter(o => o.store !== "Epic Games");   // a real Epic game that came out in the last half hour would take the mystery game's place
     upcoming = [{ id: "t-mystery", title: "Mystery Game", store: "Epic Games", platform: "PC", kind: "game", url: "https://store.epicgames.com/en-US/free-games", from }]; render();
     const t1 = q("[data-cd]").textContent; await wait(1200); if (q("[data-cd]").textContent === t1) bad.push("clock stands still"); if (q("a.btn:not(.ghost)")) bad.push("button too early");
     await wait(2300); if (q("[data-cd]") || !q('a.btn[href$="/free-games"]')) bad.push("no button at zero");
