@@ -500,4 +500,21 @@ function itchRun(pages, opts = {}) {
   assert.equal(psKey("Ghost of Yōtei Legends (PS5)"), psKey("Ghost of Yōtei Legends")); assert.notEqual(psKey("Dead Island 2 Gold Edition"), psKey("Dead Island 2"));
   assert.equal(psUrl(LIST[1].url, library), "https://store.playstation.com/en-il/search/p2", "your own country's store"); assert.equal(psUrl(LIST[1].url, {}), LIST[1].url);
 }
+/* Always-free PlayStation games: ten a day after everything that ends, only in the daily catch-up or by hand, and two that
+   do not work end them for the day, so a changed page never leaves a pile of games for the user. */
+{
+  const { psAlways } = await import("../extension/claims.js");
+  const free = Array.from({ length: 25 }, (_, i) => ({ id: "f" + i, store: "PlayStation", title: "Free Game " + i, kind: "game", platform: "PlayStation", duration: "always", trust: "official", url: "https://store.playstation.com/en-us/concept/" + (i + 1) }));
+  assert.equal(psAlways(free[0]), true); assert.equal(psAlways({ ...free[0], needs: "Needs PS Plus" }), false); assert.equal(psAlways({ ...free[0], url: "https://evil.example/" }), false);
+  let clock = T0, answer = "pressed", got = []; const calls = [];
+  const ap = createAutopilot({ file: tmp(), offers: async () => [], slow: async () => free, library: async () => ({ PlayStation: { games: got } }), readLibraries: async () => ({ PlayStation: { games: got } }), claimable, ownedIn, now: () => clock, rereads: [],
+    steps: { PlayStation: async x => { calls.push(x.title); if (answer === "pressed") got = [...got, { t: x.title }]; return { r: answer }; } } });
+  await ap.run("manual"); assert.equal(calls.length, 0, "off: nothing"); ap.set("PlayStation", true, true);
+  await ap.run("spotted"); assert.equal(calls.length, 0, "a new list does not start them");
+  assert.equal((await ap.run("manual")).items.filter(x => x.r === "looted").length, 10); assert.equal(calls[0], "Free Game 0");
+  await ap.run("manual"); assert.equal(calls.length, 10, "ten a day, also by hand");
+  clock += day; answer = "needs-you"; assert.equal((await ap.run("daily")).items.length, 2); assert.equal(calls.length, 12);
+  clock += day; answer = "signed-out"; assert.equal((await ap.run("daily")).items.length, 1, "signed out is said once"); assert.equal(calls[12], "Free Game 12", "the two that did not work wait");
+  clock += day; answer = "pressed"; await ap.run("daily"); assert.equal(calls.length, 23); ap.stop();
+}
 console.log("autopilot: all checks passed");

@@ -26,6 +26,7 @@ export const isPs = o => !!o && /^PlayStation( Plus)?$/.test(String(o.s || o.sto
 export const psKey = t => nameKey(String(t || "").replace(/[™®©]/g, "").replace(/[\s([–-]*(?:for\s+)?\bPS[45]\b(?:\s*(?:&|and|\/|,)\s*PS[45]\b)*[\s)\]]*$/i, "").replace(/[+–—-]/g, " "));
 /* A PlayStation game that is free to keep right now: this month's PS Plus games for a member, or one free for everyone for
    a limited time. sure: only when the library has shown that this account is a member. */
+export function psAlways(o) { return !!o && o.store === "PlayStation" && o.kind === "game" && o.duration === "always" && !o.needs && o.flag !== "demo" && !DEMO.test(String(o.title)) && o.trust === "official" && /^https:\/\/store\.playstation\.com\//i.test(String(o.url || "")); }
 export function psFree(o, now, library, sure) {
   if (!isPs(o) || o.kind !== "game" || o.flag === "demo" || DEMO.test(String(o.title)) || o.duration === "always" || o.duration === "trial" || o.trust === "third" || o.trust === "via") return false;
   if (!/^https:\/\/store\.playstation\.com\//i.test(String(o.url || "")) || (o.to && Date.parse(o.to) <= now) || (o.from && (Date.parse(o.from) > now || now - Date.parse(o.from) > (o.to ? 90 : 30) * 864e5))) return false;

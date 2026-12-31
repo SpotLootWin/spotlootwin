@@ -21,6 +21,7 @@ const DONE = new Set(["looted", "already"]);
 /* A try that failed for a reason that may be gone in a moment (31 Dec 2026: half a minute after the laptop woke up, Epic
    looked signed out; ten minutes later it was signed in, and the game waited for hours). Tried again 15 minutes later,
    three times, and at once by "Loot now". */
+const SLOW_A_DAY = 10;
 const RETRY_IN = 15 * 60000, RETRIES = 3;
 const mayPass = t => !!t && (t.r === "signed-out" || t.r === "failed" || !!t.soon);
 /* The store's library was read after this moment: only a signed-in store answers that. */
@@ -36,7 +37,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt 
     const t = tried[String(o.id)];
     // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
     const back = t && (again && mayPass(t) || asked && t.r === "needs-you" || t.r === "signed-out" && ((signedInAt[switchOf(o.store)] || 0) > t.at || readSince(library, o.store, t.at)));
-    if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
+    if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.slow && t.r !== "signed-out" ? 30 * 864e5 : t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
   }
@@ -100,7 +101,13 @@ function createAutopilot(o) {
   async function runOnce(why) {
     const started = now();
     let [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry", asked: why === "manual" });
+    /* Always-free games (PlayStation) do not run out: they are taken a few a day, in the daily catch-up or by "Loot now",
+       the most popular first, after everything that has an end. */
+    const slow = why === "daily" || why === "manual" ? (o.slow ? (await o.slow().catch(() => [])) || [] : []) : [];
+    const today = Object.values(data.tried).filter(t => t.slow && started - t.at < 20 * 36e5).length;
+    const args = () => ({ now: started, library, on: data.on, tried: data.tried, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry", asked: why === "manual" });
+    const planned = () => [...planNow(), ...plan({ ...args(), offers: slow, claimable: () => true }).slice(0, Math.max(0, SLOW_A_DAY - today)).map(x => ({ ...x, slow: true }))];
+    const planNow = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry", asked: why === "manual" });
     let todo = planned();
     // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
     // browser, on the phone) is not tried, and not handed back to you as one that needs you.
@@ -132,8 +139,10 @@ function createAutopilot(o) {
           return;
         }
       }
+      let misses = 0;                                       // always-free games are in no hurry: two that did not work end them for today
       for (const x of list) {
         if (stopped) break;
+        if (x.slow && misses >= 2) continue;
         let res = await step({ url: x.u, title: x.t }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         // The game's page says signed out (Epic's checkout asks Epic's sign-in by itself, so it has a say too), or its
         // button did not open the checkout (31 Dec 2026, Another Crab's Treasure): open the checkout by its own address.
@@ -146,9 +155,10 @@ function createAutopilot(o) {
         const ask = o.steps[store + ":ai"];
         if (res.stuck && ask) res = await ask({ url: x.u, title: x.t, res }).catch(() => res);
         items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}), ...(saw ? { saw } : {}) }); own.add(x.id);
+        if (x.slow && !["pressed", "already"].includes(res.r)) misses++;
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
-          for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
+          for (const y of list.slice(list.indexOf(x) + 1)) if (!y.slow) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
           break;
         }
       }
@@ -174,7 +184,7 @@ function createAutopilot(o) {
         // GOG's claim address answers for its giveaway of the moment, which need not be this game.
         if (x.r === "already" && !mine && x.s === "GOG") { x.r = "needs-you"; x.note = "You have GOG's giveaway already, and this game is not in your GOG library: open it yourself"; }
         if (x.r === "already" && !mine) x.note = "The store says it is yours";
-        const was = data.tried[x.id], t = { r: x.r, at: started, sure: mine || own.has(x.id), ...(x.soon ? { soon: true } : {}) };
+        const was = data.tried[x.id], t = { r: x.r, at: started, sure: mine || own.has(x.id), ...(x.soon ? { soon: true } : {}), ...(x.slow ? { slow: true } : {}) };
         if (mayPass(t)) t.n = why === "retry" && mayPass(was) ? (was.n || 1) + 1 : 1;
         data.tried[x.id] = t;
       }

@@ -41,6 +41,10 @@ x = await go({ [S]: SEARCH, [G]: box(`<button>Subscribe</button>`) });
 check(x.r === "needs-you" && /membership/.test(x.note) && !x.pressed.length, "no membership: Subscribe is never pressed");
 x = await go({ [S]: SEARCH, [G]: box(`<label><input type="radio" name="o" id="plus" onclick="b.innerText='Add to Library'"> Included with PlayStation Plus</label><label><input type="radio" name="o" id="full" checked> $69.99</label><button id="b" onclick="if(this.innerText==='Add to Library')this.innerText='In library'">Add to Cart</button>`) });
 check(x.r === "pressed" && x.pressed[0] === "plus" && x.pressed.length === 2 && !x.pressed.includes("Add to Cart"), "two offers: the included one is picked, then added");
+// The box as the store wrote it on 31 Dec 2026: the radio sits in an empty label of its own, inside the offer's label.
+const nested = (n, words, on = "") => `<label data-qa="mfeCtaMain#offer${n}">${words}<span data-qa="mfeCtaMain#offer${n}#offerSelector"><input type="radio" name="activeCta" id="r${n}" data-qa="mfeCtaMain#offer${n}#offerSelector#input" ${on}></span></label>`;
+x = await go({ [S]: SEARCH, [G]: box(nested(0, "Included with PlayStation Plus", `onclick="b.innerText='Add to Library'"`) + nested(1, "$6.24 Save 75%", "checked") + `<div data-qa="mfeCtaMain#cta"><button id="b" data-qa="mfeCtaMain#cta#action" onclick="if(this.innerText==='Add to Library')this.innerText='Download to Console'">Add to Cart</button></div>`) });
+check(x.r === "pressed" && x.pressed.includes("Add to Library") && !x.pressed.includes("Add to Cart"), "the store's own markup: the included offer is found " + x.pressed.join());
 x = await go({ [S]: SEARCH, [G]: box(`<label><input type="radio" name="o" id="t"> Free trial of PlayStation Plus</label><label><input type="radio" name="o" checked> $69.99</label>${CART}`) });
 check(x.r === "ended" && !x.pressed.length, "a free trial is not a free game");
 x = await go({ [S]: SEARCH, [G]: box(`<button>Add to Library</button>`) });

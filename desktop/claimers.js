@@ -337,18 +337,19 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
    ever presses in the buy box: "Add to Cart", "Buy Now", "Pre-Order" and "Subscribe" are never pressed. A PS Plus game can
    have two offers in the box (with the membership, or at its price): the free one is picked first. The list of PS Plus
    games has no page addresses, so the store's own search is opened and only a result with exactly the game's name is followed.
-   NOT yet seen working on a real account (31 Dec 2026): a page that reads differently ends as "needs you". */
+   Pages read signed out on 31 Dec 2026; NOT yet seen working on a real account: a page that reads differently ends as "needs you". */
 const PS_URL = /^https:\/\/store\.playstation\.com\/[a-z-]+\/(search|product|concept)\//i;
 const PS_DOM = `
   const text = s => String(s || "").replace(/\\s+/g, " ").trim();
   const seen = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
   const free = s => /\\b(included|free)\\b/i.test(s) && !/trial|subscribe/i.test(s);
-  const known = /^(add to library|in library|purchased|owned|download|play|add to cart|in cart|view cart|buy now|buy|pre-?order|subscribe.*|join .*|upgrade.*|unavailable|not available.*|announced)$/i;
+  const known = /^(add to library|in library|purchased|owned|download|download to .*|play|add to cart|in cart|view cart|buy now|buy|pre-?order|subscribe.*|join .*|upgrade.*|unavailable|not available.*|announced)$/i;
   const main = [...document.querySelectorAll('[data-qa^="mfeCtaMain"]')];
   const inMain = sel => [...new Set(main.flatMap(m => [...(m.matches(sel) ? [m] : []), ...m.querySelectorAll(sel)]))].filter(seen);
   const cta = () => (main.length ? inMain("button, a[role=button]") : [...document.querySelectorAll("main button, button")].filter(seen)).find(b => known.test(text(b.innerText)));
   const signIn = () => [...document.querySelectorAll("header button, header a, button, a")].filter(seen).find(b => /^sign in$/i.test(text(b.innerText)));
-  const freeOffer = () => inMain("input[type=radio]").find(i => !i.checked && free(text((i.closest("label") || i.parentElement || {}).innerText)));`;
+  const offerOf = i => { const o = i.closest('[data-qa*="#offer"]'); let e = o; while (e && !/#offer\\d+$/.test(e.getAttribute("data-qa") || "")) e = e.parentElement; return e || i.closest("label") || i.parentElement || i; };
+  const freeOffer = () => inMain("input[type=radio]").find(i => !i.checked && free(text(offerOf(i).innerText)));`;
 const PS_PAGE = `(() => {${PS_DOM}
   const b = cta(), path = location.pathname, body = text(document.body && document.body.innerText).slice(0, 5000);
   return {
@@ -404,7 +405,7 @@ async function playstation({ open, url, title = "", same = (a, b) => a === b, li
         continue;
       }
       if (s.at !== "game" || s.btn == null) continue;
-      if (/^(in library|purchased|owned|download|play)$/.test(s.btn)) return { r: pressed ? "pressed" : "already" };
+      if (/^(in library|purchased|owned|download|download to .*|play)$/.test(s.btn)) return { r: pressed ? "pressed" : "already" };
       if (pressed || s.busy) continue;                                                  // waiting for the button to change
       if (s.btn === "add to library") { if (await act(PS_CLICK("add")) !== false) pressed = true; continue; }
       if (s.pick && !picked) { picked = true; await act(PS_CLICK("pick")); continue; }   // the free offer, beside the one with a price
@@ -428,7 +429,7 @@ const RULES = {
   "Epic Games": "Epic's terms (section 4) do not allow bots or automated use of its store. Epic can show captchas or pause free claims for a day; SpotLootWin then hands the game to you.",
   "GOG": "GOG's terms (section 11.1e) do not allow automated access. SpotLootWin only opens GOG's own giveaway claim address while you are signed in.",
   "itch.io": "itch.io's terms say nothing about bots or automated claiming, so they neither allow nor forbid it. SpotLootWin claims only games on a 100% off sale, one at a time.",
-  "PlayStation": "PlayStation's terms do not allow bots or automated use of its store, and Sony can suspend an account. SpotLootWin only presses “Add to Library” on free games: this month's PS Plus games if you are a member, and games free for everyone for a limited time. It never presses a button that costs money. New: not yet proven on a real account.",
+  "PlayStation": "PlayStation's terms do not allow bots or automated use of its store, and Sony can suspend an account. SpotLootWin only presses “Add to Library” on free games: this month's PS Plus games if you are a member, and games free for everyone, at most 10 of the always-free ones a day. It never presses a button that costs money. New: not yet proven on a real account.",
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 

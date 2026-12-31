@@ -397,6 +397,7 @@ async function startAutopilot() {
     file: path.join(app.getPath("userData"), "autopilot.json"), version: app.getVersion(),
     paused: async () => { try { const p = JSON.parse(fs.readFileSync(path.join(work(), "autopilot-rules.json"), "utf8")).paused; return p && typeof p === "object" ? p : {}; } catch (e) { return {}; } },
     offers: async () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return []; } },
+    slow: async () => { try { return (JSON.parse(fs.readFileSync(path.join(work(), "collection.json"), "utf8")).offers || []).filter(claims.psAlways).sort((a, b) => (b.pop || 0) - (a.pop || 0)); } catch (e) { return []; } },
     library: async () => ((await stores.storage.local.get("library")).library) || {},
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys.some(k => claimers.switchOf(k) === "PlayStation") ? [...new Set([...keys, "PlayStation", "PlayStation Plus"])] : keys, true) : null,
     claimable: (x, now, lib) => claims.claimable(x, now) || claims.psFree(x, now, lib), ownedIn: claims.ownedIn,
