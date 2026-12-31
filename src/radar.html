@@ -1282,7 +1282,7 @@ function railStores(){
   const rows=mine.filter(x=>!parent(x)).map(x=>({x,t:extStatus[x],kids:mine.filter(k=>parent(k)===x)}));
   const on=rows.filter(r=>r.t.state==="in"), off=rows.filter(r=>r.t.state!=="in").sort((a,b)=>(b.t.state==="out")-(a.t.state==="out"));
   const row=({x,t,kids})=>{ const inn=t.state==="in", n=st=>extLib[st]&&Array.isArray(extLib[st].games)?extLib[st].games.length:0, games=[x,...kids].reduce((s,k)=>s+n(k),0), out=k=>extLib[k]&&extLib[k].member===false;
-    const sub=(inn?[[t.user,out(x)?"not a member":""].filter(Boolean).join(" · ")]:[t.state==="out"?(x==="EA"?"EA signs you out by itself after a while":""):/^sign in once/.test(t.how||"")?"":"Could not check"])
+    const sub=(inn?[[t.user,out(x)?"not a member":""].filter(Boolean).join(" · ")]:[t.state==="out"?(x==="EA"?"EA signs you out by itself after a while":""):/^sign in once/.test(t.how||"")?"":/shut this PC out/.test(t.how||"")?"Blocks sign-in from this PC for now. Left alone for a day":"Could not check"])
       .concat(kids.map(k=>inn&&out(k)?k+": not a member":"With "+k)).filter(Boolean);
     return `<li class="srow ${inn?"on":"off"}">${storeTile(x)}<span class="sttl"${t.how?` title="${esc(t.how)}"`:""}>${esc(x)}${sub.map(l=>`<small>${esc(l)}</small>`).join("")}</span>${inn?`<span class="yes">${games?games.toLocaleString()+(games===1?" game":" games"):""}<span role="img" aria-label="Signed in" title="Signed in" style="display:grid">${YES_SVG}</span></span>`:`<button class="rbtn" data-act="ext-signin" data-v="${esc(x)}" aria-label="Sign in to ${esc(x)}">Sign in</button><button class="rx" data-act="store-drop" data-v="${esc([x,...kids].join("|"))}" aria-label="I don't use ${esc([x,...kids].join(" or "))}" title="I don't use ${esc([x,...kids].join(" or "))}: hide it everywhere">×</button>`}</li>`; };
   return `<div class="rhead"><span class="lbl">Your stores</span><button class="rbtn quiet" data-act="lib-refresh" title="Bought or collected something? Read your games from every store again"${libBusy?" disabled":""}>${libBusy?"Reading…":"Refresh"}</button></div>`
@@ -1939,7 +1939,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.20";
+const EXT_WANT="0.9.21";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

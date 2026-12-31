@@ -40,5 +40,18 @@ assert.ok(windows <= 3, "at most a window every half hour: " + windows); assert.
 // signing in and out still shows within seconds, also while another check has only just ended
 await run(600e3); gogIn = false; cookie("www.gog.com"); await run(10e3); assert.equal(store.status.GOG.state, "out", "signed out");
 gogIn = true; cookie("www.gog.com", "gog-al"); await run(130e3); assert.equal(store.status.GOG.state, "in", "signed in again right after a check: seen once its pause is over");
+// Ubisoft shuts this PC out: seen once, then left alone for a day, unless you ask for that store yourself
+{
+  let shut = true; const opened = () => [...log].filter(u => /ubisoft/.test(u)).length, log = [], make = chrome.tabs.create;
+  chrome.tabs.create = async o => { log.push(o.url); return make(o); };
+  chrome.scripting.executeScript = async o => [{ result: o.target.allFrames ? shut : "" }];
+  const B = await import("../extension/background.js"), go = async (...a) => { const p = B.checkAll(...a); await run(60e3); return p; };
+  store.mine = ["Ubisoft"]; store.status = {};
+  const st = await go(["Ubisoft"]); assert.match(st.Ubisoft.how, /shut this PC out/); assert.equal(st.Ubisoft.state, "unknown"); assert.equal(opened(), 1);
+  await go(null); await go(["Ubisoft", "Meta"]); assert.equal(opened(), 1, "left alone");
+  await run(12 * 3600e3); await go(null); assert.equal(opened(), 1, "still, half a day later");
+  await run(13 * 3600e3); shut = false; await go(null); assert.equal(opened(), 2, "looked at again after a day"); assert.ok(!store.status.Ubisoft.blockedAt);
+  await run(7 * 3600e3); await go(null); assert.equal(opened(), 2, "and at most once a day by itself");
+}
 realTimeout(() => process.exit(0), 0);
 console.log("store checks do not set themselves off");

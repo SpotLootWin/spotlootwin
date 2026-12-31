@@ -278,6 +278,12 @@ function createStoreHost(o) {
         if (!t.bw || t.bw.isDestroyed()) throw new Error("Cannot access contents of the page");
         const code = "(" + String(func) + ")(..." + JSON.stringify(args || []) + ")";
         let timer;
+        if (target.allFrames) {
+          const frames = t.bw.webContents.mainFrame ? t.bw.webContents.mainFrame.framesInSubtree : [];
+          const each = frames.map(f => Promise.resolve().then(() => f.executeJavaScript(code)).then(r => ({ result: r === undefined ? null : r }), () => ({ result: null })));
+          const late = new Promise(r => { timer = setTimeout(() => r({ result: null }), SCRIPT_TIMEOUT); });
+          return Promise.all(each.map(p => Promise.race([p, late]))).finally(() => clearTimeout(timer));
+        }
         // Run in the page itself, so a read that asks the store (Steam's "what do I own") goes out from the store's own address.
         const run = t.bw.webContents.executeJavaScript(code);
         const out = await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page did not answer")), SCRIPT_TIMEOUT); })]).finally(() => clearTimeout(timer));

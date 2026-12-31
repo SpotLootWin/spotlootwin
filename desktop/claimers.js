@@ -74,6 +74,9 @@ const EPIC_PAGE = `(() => {
     eula: !!document.querySelector("input#agree"),
     thanks: /thanks for your order|order (is )?confirmed/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
     region: /unavailable in your (country|region)/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
+    purchase: /^\\/(store\\/)?purchase/.test(location.pathname),
+    at: location.pathname.slice(0, 80),
+    asks: text((document.querySelector('[role="dialog"], [aria-modal="true"]') || {}).innerText).slice(0, 160),
   };
 })()`;
 const EPIC_CLICK = what => `(() => {
@@ -120,6 +123,7 @@ const EPIC_CHECKOUT = epicCheckout(false), EPIC_CHECKOUT_ALL = epicCheckout(true
    account sign-in it comes straight back to the game, signed in; otherwise it stays on the sign-in form. */
 const OUT_LOOKS = 8, LOGIN_LOOKS = 40;                // 30 seconds: a PC that has just woken up is slow
 const EPIC_RENEW = url => `(() => { location.href = ${JSON.stringify("https://www.epicgames.com/id/login?lang=en-US&noHostRedirect=true&redirectUrl=" + encodeURIComponent(url))}; return true; })()`;
+const PRESS_AGAIN = 14;    // looks (about 10 seconds): a button pressed before the page was ready does nothing
 const PAID_LOOKS = 4;      // a checkout can show the full price for a moment before the 100% discount is taken off
 
 /**
@@ -134,13 +138,14 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
   let page;
   try { page = await open(url); } catch (e) { return { r: "failed", note: "The Epic page did not open" }; }
   const end = Date.now() + limit;
-  let pressed = false, ordered = false, seenCheckout = false, paid = 0, out = 0, renewed = false;
+  let pressed = false, ordered = false, seenCheckout = false, paid = 0, out = 0, renewed = false, since = 0, presses = 0, last = {}, cont = 0;
   try {
     while (Date.now() < end) {
       await wait(tick);
       let s = null;
       try { s = await page.main(EPIC_PAGE); } catch (e) { s = null; }
       if (!s) continue;
+      last = s;
       if (!pressed && (s.login || s.logged === "false")) {
         if (++out < (renewed ? LOGIN_LOOKS : OUT_LOOKS)) continue;
         if (renewed) return { r: "signed-out" };
@@ -156,12 +161,15 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         if (s.btn && /in library|owned|^play\b|installed/.test(s.btn)) return { r: "already" };   // a disabled "In Library" is owned, not loading
         if (s.btn == null || s.btn === "" || s.busy) continue;                        // still loading
         if (!/^get$|^free$|^get it free$|^claim/.test(s.btn)) return { r: "needs-you", soon: true, note: "Epic's button says “" + s.btn.slice(0, 40) + "”" };
-        if (await page.main(EPIC_CLICK("get"))) pressed = true;
+        if (await page.main(EPIC_CLICK("get"))) { pressed = true; presses = 1; }
         continue;
       }
       if (s.yes) { await page.main(EPIC_CLICK("yes")); continue; }                    // "contains something you already have"
       if (s.eula) { await page.main(EPIC_CLICK("eula")); continue; }                  // the licence agreement, once per account
+      if (s.cont && cont < 2) { cont++; await page.main(EPIC_CLICK("continue")); continue; }   // a notice shown after Get ("device not supported")
       const frames = page.frames().filter(f => /epicgames\.com\/(store\/)?purchase|\/purchase\?/i.test(f.url));
+      if (s.purchase) frames.push({ run: js => page.main(js) });                      // the checkout took over the whole page
+      if (!frames.length && !seenCheckout && ++since >= PRESS_AGAIN && presses < 2 && /^get$|^free$|^get it free$|^claim/.test(s.btn || "") && !s.busy) { presses++; await page.main(EPIC_CLICK("get")); continue; }
       for (const f of frames) {
         let c = null;
         try { c = await f.run(EPIC_CHECKOUT); } catch (e) { c = null; }
@@ -176,7 +184,10 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         if (c.error && ordered) return { r: "needs-you", note: "Epic's checkout showed an error" };
       }
     }
-    return { r: "needs-you", ...(ordered ? {} : { soon: true }), note: seenCheckout ? "Epic's checkout did not finish" : pressed ? "Epic's checkout did not open" : "The Epic page did not finish loading" };
+    // What was on the page, for finding out why (kept in autopilot.json on this PC): addresses go in without their queries.
+    let saw = null;
+    if (!seenCheckout) try { saw = { btn: last.btn, at: last.at, asks: last.asks, presses, frames: page.frames().map(f => { try { const u = new URL(f.url); return u.hostname + u.pathname.slice(0, 40); } catch (e) { return ""; } }).filter(Boolean).slice(0, 8) }; } catch (e) {}
+    return { r: "needs-you", ...(ordered ? {} : { soon: true }), ...(pressed && !seenCheckout ? { unopened: true } : {}), ...(saw ? { saw } : {}), note: seenCheckout ? "Epic's checkout did not finish" : pressed ? "Epic's checkout did not open" : "The Epic page did not finish loading" };
   } finally { try { page.close(); } catch (e) {} }
 }
 
