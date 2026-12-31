@@ -13,7 +13,7 @@ import { noteApp, cleanItems, runList, openApp, openRun, pollFeed, appUrl, onNot
 //              through the Connector; while they exist you are signed in, when they go you are signed out.
 export const STORES = [
   { key: "Steam", login: "https://store.steampowered.com/login/", domains: ["store.steampowered.com"], check: { cookie: "steamLoginSecure", domain: "store.steampowered.com" }, library: "https://store.steampowered.com/account/licenses/" },
-  { key: "GOG", login: "https://www.gog.com/en/account", domains: ["gog.com"], check: { json: "https://www.gog.com/userData.json", flag: "isLoggedIn", user: "username" }, library: "https://www.gog.com/en/account" },
+  { key: "GOG", login: "https://login.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen", domains: ["gog.com"], check: { json: "https://www.gog.com/userData.json", flag: "isLoggedIn", user: "username" }, library: "https://www.gog.com/en/account" },
   { key: "Epic Games", login: "https://www.epicgames.com/id/login", domains: ["epicgames.com"], check: { page: "https://accounts.epicgames.com/account/personal" }, library: "https://accounts.epicgames.com/account/transactions" },
   { key: "itch.io", login: "https://itch.io/login", domains: ["itch.io"], check: { page: "https://itch.io/my-purchases" }, library: "https://itch.io/my-purchases" },
   { key: "IndieGala", login: "https://www.indiegala.com/login", domains: ["indiegala.com"], check: { page: "https://www.indiegala.com/library", outIf: "name=\"password\"|login-form" }, library: "https://www.indiegala.com/library" },
@@ -219,7 +219,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     await put("status", st); await broadcast(st); return true;
   };
   if (s.check.tab && onSite) { if (await blocked()) return; setTimeout(() => { blocked().catch(() => {}); }, 5000); }   // the message can come a moment after the page
-  if (LOGINISH.test(tab.url)) { p.seenLogin = true; await put("pending", pending); return; }
+  // GOG's "you are signed in" step has "login" in its address too
+  if (LOGINISH.test(tab.url) && !/^https:\/\/www\.gog\.com\/on_login_success/.test(tab.url)) { p.seenLogin = true; await put("pending", pending); return; }
   let r = s.check.tab ? (await checkAll([p.key]))[p.key] : await check(s);
   if (r.state !== "in" && s.check.learn && p.seenLogin && onSite) { if (await learnFrom(p.key, p.before)) r = await check(s); }
   if (r.state === "in") {
@@ -230,6 +231,8 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     checkAll([p.key]).catch(() => {});
   }
 });
+// Tab numbers are only good until the browser closes: a sign-in left open then is forgotten at the next start.
+chrome.runtime.onStartup.addListener(() => put("pending", {}));
 chrome.tabs.onRemoved.addListener(async tabId => { const pending = (await get("pending")) || {}; if (pending[tabId]) { delete pending[tabId]; await put("pending", pending); } });
 
 /* ---------- Signing in through Chrome for the SpotLootWin app for Windows ----------

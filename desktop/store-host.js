@@ -11,8 +11,8 @@
 //  - storage is one JSON file in the app's data folder;
 //  - the app window itself plays the part of "the SpotLootWin tab", so the Connector's messages reach the page.
 // Signing in happens on each store's own page in a visible SpotLootWin window, one store at a time; the session keeps
-// the cookie the store sets. Nothing here reads, keeps or fills in a password: the sign-in windows get signin-preload.js, which only
-// shows where the user's own saved passwords are.
+// the cookie the store sets. Nothing here reads, keeps or fills in a password: a bar above the store's page (signin-bar.html) says what to do,
+// and where the user's own saved passwords are.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -24,8 +24,8 @@ const PICTURES_EVERY = 24 * 60;                      // minutes: picture lookups
 const PICTURES_FIRST = 5;                            // minutes after start
 const SCRIPT_TIMEOUT = 8000;                         // a page that does not answer a read in time counts as "not yet"
 const HOST_ALARMS = { steamNames: true };            // alarms the app runs its own way (see pictures below)
-// Google refuses its sign-in inside app browsers (since 30 Sep 2021); Apple's works. Say so instead of a dead end.
-const BLOCKED_SIGNIN = /^https:\/\/accounts\.google\.com\//i;
+const { WAYS, COVERS, isGoogle, words } = require("./signin-help.js");
+const KEEP_DAYS = 30;                                // a sign-in not used for this long is not brought back
 
 /* Storage: chrome.storage.local over one JSON file, written a moment after the last change and when the app quits. */
 function createStorage(file) {
@@ -70,25 +70,65 @@ function cleanAgent(ua) { return String(ua || "").replace(/\s(?:Electron|spotloo
  * @param {() => object} o.appWindow  the main SpotLootWin window, or null
  * @param {string} [o.icon]     window icon for sign-in windows
  * @param {boolean} [o.quiet]   start without the first checks (the app's smoke test)
- * @param {string} [o.signinPreload]  script for sign-in windows and their frames (points to Chrome's saved passwords)
+ * @param {{file: string, protect: (s: string) => string, unprotect: (s: string) => string}} [o.keep]  keeps session-only sign-ins over a restart
+ * @param {string} [o.signinPreload]  script for store pages and their frames (passkeys)
+ * @param {() => void} [o.passwords]   opens the user's saved passwords in their browser
  */
 function createStoreHost(o) {
-  const { BrowserWindow, session, shell, dialog } = o.electron;
+  const { BrowserWindow, WebContentsView, session, shell } = o.electron;
   const ses = session.fromPartition(PARTITION);
   const storage = createStorage(o.dataFile);
   const manifest = JSON.parse(fs.readFileSync(path.join(o.extensionDir, "manifest.json"), "utf8"));
   const ev = { msg: listeners(), installed: listeners(), startup: listeners(), alarm: listeners(), updated: listeners(), removed: listeners(), cookie: listeners(), note: listeners() };
   const tabs = new Map(), windows = new Map(), timers = new Map(), alarms = {};
-  let nextTab = 100, nextWin = 10, googleTold = 0, B = null, pictureTimer = null, stopped = false;
+  let nextTab = 100, nextWin = 10, B = null, pictureTimer = null, stopped = false;
   const signInContents = new WeakSet();               // the visible sign-in windows and the store pop-ups they open
   const signInPrefs = () => ({ partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
     ...(o.signinPreload ? { preload: o.signinPreload, nodeIntegrationInSubFrames: true } : {}) });
   const popupPrefs = () => { const p = signInPrefs(); delete p.partition; return p; };   // a pop-up keeps its opener's session
+  /* What a sign-in window tells the user (signin-help.js, shown in signin-bar.html above the store's page). */
+  const say = (t, step) => {
+    if (!t || !t.bw || t.bw.isDestroyed()) return;
+    if (step) t.step = step;
+    const g = windows.get(t.windowId) || {}, waiting = [...tabs.values()].filter(x => x.windowId === t.windowId && !x.shown).length;
+    t.bw.webContents.send("signin:say", words(t.store, t.step || "start", g.shown || 1, (g.shown || 1) + waiting));
+  };
+  /* Google's sign-in is turned away inside apps: it is never opened. The user gets the store's other way in instead. */
+  const noGoogle = (wc, t, popup) => {
+    const stop = (e, url, inPlace, isMain) => { if (isMain === false || !isGoogle(url)) return; e.preventDefault(); if (popup) popup.close(); say(t, "google"); };
+    wc.on("will-navigate", stop); wc.on("will-redirect", stop);
+    // a page that got there another way
+    wc.on("did-navigate", (e, url) => { if (!isGoogle(url)) return; if (popup) popup.close(); else if (t.bw) load(t, signInPage(t)); say(t, "google"); });
+  };
+  const signInPage = t => t.login || t.url;
   /* A store's own sign-in pop-up (for example "Sign in with Steam" on Epic): a SpotLootWin window in the same session,
-     with the same help, and the same rule for its own pop-ups. */
-  const popupRules = wc => {
-    wc.setWindowOpenHandler(({ url }) => /^https:\/\//i.test(url) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: o.icon, width: 520, height: 760, webPreferences: popupPrefs() } } : { action: "deny" });
-    if (wc.on) wc.on("did-create-window", child => { if (child && child.webContents) { signInContents.add(child.webContents); popupRules(child.webContents); } });
+     and the same rules for its own pop-ups. */
+  const popupRules = (wc, t) => {
+    wc.setWindowOpenHandler(({ url }) => {
+      if (isGoogle(url)) { say(t, "google"); return { action: "deny" }; }
+      // some stores open an empty window first and send it on afterwards
+      return /^https:\/\/|^about:blank$|^$/i.test(url) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: o.icon, width: 520, height: 760, webPreferences: popupPrefs() } } : { action: "deny" };
+    });
+    if (wc.on) wc.on("did-create-window", child => { if (child && child.webContents) { signInContents.add(child.webContents); noGoogle(child.webContents, t, child); popupRules(child.webContents, t); } });
+  };
+  const signInTab = bar => [...tabs.values()].find(t => t.view && t.bw && !t.bw.isDestroyed() && t.bw.webContents === bar) || null;
+  const page = t => (t.view || t.bw).webContents;       // the store's page: a sign-in window shows it below the bar
+  /* The bar's buttons. Each opens or presses the store's own page or link; nothing is typed for the user. */
+  const signInDo = {
+    ready: t => say(t),
+    async way(t) {
+      const w = WAYS[t.store]; if (!w) return;
+      if (!w.go) return say(t, t.step === "way" ? "start" : "way");
+      say(t, "way");
+      if (w.url) return load(t, w.url);
+      const press = () => page(t).executeJavaScript("(() => { const e = document.querySelector(" + JSON.stringify(w.press) + "); if (!e) return false; e.click(); return true; })()").catch(() => false);
+      if (await press()) return;
+      load(t, signInPage(t));                          // the link is on the store's sign-in page: go there first
+      for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); if (!tabs.has(t.id) || t.step !== "way") return; if (!t.loading && await press()) return; }
+    },
+    back(t) { say(t, "start"); load(t, signInPage(t)); },
+    skip(t) { closeTab(t, false); },
+    chrome() { if (o.passwords) o.passwords(); },
   };
 
   /* The session that holds the sign-ins: plain Chrome to the stores, no permissions, no downloads. */
@@ -99,7 +139,7 @@ function createStoreHost(o) {
 
   const appTab = () => { const w = o.appWindow(); if (!w || w.isDestroyed()) return null; return { id: APP_TAB, windowId: 1, url: w.webContents.getURL() || o.appUrl(), active: true, status: "complete" }; };
   const tabInfo = t => {
-    const url = t.bw && !t.bw.isDestroyed() ? t.bw.webContents.getURL() : "";
+    const url = t.bw && !t.bw.isDestroyed() ? page(t).getURL() : "";
     // As in Chrome: url is the page that is showing, pendingUrl the one still on its way.
     return { id: t.id, windowId: t.windowId, url: t.bw ? (url === "about:blank" && t.pending ? "" : url) : t.url, pendingUrl: t.pending || "", active: !!t.shown, status: t.loading ? "loading" : "complete" };
   };
@@ -107,37 +147,47 @@ function createStoreHost(o) {
   /* A hidden window for reading a store page, or a visible one for signing in. */
   function makeWindow(t, group) {
     const signIn = group.kind === "signin";
+    let room = 900; try { room = o.electron.screen.getPrimaryDisplay().workAreaSize.height; } catch (e) {}
     const bw = new BrowserWindow({
-      show: false, width: signIn ? group.width || 520 : 1280, height: signIn ? group.height || 760 : 900, skipTaskbar: !signIn,
+      show: false, width: signIn ? group.width || 520 : 1280, height: signIn ? Math.min((group.height || 760) + 100, room) : 900, skipTaskbar: !signIn,
       autoHideMenuBar: true, title: "SpotLootWin: sign in", icon: o.icon,
-      webPreferences: signIn ? { ...signInPrefs(), backgroundThrottling: false } : { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
+      webPreferences: signIn ? { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, preload: path.join(__dirname, "signin-bar.js") } : { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false,
         backgroundThrottling: false, offscreen: group.kind === "offscreen",
         // the same script, which in a reader only keeps store pages from asking for a passkey (see signin-preload.js)
         ...(o.signinPreload ? { preload: o.signinPreload, nodeIntegrationInSubFrames: true } : {}) }
     });
-    const wc = bw.webContents;
+    let wc = bw.webContents;
+    if (signIn) {
+      // The window itself holds only the bar; the store's page is a view of its own below it.
+      t.view = new WebContentsView({ webPreferences: { ...signInPrefs(), backgroundThrottling: false } });
+      wc = t.view.webContents; t.barHeight = 96;
+      const fit = () => { if (bw.isDestroyed()) return; const [w, h] = bw.getContentSize(); t.view.setBounds({ x: 0, y: t.barHeight, width: w, height: Math.max(0, h - t.barHeight) }); };
+      t.fit = fit; bw.contentView.addChildView(t.view); fit(); bw.on("resize", fit);
+      bw.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      bw.webContents.on("will-navigate", e => e.preventDefault());
+      bw.on("focus", () => { if (!wc.isDestroyed()) wc.focus(); });          // typing goes to the store's page
+      bw.webContents.on("page-title-updated", e => e.preventDefault());
+      bw.loadFile(path.join(__dirname, "signin-bar.html")).catch(() => {});
+      wc.once("destroyed", () => { if (!bw.isDestroyed()) bw.close(); });   // a page that closes itself closes its window
+    }
     try { wc.setAudioMuted(true); } catch (e) {}
     if (group.kind === "offscreen") { try { wc.setFrameRate(4); } catch (e) {} }        // draws (so the page renders its list), but slowly
-    // Readers never open more windows and never get the sign-in help. On a sign-in page, the store's own sign-in pop-ups open as
+    // Readers never open more windows. On a sign-in page, the store's own sign-in pop-ups open as
     // SpotLootWin windows in the same session (popupRules); app links such as steam:// are not followed.
-    if (signIn) { signInContents.add(wc); popupRules(wc); } else wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    if (signIn) {
+      signInContents.add(wc); popupRules(wc, t); noGoogle(wc, t);
+      if (COVERS[t.store]) wc.on("dom-ready", () => { wc.insertCSS(COVERS[t.store]).catch(() => {}); });
+    } else wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (e, url) => { if (!/^https?:|^about:blank$/i.test(url)) e.preventDefault(); });
     const done = () => { t.loading = false; t.loaded = true; t.pending = ""; ev.updated.emit(t.id, { status: "complete" }, tabInfo(t)); };
     wc.on("did-start-loading", () => { t.loading = true; });
     wc.on("did-finish-load", done);
     wc.on("did-fail-load", (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) done(); });   // -3: replaced by another navigation
     wc.on("did-navigate-in-page", (e, url, isMain) => { if (isMain !== false) done(); });
-    wc.on("did-navigate", (e, url) => {
-      t.pending = "";
-      if (signIn && BLOCKED_SIGNIN.test(url) && Date.now() - googleTold > 60000) {
-        googleTold = Date.now();
-        dialog.showMessageBox(bw, { type: "info", message: "Google does not allow its sign-in inside apps",
-          detail: "Sign in to this store with its email and password instead. If you only ever used Google there, use the store's \"Forgot password\" with your Google email address to set a password." }).catch(() => {});
-      }
-    });
+    wc.on("did-navigate", () => { t.pending = ""; });
     if (signIn) {
       wc.on("page-title-updated", (e, title) => { e.preventDefault(); bw.setTitle("Sign in · " + String(title || "").slice(0, 80) + " · SpotLootWin"); });
-      bw.on("closed", () => { if (tabs.has(t.id)) closeTab(t, true); });
+      bw.on("closed", () => { if (!wc.isDestroyed()) wc.close(); if (tabs.has(t.id)) closeTab(t, true); });
     }
     return bw;
   }
@@ -145,7 +195,7 @@ function createStoreHost(o) {
   function load(t, url) {
     t.url = url; t.pending = url; t.loading = true;
     if (!t.bw) return;
-    t.bw.webContents.loadURL(url).catch(() => {});     // redirects and stopped loads reject; the events above say how it went
+    page(t).loadURL(url).catch(() => {});     // redirects and stopped loads reject; the events above say how it went
   }
 
   /* A sign-in group shows one store at a time; the next appears when the one before closes. */
@@ -154,7 +204,8 @@ function createStoreHost(o) {
     if ([...tabs.values()].some(t => t.windowId === group.id && t.shown)) return;
     const t = [...tabs.values()].find(x => x.windowId === group.id && !x.shown);
     if (!t) { windows.delete(group.id); return; }
-    t.shown = true;
+    t.shown = true; group.shown = (group.shown || 0) + 1;
+    if (!t.store) { t.login = t.url; t.store = ((B && B.STORES || []).find(s => s.login === t.url) || {}).key || ""; }
     if (!t.bw) { t.bw = makeWindow(t, group); load(t, t.url); }
     t.bw.show(); t.bw.focus();
   }
@@ -163,7 +214,7 @@ function createStoreHost(o) {
     // A store's sign-in page that is already open or waiting its turn is never opened a second time (Start pressed twice,
     // or a store's own sign-in asked for again): the one there is brought to the front instead.
     if (group.kind === "signin" && url && url !== "about:blank") {
-      const same = [...tabs.values()].find(x => x.url === url && (windows.get(x.windowId) || {}).kind === "signin");
+      const same = [...tabs.values()].find(x => (x.login || x.url) === url && (windows.get(x.windowId) || {}).kind === "signin");
       if (same) { if (same.shown && same.bw && !same.bw.isDestroyed()) { if (same.bw.isMinimized && same.bw.isMinimized()) same.bw.restore(); same.bw.show(); same.bw.focus(); } return same; }
     }
     const t = { id: nextTab++, windowId: group.id, url: url || "about:blank", bw: null, shown: false, loading: false };
@@ -276,16 +327,16 @@ function createStoreHost(o) {
       async executeScript({ target, func, args } = {}) {
         const t = getTab(target && target.tabId);
         if (!t.bw || t.bw.isDestroyed()) throw new Error("Cannot access contents of the page");
-        const code = "(" + String(func) + ")(..." + JSON.stringify(args || []) + ")";
+        const wc = page(t), code = "(" + String(func) + ")(..." + JSON.stringify(args || []) + ")";
         let timer;
         if (target.allFrames) {
-          const frames = t.bw.webContents.mainFrame ? t.bw.webContents.mainFrame.framesInSubtree : [];
+          const frames = wc.mainFrame ? wc.mainFrame.framesInSubtree : [];
           const each = frames.map(f => Promise.resolve().then(() => f.executeJavaScript(code)).then(r => ({ result: r === undefined ? null : r }), () => ({ result: null })));
           const late = new Promise(r => { timer = setTimeout(() => r({ result: null }), SCRIPT_TIMEOUT); });
           return Promise.all(each.map(p => Promise.race([p, late]))).finally(() => clearTimeout(timer));
         }
         // Run in the page itself, so a read that asks the store (Steam's "what do I own") goes out from the store's own address.
-        const run = t.bw.webContents.executeJavaScript(code);
+        const run = wc.executeJavaScript(code);
         const out = await Promise.race([run, new Promise((_, no) => { timer = setTimeout(() => no(new Error("The page did not answer")), SCRIPT_TIMEOUT); })]).finally(() => clearTimeout(timer));
         return [{ result: out === undefined ? null : out, frameId: 0 }];
       },
@@ -348,12 +399,42 @@ function createStoreHost(o) {
     }
   }
 
+  /* Some stores only give a sign-in that ends when the browser closes, so each restart or update of the app signed the
+     user out. Those are kept the way a browser that "continues where you left off" does: in one file, encrypted by the
+     system (never kept where it can't be), for the stores' own sites only, and brought back at the next start. */
+  const keepSites = () => [...new Set((B && B.STORES || []).flatMap(s => [...s.domains, ...(B.handoffSites ? B.handoffSites(s.key) : [])]))];
+  let keepTimer = null, keepBusy = Promise.resolve();
+  function keepSoon() { if (!o.keep || stopped || keepTimer) return; keepTimer = setTimeout(() => { keepTimer = null; keepBusy = keepBusy.then(keepNow).catch(() => {}); }, 5000); if (keepTimer.unref) keepTimer.unref(); }
+  async function keepNow() {
+    const sites = keepSites();
+    const list = (await ses.cookies.get({})).filter(c => c.session && sites.some(d => { const h = String(c.domain || "").replace(/^\./, ""); return h === d || h.endsWith("." + d); }));
+    const text = o.keep.protect(JSON.stringify({ at: Date.now(), list }));
+    if (stopped) return;
+    fs.writeFileSync(o.keep.file + ".new", text, { mode: 0o600 }); fs.renameSync(o.keep.file + ".new", o.keep.file);
+  }
+  async function bringBack() {
+    if (!o.keep || !fs.existsSync(o.keep.file)) return;
+    let saved = null; try { saved = JSON.parse(o.keep.unprotect(fs.readFileSync(o.keep.file, "utf8"))); } catch (e) {}
+    if (!saved || !Array.isArray(saved.list) || !(Date.now() - saved.at < KEEP_DAYS * 864e5)) { try { fs.rmSync(o.keep.file, { force: true }); } catch (e) {} return; }
+    for (const c of saved.list) {
+      const url = (c.secure ? "https://" : "http://") + String(c.domain).replace(/^\./, "") + (c.path || "/");
+      try {
+        if ((await ses.cookies.get({ url, name: c.name })).length) continue;       // a newer one is there
+        await ses.cookies.set({ url, name: c.name, value: c.value, path: c.path || "/", secure: !!c.secure, httpOnly: !!c.httpOnly, sameSite: c.sameSite || "unspecified", ...(c.hostOnly ? {} : { domain: c.domain }) });
+      } catch (e) {}
+    }
+  }
+
   async function start() {
     globalThis.chrome = chrome;
     globalThis.fetch = hostFetch;
     const first = !Object.keys(storage.peek()).length;
+    // Tab numbers start again with the app: a sign-in left open when it closed must not be taken for one of today's tabs.
+    await storage.local.set({ pending: {} });
+    await bringBack();
     await storage.local.set({ app: o.appUrl() });
     B = await import(pathToFileURL(path.join(o.extensionDir, "background.js")).href);
+    if (o.keep && !o.quiet) { ev.cookie.addListener(({ cookie }) => { if (cookie && cookie.session) keepSoon(); }); }
     if (o.quiet) return B;                               // the smoke test: no store is contacted
     if (first) ev.installed.emit({ reason: "install" });
     ev.startup.emit();
@@ -365,7 +446,7 @@ function createStoreHost(o) {
 
   function stop() {
     stopped = true;
-    clearTimeout(pictureTimer);
+    clearTimeout(pictureTimer); clearTimeout(keepTimer);
     for (const t of timers.values()) clearInterval(t); timers.clear();
     for (const t of [...tabs.values()]) { try { if (t.bw && !t.bw.isDestroyed()) t.bw.destroy(); } catch (e) {} }
     tabs.clear(); windows.clear();
@@ -393,12 +474,19 @@ function createStoreHost(o) {
     return out;
   }
 
-  /* True only for a visible sign-in window or a pop-up it opened: the only pages that get the sign-in help. */
+  /* True only for a visible sign-in window or a pop-up it opened: where a passkey may be asked for after a press. */
   const isSignIn = wc => !!wc && signInContents.has(wc) && !(wc.isDestroyed && wc.isDestroyed()) && (!wc.session || wc.session === ses);
+  if (o.electron.ipcMain) { try { o.electron.ipcMain.on("signin:do", (e, what) => {
+    const t = signInTab(e.sender); if (t && Object.hasOwn(signInDo, what)) Promise.resolve(signInDo[what](t)).catch(() => {}); });
+  o.electron.ipcMain.on("signin:height", (e, h) => { const t = signInTab(e.sender); if (t && h > 0 && h < 400) { t.barHeight = Math.round(h); t.fit(); } }); } catch (e) {} }
+  /* A store window that is not a sign-in window (a game's page, a downloader's sign-in): Google is not opened there
+     either. Returns what to tell the user. */
+  const storeAt = url => { try { const h = new URL(url).hostname; return ((B && B.STORES || []).find(s => s.domains.some(d => h === d || h.endsWith("." + d))) || {}).key || ""; } catch (e) { return ""; } };
+  const googleWords = url => { const s = storeAt(url); return s ? words(s, "google", 1, 1) : { title: "Google sign-in does not work inside apps", text: "Sign in with your email and password for this store instead. No password? Use \"Forgot password\" on its page." }; };
   /* Tells signin-preload.js which kind of window it is in: "signin", or "reader" for everything else. */
   if (o.electron.ipcMain) { try { o.electron.ipcMain.on("slw:window-kind", e => { e.returnValue = isSignIn(e.sender) ? "signin" : "reader"; }); } catch (e) {} }
 
-  return { chrome, fetch: hostFetch, ask, start, stop, selfTest, pictures, isSignIn, session: ses, storage, _tabs: tabs, _windows: windows, _timers: timers };
+  return { chrome, fetch: hostFetch, ask, start, stop, selfTest, pictures, isSignIn, isGoogle, googleWords, keepNow, session: ses, storage, _tabs: tabs, _windows: windows, _timers: timers };
 }
 
 module.exports = { createStoreHost, createStorage, cleanAgent, PARTITION, APP_TAB, PICTURES_EVERY };

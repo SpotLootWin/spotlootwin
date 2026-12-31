@@ -9,9 +9,10 @@ const F = require("../desktop/signin-preload.js");
 /* ---------- no passwords, anywhere in the app ---------- */
 assert.ok(!fs.existsSync(new URL("../desktop/passwords.js", import.meta.url)));
 const read = f => fs.readFileSync(new URL("../desktop/" + f, import.meta.url), "utf8");
-const pre = read("signin-preload.js"), main = read("main.js");
-assert.doesNotMatch(pre, /\.value\b|keydown|keypress|"input"|"submit"/, "the sign-in window's script never looks at what is typed");
-assert.deepEqual([...pre.matchAll(/ipc\.(?:send|invoke)\(([^)]*)\)/g)].map(m => m[1]).sort(), ['"signin:box"', '"signin:chrome-passwords"', '"signin:hide-hint"'], "and sends the app no data at all");
+const pre = read("signin-preload.js"), bar = read("signin-bar.js"), html = read("signin-bar.html"), main = read("main.js");
+for (const f of [pre, bar]) assert.doesNotMatch(f, /\.value\b|keydown|keypress|"input"|"submit"/, "no script here looks at what is typed");
+assert.doesNotMatch(html, /<input|<form/, "and SpotLootWin's own bar has nothing to type in");
+assert.doesNotMatch(pre, /ipcRenderer\.(send|invoke)\(/, "the script in the store's page sends the app nothing");
 assert.match(main, /"sign-ins\.json", "sign-ins\.json\.new"\]\) \{ try \{ fs\.rmSync/, "what earlier versions saved is deleted at start");
 assert.doesNotMatch(main, /Remember store passwords|createVault/);
 
@@ -38,6 +39,22 @@ assert.doesNotMatch(main, /Remember store passwords|createVault/);
   }
   const { ctx } = make("signin", true);
   assert.equal(await ctx.navigator.credentials.get({ ...pk, mediation: "conditional" }).catch(() => "no"), "no", "no passkey offers in the email box");
+}
+
+/* ---------- the other way in, for a store where Google was used ---------- */
+{
+  const H = require("../desktop/signin-help.js"), { STORES } = await import("../extension/background.js").catch(() => ({ STORES: null }));
+  assert.equal(H.isGoogle("https://accounts.google.com/v3/signin"), true);
+  for (const u of ["https://www.google.com/recaptcha/api2", "https://accounts.google.com.evil.test/", "http://accounts.google.com/", "about:blank", ""]) assert.equal(H.isGoogle(u), false, u);
+  for (const [k, w] of Object.entries(H.WAYS)) {
+    if (STORES) assert.ok(STORES.some(s => s.key === k), k + " is a store of ours");
+    assert.ok(w.how); assert.equal(!!w.go, !!(w.url || w.press), k + ": a button only when it opens something");
+    const g = H.words(k, "google", 1, 1); assert.ok(g.text.includes(w.how)); assert.equal(g.skip, false);
+  }
+  assert.equal(H.words("GOG", "start", 2, 4).title, "GOG (2 of 4)"); assert.equal(H.words("GOG", "start", 2, 4).skip, true); assert.equal(H.words("GOG", "start", 4, 4).skip, false);
+  assert.match(H.words("Meta", "google", 1, 1).text, /Forgot password/);
+  const files = JSON.parse(read("package.json")).build.files;
+  for (const f of ["signin-help.js", "signin-bar.js", "signin-bar.html", "signin-preload.js"]) assert.ok(files.includes(f), f + " is in the installer");
 }
 
 console.log("app sign-in window: all checks passed");

@@ -22,6 +22,7 @@ class FakeContents extends EventEmitter {
   constructor(win, prefs) { super(); this.win = win; this.prefs = prefs || {}; this.url = ""; this.sent = []; this.fps = 60; this.muted = false; this.loads = []; this.openHandler = null; }
   getURL() { return this.url; }
   isDestroyed() { return this.win.destroyed; }
+  close() {} focus() {}
   loadURL(url) {
     this.loads.push(url);
     return new Promise(resolve => setImmediate(() => {
@@ -43,7 +44,12 @@ class FakeContents extends EventEmitter {
 const made = [];
 class FakeWindow extends EventEmitter {
   constructor(opts = {}) { super(); this.opts = opts; this.visible = !!opts.show; this.everShown = this.visible; this.destroyed = false; this.title = "";
-    this.webContents = new FakeContents(this, opts.webPreferences); made.push(this); }
+    this.bar = this.webContents = new FakeContents(this, opts.webPreferences); this.view = null; made.push(this);
+    this.contentView = { addChildView: v => { this.view = v; v.webContents.win = this; } }; }
+  // a sign-in window holds SpotLootWin's own bar, with the store's page in a view below it
+  get store() { return this.view ? this.view.webContents : this.webContents; }
+  getContentSize() { return [this.opts.width, this.opts.height]; }
+  loadFile(f) { this.file = f; return Promise.resolve(); }
   show() { this.visible = true; this.everShown = true; }
   focus() {} restore() {} isMinimized() { return false; }
   isVisible() { return this.visible && !this.destroyed; }
@@ -53,7 +59,9 @@ class FakeWindow extends EventEmitter {
   destroy() { if (this.destroyed) return; this.destroyed = true; this.visible = false; this.emit("closed"); }
   close() { this.destroy(); }                            // the user closes the window
 }
-const fetches = [], opened = [], dialogs = [];
+class FakeView { constructor(opts) { this.webContents = new FakeContents({ destroyed: false }, opts.webPreferences); } setBounds(b) { this.bounds = b; } }
+const ipcMain = new EventEmitter();
+const fetches = [], opened = [];
 let epicIn = false, userAgent = "", permAnswer = null;
 const jar = [{ name: "steamLoginSecure", value: "x", domain: "store.steampowered.com", path: "/", httpOnly: true }];
 const ses = {
@@ -81,7 +89,7 @@ const electron = {
   BrowserWindow: FakeWindow,
   session: { fromPartition: p => { assert.equal(p, PARTITION); return ses; } },
   shell: { openExternal: async u => { opened.push(u); } },
-  dialog: { showMessageBox: async (w, o) => { dialogs.push(o.message); return { response: 0 }; } },
+  WebContentsView: FakeView, ipcMain,
 };
 
 /* ---------- the parts that need no Electron ---------- */
@@ -156,18 +164,23 @@ assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
   const r = await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
   assert.equal(r.opened, 2);
   const signins = () => made.slice(before).filter(w => w.opts.skipTaskbar === false);
-  await until(() => signins().length === 1 && signins()[0].webContents.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
+  await until(() => signins().length === 1 && signins()[0].store.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
   const epic = signins()[0];
   assert.equal(epic.isVisible(), true, "the sign-in window is shown"); assert.equal(made.filter(w => w !== appWin && w.isVisible()).length, 1, "only one at a time");
-  assert.equal(epic.webContents.openHandler({ url: "https://www.epicgames.com/id/login/steam" }).action, "allow", "the store's own sign-in pop-ups open");
-  assert.equal(epic.webContents.openHandler({ url: "steam://open" }).action, "deny");
-  epic.webContents.emit("page-title-updated", evt(), "Sign in to Epic Games"); assert.equal(epic.title, "Sign in · Sign in to Epic Games · SpotLootWin");
+  assert.equal(epic.store.openHandler({ url: "https://www.epicgames.com/id/login/steam" }).action, "allow", "the store's own sign-in pop-ups open");
+  assert.equal(epic.store.openHandler({ url: "steam://open" }).action, "deny");
+  epic.store.emit("page-title-updated", evt(), "Sign in to Epic Games"); assert.equal(epic.title, "Sign in · Sign in to Epic Games · SpotLootWin");
   // the user signs in on Epic's own page; Epic moves on to the store
-  epicIn = true; await epic.webContents.loadURL("https://store.epicgames.com/en-US/");
+  epicIn = true; await epic.store.loadURL("https://store.epicgames.com/en-US/");
   await until(() => epic.destroyed && signins().length === 2 && signins()[1].isVisible(), "Epic closed and itch.io shown");
-  const itch = signins()[1]; await until(() => itch.webContents.url === "https://itch.io/login", "itch.io sign-in page");
-  // Google turns its sign-in away inside apps: the user is told so instead of meeting a dead end
-  await itch.webContents.loadURL("https://accounts.google.com/o/oauth2/v2/auth?x=1"); assert.equal(dialogs.length, 1); assert.match(dialogs[0], /Google/);
+  const itch = signins()[1]; await until(() => itch.store.url === "https://itch.io/login", "itch.io sign-in page");
+  // Google turns its sign-in away inside apps: it is never opened, and the bar offers the store's other way in
+  const said = w => w.bar.sent.filter(([c]) => c === "signin:say").at(-1)[1];
+  const google = "https://accounts.google.com/o/oauth2/v2/auth?x=1";
+  for (const how of ["will-navigate", "will-redirect"]) { const e = evt(); itch.store.emit(how, e, google, false, true); assert.equal(e.prevented, true, how); assert.equal(said(itch).step, "google"); }
+  { const e = evt(); itch.store.emit("will-redirect", e, google, false, false); assert.equal(e.prevented, false, "a frame inside the page is left alone"); }
+  assert.equal(itch.store.openHandler({ url: google }).action, "deny");
+  assert.equal(itch.store.openHandler({ url: "https://www.google.com/recaptcha/x" }).action, "allow");
   itch.close();                                          // the user closes the window
   await until(async () => !Object.keys((await host.chrome.storage.local.get("pending")).pending || {}).length, "pending sign-ins cleared");
   assert.equal(made.filter(w => w !== appWin && w.isVisible()).length, 0, "nothing left open");
@@ -177,16 +190,42 @@ assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
 { epicIn = false; await host.ask({ fgr: "check", keys: ["Epic Games"] }); const before = made.length;
   const signins = () => made.slice(before).filter(w => w.opts.skipTaskbar === false);
   await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
-  await until(() => signins().length === 1 && signins()[0].webContents.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
+  await until(() => signins().length === 1 && signins()[0].store.url === "https://www.epicgames.com/id/login", "the Epic sign-in window");
   await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] });
   await new Promise(r => setTimeout(r, 100));
   assert.equal(signins().length, 1, "Start again: no second Epic window");
+  { // the bar: how many stores follow, the store's own password page, and back
+    const w = signins()[0], said = () => w.bar.sent.filter(([c]) => c === "signin:say").at(-1)[1], press = what => ipcMain.emit("signin:do", { sender: w.bar }, what);
+    assert.match(w.file, /signin-bar\.html$/); press("ready"); assert.equal(said().title, "Epic Games (1 of 2)"); assert.equal(said().skip, true);
+    ipcMain.emit("signin:do", { sender: w.store }, "way"); assert.equal(said().step, "start", "the store's page can't press the bar's buttons");
+    ipcMain.emit("signin:height", { sender: w.bar }, 120); assert.equal(w.view.bounds.y, 120); assert.equal(w.view.bounds.height, w.opts.height - 120);
+    press("way"); await until(() => /id\/login\/forgot-password$/.test(w.store.url), "Epic's password page"); assert.equal(said().back, true);
+    await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] }); assert.equal(signins().length, 1, "still the same window");
+    press("back"); await until(() => /id\/login$/.test(w.store.url), "back at the sign-in"); assert.equal(said().step, "start"); }
   assert.equal([...host._tabs.values()].filter(t => /epicgames|itch\.io/.test(t.url)).length, 2, "each store waits once");
   signins()[0].close();
   await new Promise(r => setTimeout(r, 150));
   assert.equal(signins().length, 1, "after the user closes it, itch.io does not open by itself");
   assert.equal(made.filter(w => w !== appWin && w.isVisible()).length, 0, "nothing left open");
   await until(async () => !Object.keys((await host.chrome.storage.local.get("pending")).pending || {}).length, "pending sign-ins cleared"); }
+
+// "Skip this store" goes on to the next one; closing the window (above) stops.
+{ const before = made.length, signins = () => made.slice(before).filter(w => w.opts.skipTaskbar === false);
+  await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] }); await until(() => signins().length === 1, "Epic");
+  ipcMain.emit("signin:do", { sender: signins()[0].bar }, "skip");
+  await until(() => signins().length === 2 && signins()[1].isVisible(), "itch.io after the skip"); assert.equal(signins()[0].destroyed, true);
+  signins()[1].close(); await until(async () => !Object.keys((await host.chrome.storage.local.get("pending")).pending || {}).length, "pending sign-ins cleared"); }
+
+// A sign-in the store only gives until the browser closes is there again after a restart; other sites' cookies are not kept.
+{ const jars = [[{ name: "sid", value: "v", domain: ".epicgames.com", path: "/", secure: true, session: true }, { name: "x", value: "v", domain: "other.example", session: true }, { name: "long", value: "v", domain: ".gog.com", session: false }], []];
+  const file = path.join(tmp, "keep.bin"), keep = { file, protect: t => Buffer.from(t).toString("hex"), unprotect: t => Buffer.from(t, "hex").toString() };
+  const run = async (list, at) => { const s = { ...ses, cookies: { on() {}, get: async q => q.name ? list.filter(c => c.name === q.name) : list, set: async c => { list.push(c); } } };
+    const h = createStoreHost({ electron: { ...electron, ipcMain: null, session: { fromPartition: () => s } }, dataFile: path.join(tmp, "k.json"), extensionDir: path.join(root, "extension"), appUrl: () => "http://localhost:8765/", appWindow: () => appWin, quiet: true, keep });
+    await h.storage.local.set({ pending: { 100: { key: "GOG" } } }); await h.start(); assert.deepEqual(h.storage.peek().pending, {}, "a sign-in left open last time is forgotten"); if (at) await h.keepNow(); h.stop(); };
+  await run(jars[0], true); assert.ok(fs.existsSync(file)); assert.doesNotMatch(fs.readFileSync(file, "utf8"), /epicgames/, "only the protected form is written");
+  await run(jars[1]); assert.deepEqual(jars[1].map(c => [c.name, c.domain]), [["sid", ".epicgames.com"]]);
+  const old = JSON.parse(keep.unprotect(fs.readFileSync(file, "utf8"))); old.at -= 31 * 864e5; fs.writeFileSync(file, keep.protect(JSON.stringify(old)));
+  const none = []; await run(none); assert.equal(none.length, 0, "too old: not brought back"); assert.equal(fs.existsSync(file), false); }
 
 // The app window is "the SpotLootWin tab"; a store page with no window of ours opens in the user's own browser.
 { assert.deepEqual((await host.chrome.tabs.query({ url: ["http://localhost/*"] })).map(t => t.id), [APP_TAB]);
