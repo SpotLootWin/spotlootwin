@@ -27,7 +27,7 @@ const mayPass = t => !!t && (t.r === "signed-out" || t.r === "failed" || !!t.soo
 const readSince = (library, store, at) => { const l = library && library[store]; return !!l && !l.stale && (l.at || 0) > at; };
 
 /* A free game this PC can loot on its own: the same rule as the claim run (extension/claims.js), applied by the caller. */
-function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {}, again = false }) {
+function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {}, again = false, asked = false }) {
   const out = [];
   for (const o of Array.isArray(offers) ? offers : []) {
     if (!o || !on[o.store] || !CLAIMERS[o.store] || NEVER.includes(o.store)) continue;
@@ -35,7 +35,7 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt 
     if (ownedIn(library, o)) continue;
     const t = tried[String(o.id)];
     // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
-    const back = t && (again && mayPass(t) || t.r === "signed-out" && ((signedInAt[o.store] || 0) > t.at || readSince(library, o.store, t.at)));
+    const back = t && (again && mayPass(t) || asked && t.r === "needs-you" || t.r === "signed-out" && ((signedInAt[o.store] || 0) > t.at || readSince(library, o.store, t.at)));
     if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
@@ -96,7 +96,7 @@ function createAutopilot(o) {
   async function runOnce(why) {
     const started = now();
     let [offers, library] = await Promise.all([o.offers(), o.library(), loadPaused()]);
-    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry" });
+    const planned = () => plan({ offers, now: started, library, on: data.on, tried: data.tried, claimable: o.claimable, ownedIn: o.ownedIn, signedInAt: data.signedInAt || {}, again: why === "manual" || why === "retry", asked: why === "manual" });
     let todo = planned();
     // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
     // browser, on the phone) is not tried, and not handed back to you as one that needs you.
