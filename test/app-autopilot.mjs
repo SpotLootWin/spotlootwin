@@ -409,7 +409,7 @@ function itchRun(pages, opts = {}) {
 /* The scripts put into the stores' pages are text here, so a slip in one shows only when a page runs it. Until 29 Dec 2026
    Epic's checkout script had such a slip (a lost backslash) and never ran: no Epic game was ever claimed. */
 {
-  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.EPIC_RENEW("https://store.epicgames.com/en-US/p/x"), claimers.ITCH_PAGE, ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
+  const vm = await import("node:vm"), all = [claimers.EPIC_PAGE, claimers.EPIC_CHECKOUT, claimers.EPIC_CHECKOUT_ALL, claimers.EPIC_RENEW("https://store.epicgames.com/en-US/p/x"), claimers.ITCH_PAGE, claimers.PS_PAGE, claimers.PS_OPEN("https://store.playstation.com/"), ...["add", "pick", "signin"].map(claimers.PS_CLICK), ...["get", "eula", "yes", "continue"].map(claimers.EPIC_CLICK), ...["buy", "skip", "claim"].map(claimers.ITCH_CLICK)];
   for (const js of all) assert.doesNotThrow(() => new vm.Script(js), js.slice(0, 200));
 }
 /* Epic asks money: nothing is ordered, and the daily catch-up looks again. A price shown for a moment does not stop it. */
@@ -480,5 +480,24 @@ function itchRun(pages, opts = {}) {
   let ap = make("1"); ap.set("Epic Games", true, true); await ap.run("spotted"); clock += 36e5; await ap.look(); assert.equal(calls, 1); ap.stop();
   ap = make("2"); await ap.look(); assert.equal(calls, 2, "once more after the update");
   for (let i = 0; i < 3; i++) { clock += 36e5; await ap.look(); } assert.equal(calls, 2, "and no more than that"); ap.stop();
+}
+/* PlayStation: one switch for both lists, only what is free to keep, and never without a membership once that is known. */
+{
+  const { psFree, psKey, psUrl } = await import("../extension/claims.js");
+  const ps = (id, title, extra = {}) => ({ id, store: "PlayStation Plus", title, kind: "game", platform: "PlayStation", needs: "Needs PS Plus", url: "https://store.playstation.com/en-us/search/" + id, from: new Date(T0 - day).toISOString(), to: new Date(T0 + day).toISOString(), ...extra });
+  const LIST = [ps("p1", "Tony Hawk’s Pro Skater 3+4"), ps("p2", "Dead Island 2"), ps("p3", "Later", { from: new Date(T0 + day / 2).toISOString() }), ps("p4", "Open Game", { store: "PlayStation", needs: undefined }), ps("p5", "Always Free", { store: "PlayStation", needs: undefined, duration: "always", to: undefined })];
+  let library = { PlayStation: { at: T0, games: [{ t: "Dead Island 2 PS4 & PS5", link: "https://store.playstation.com/en-il/product/X1" }] }, "PlayStation Plus": { at: T0, games: [{ t: "Old One" }] } };
+  const calls = [], ap = createAutopilot({ file: tmp(), offers: async () => LIST, library: async () => library, claimable: (o, now, lib) => claimable(o, now) || psFree(o, now, lib), ownedIn, now: () => T0, rereads: [],
+    readLibraries: async () => { if (calls.length) library = { ...library, PlayStation: { at: T0, games: [...library.PlayStation.games, { t: "Tony Hawk's™ Pro Skater™ 3 + 4" }] } }; return library; },
+    steps: { PlayStation: async x => { calls.push(x.title); return { r: "pressed" }; } } });
+  assert.equal(ap.set("PlayStation Plus", true, true).ok, false, "PS Plus has no switch of its own");
+  assert.equal(ap.set("PlayStation", true).error, "needs-consent"); ap.set("PlayStation", true, true);
+  const r = await ap.run("manual"); ap.stop();
+  assert.deepEqual(calls, ["Tony Hawk’s Pro Skater 3+4", "Open Game"], "owned, not started and always-free games are left out");
+  assert.deepEqual(r.items.map(x => x.r), ["looted", "pressed"], "looted only when the library lists it, also under Sony's spelling");
+  assert.equal(psFree(LIST[0], T0, { "PlayStation Plus": { games: [], member: false } }), false, "not a member");
+  assert.equal(psFree(LIST[0], T0, {}, true), false, "no notification before the membership is known");
+  assert.equal(psKey("Ghost of Yōtei Legends (PS5)"), psKey("Ghost of Yōtei Legends")); assert.notEqual(psKey("Dead Island 2 Gold Edition"), psKey("Dead Island 2"));
+  assert.equal(psUrl(LIST[1].url, library), "https://store.playstation.com/en-il/search/p2", "your own country's store"); assert.equal(psUrl(LIST[1].url, {}), LIST[1].url);
 }
 console.log("autopilot: all checks passed");

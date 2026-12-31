@@ -11,7 +11,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const { CLAIMERS, NEVER, RULES } = require("./claimers.js");
+const { CLAIMERS, NEVER, RULES, switchOf } = require("./claimers.js");
 const { nextDaily, lastDailyBefore, storeTimes } = require("./release-times.js");
 
 const KEEP_RUNS = 30;
@@ -30,12 +30,12 @@ const readSince = (library, store, at) => { const l = library && library[store];
 function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt = {}, again = false, asked = false }) {
   const out = [];
   for (const o of Array.isArray(offers) ? offers : []) {
-    if (!o || !on[o.store] || !CLAIMERS[o.store] || NEVER.includes(o.store)) continue;
-    if (!claimable(o, now)) continue;
+    if (!o || !on[switchOf(o.store)] || !CLAIMERS[switchOf(o.store)] || NEVER.includes(o.store)) continue;
+    if (!claimable(o, now, library)) continue;
     if (ownedIn(library, o)) continue;
     const t = tried[String(o.id)];
     // A game that failed only because the store had signed you out is tried again as soon as you have signed back in.
-    const back = t && (again && mayPass(t) || asked && t.r === "needs-you" || t.r === "signed-out" && ((signedInAt[o.store] || 0) > t.at || readSince(library, o.store, t.at)));
+    const back = t && (again && mayPass(t) || asked && t.r === "needs-you" || t.r === "signed-out" && ((signedInAt[switchOf(o.store)] || 0) > t.at || readSince(library, o.store, t.at)));
     if (t && !back && (DONE.has(t.r) || (RETRY_AFTER[t.r] && now - t.at < (t.soon ? SOON : RETRY_AFTER[t.r])))) continue;
     const ep = o.epic && /^[0-9a-f]{32}$/i.test(String(o.epic.ns)) && /^[0-9a-f]{32}$/i.test(String(o.epic.id)) ? { epic: { ns: String(o.epic.ns), id: String(o.epic.id) } } : {};
     out.push({ id: String(o.id), t: String(o.title || ""), s: String(o.store), u: String(o.url || ""), ...ep });
@@ -77,6 +77,7 @@ function createAutopilot(o) {
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
   const anyOn = () => Object.keys(data.on).some(s => data.on[s]);
   let paused = {};
+  const pausedFor = store => paused[store] || paused[switchOf(store)];
   const loadPaused = async () => { try { const p = o.paused ? await o.paused() : {}; paused = {}; for (const [k, v] of Object.entries(p || {})) if (typeof k === "string") paused[k] = String(v || "Paused by SpotLootWin for now").slice(0, 200); } catch (e) {} return paused; };
   const state = () => ({
     on: { ...data.on }, paused: { ...paused }, can: Object.keys(CLAIMERS), never: [...NEVER], rules: { ...RULES },
@@ -103,18 +104,18 @@ function createAutopilot(o) {
     let todo = planned();
     // The library list can be hours old. Read it again before claiming, so a game you took yourself meanwhile (in the
     // browser, on the phone) is not tried, and not handed back to you as one that needs you.
-    const ask = [...new Set(todo.map(x => x.s))].filter(s => !paused[s]);
+    const ask = [...new Set(todo.map(x => x.s))].filter(s => !pausedFor(s));
     if (ask.length) { try { library = (await o.readLibraries(ask)) || library; todo = planned(); } catch (e) {} }
     const items = [], own = new Set();                   // own: the answer came from that one game's own page, not from a visit for several
     const byStore = {};
     for (const x of todo) (byStore[x.s] = byStore[x.s] || []).push(x);
     const lootStore = async (store, list) => {
-      if (paused[store]) {
+      if (pausedFor(store)) {
         // Paused for everyone (autopilot-rules.json in the SpotLootWin repository): hand the games to the user, try again later.
-        for (const x of list) items.push({ ...x, r: "paused", note: paused[store] });
+        for (const x of list) items.push({ ...x, r: "paused", note: pausedFor(store) });
         return;
       }
-      const step = o.steps[store];
+      const step = o.steps[switchOf(store)];
       if (store === "GOG") {
         // One claim address for GOG's giveaway: one visit covers it; the library read below says which game it was.
         const res = await step({ url: list[0].u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
@@ -133,7 +134,7 @@ function createAutopilot(o) {
       }
       for (const x of list) {
         if (stopped) break;
-        let res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        let res = await step({ url: x.u, title: x.t }).catch(() => ({ r: "failed", note: "The claim did not run" }));
         // The game's page says signed out (Epic's checkout asks Epic's sign-in by itself, so it has a say too), or its
         // button did not open the checkout (31 Dec 2026, Another Crab's Treasure): open the checkout by its own address.
         const saw = res.saw;

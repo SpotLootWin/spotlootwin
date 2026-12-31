@@ -608,7 +608,7 @@ export const READERS = {
     return withTab("https://library.playstation.com/ps-plus", async ({ wait }) => {
       const v = await wait(() => ({ rows: [...document.querySelectorAll('[data-qa="collection-game-list-product#title"]')].map(x => x.innerText.trim()).filter(Boolean), join: /discover more games when you join|join playstation plus/i.test(document.body ? document.body.innerText : "") }), v => v && (v.rows.length || v.join), 40);
       const games = ((v && v.rows) || []).map(t => ({ t, p: "PlayStation" }));
-      if (v && v.join && !games.length) games.member = false;
+      if (v && v.join) games.member = false;
       return games;
     });
   },
