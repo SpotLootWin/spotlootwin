@@ -385,7 +385,7 @@ async function startAutopilot() {
   const claims = await import(require("node:url").pathToFileURL(path.join(bundled(), "extension", "claims.js")).href);
   const fetchIn = (u, init) => stores.fetch(u, init);
   autopilot = createAutopilot({
-    file: path.join(app.getPath("userData"), "autopilot.json"),
+    file: path.join(app.getPath("userData"), "autopilot.json"), version: app.getVersion(),
     paused: async () => { try { const p = JSON.parse(fs.readFileSync(path.join(work(), "autopilot-rules.json"), "utf8")).paused; return p && typeof p === "object" ? p : {}; } catch (e) { return {}; } },
     offers: async () => { try { return JSON.parse(fs.readFileSync(path.join(work(), "feed.json"), "utf8")).offers || []; } catch (e) { return []; } },
     library: async () => ((await stores.storage.local.get("library")).library) || {},
