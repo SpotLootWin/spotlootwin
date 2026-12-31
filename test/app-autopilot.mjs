@@ -24,7 +24,7 @@ function rig(steps, { lib = {}, after, early = false } = {}) {
   const wrap = Object.fromEntries(Object.entries(steps).map(([k, f]) => [k, async ctx => { calls.push([k, ctx.url]); return f(ctx); }]));
   const ap = createAutopilot({ file: tmp(), offers: async () => OFFERS, library: async () => library,
     readLibraries: async keys => { reads.push(keys); if (after && (calls.length || early)) library = after(library, keys); return library; },
-    claimable: (o, now) => claimable(o, now), ownedIn, steps: wrap, push: s => pushes.push(s), notify: r => notes.push(r), now: () => clock });
+    claimable: (o, now) => claimable(o, now), ownedIn, steps: wrap, push: s => pushes.push(s), notify: r => notes.push(r), now: () => clock, rereads: [] });
   return { ap, calls, pushes, notes, reads, tick: ms => { clock += ms; } };
 }
 const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || {}).games || []), { t }] } });
@@ -291,7 +291,7 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
   const EP = { ns: "a".repeat(32), id: "b".repeat(32) };
   const mk = ({ batch, lib }) => { let clock = T0, page = { r: "signed-out" }; const calls = [], notes = [];
     const ap = createAutopilot({ file: tmp(), offers: async () => [offer("e1", "Epic Games", "Alpha Quest", { epic: EP })], library: async () => lib(clock), readLibraries: async () => lib(clock),
-      claimable: (o, n) => claimable(o, n), ownedIn, now: () => clock, notify: r => notes.push(r),
+      claimable: (o, n) => claimable(o, n), ownedIn, now: () => clock, rereads: [], notify: r => notes.push(r),
       steps: { "Epic Games": async () => { calls.push("page"); return page; }, "Epic Games:batch": async () => { calls.push("checkout"); return batch; } } });
     ap.set("Epic Games", true, true); ap._data().lastDailyAt = T0 + 9e9;
     return { ap, calls, notes, tick: ms => { clock += ms; }, page: p => { page = p; } }; };
@@ -448,4 +448,21 @@ function itchRun(pages, opts = {}) {
   assert.deepEqual(calls, ["e1", "e2"]); ap.stop();
 }
 
+// 31 Dec 2026: an update tries again what the last version gave up on, and a library that lists a game late is read again.
+{
+  const file = tmp(), offers = async () => [offer("e1", "Epic Games", "Alpha Quest")]; let clock = T0, calls = 0, answer = { r: "needs-you", soon: true, note: "x" }, lib = {};
+  const make = version => { const ap = createAutopilot({ file, version, offers, library: async () => lib, readLibraries: async () => lib, claimable: (x, n) => claimable(x, n), ownedIn, now: () => clock, rereads: [], steps: { "Epic Games": async () => { calls++; return answer; } } }); ap._data().lastDailyAt = T0 + 9e9; return ap; };
+  let ap = make("1"); ap.set("Epic Games", true, true); await ap.run("spotted");
+  for (let i = 0; i < 6; i++) { clock += 16 * 60000; await ap.look(); }
+  assert.equal(calls, 4, "one try and three retries"); ap.stop();
+  ap = make("1"); await ap.look(); assert.equal(calls, 4, "the same version stays with that"); ap.stop();
+  ap = make("2"); await ap.look(); assert.equal(calls, 5, "a new version tries again"); 
+  lib = add({}, "Epic Games", "Alpha Quest"); clock += 60000; await ap.look();
+  const x = ap.state().runs[0].items[0]; assert.equal(x.r, "already", "taken meanwhile: no longer waiting for you"); assert.equal(calls, 5); ap.stop();
+}
+{
+  let reads = 0; const ap = createAutopilot({ file: tmp(), offers: async () => [offer("g1", "GOG", "Late Quest")], library: async () => ({}), readLibraries: async () => ++reads < 3 ? {} : add({}, "GOG", "Late Quest"),
+    claimable: (x, n) => claimable(x, n), ownedIn, now: () => T0, rereads: [1, 1], steps: { GOG: async () => ({ r: "pressed" }) } });
+  ap.set("GOG", true, true); assert.equal((await ap.run("spotted")).items[0].r, "looted", "listed a moment later: looted, not a different game"); ap.stop();
+}
 console.log("autopilot: all checks passed");

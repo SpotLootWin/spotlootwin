@@ -55,6 +55,8 @@ function plan({ offers, now, library, on, tried, claimable, ownedIn, signedInAt 
  * @param {(state: object) => void} [o.push]   tell the page
  * @param {(report: object) => void} [o.notify]  tell the user (tray message)
  * @param {() => number} [o.now]
+ * @param {string} [o.version]   the app's version: a new one gives games it could not finish a fresh set of tries
+ * @param {number[]} [o.rereads]  waits (ms) before a library that does not show a claim yet is read again
  */
 function createAutopilot(o) {
   const now = o.now || Date.now;
@@ -64,6 +66,9 @@ function createAutopilot(o) {
   // Older settings kept the day as text: take the moment from the reports, or start counting from now.
   if (!data.lastDailyAt) { const d = data.runs.find(r => r.why === "daily"); data.lastDailyAt = d ? d.at : now(); }
   delete data.lastDaily;
+  // An update may hold the fix: games given up on by the last version are tried again soon (31 Dec 2026: 0.1.24 had the
+  // fix for a game whose tries 0.1.23 had used up, and would have let it run out).
+  if (o.version && data.version !== o.version) { data.version = o.version; for (const t of Object.values(data.tried)) if (mayPass(t)) t.n = 0; }
   let running = null, again = false, timer = null, stopped = false, scheduled = false;
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
@@ -150,6 +155,13 @@ function createAutopilot(o) {
       let lib = library;
       const check = [...new Set(part.filter(x => x.r === "pressed" || x.r === "already").map(x => x.s))];
       if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
+      // A store can take a moment to list a new game (GOG, 31 Dec 2026: claimed, and in the library minutes later).
+      for (const ms of o.rereads || [15000, 45000]) {
+        const slow = [...new Set(part.filter(x => x.r === "pressed" && !o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u })).map(x => x.s))];
+        if (!slow.length || stopped) break;
+        await new Promise(r => setTimeout(r, ms));
+        try { lib = (await o.readLibraries(slow)) || lib; } catch (e) {}
+      }
       for (const x of part) {
         if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
         const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
@@ -217,8 +229,21 @@ function createAutopilot(o) {
     timer = setTimeout(look, wait);
     if (timer.unref) timer.unref();
   }
+  /* A game a report left open that is in your library now (listed late, or you took it yourself) is not left as "needs you". */
+  async function tidy() {
+    if (running) return;
+    const lib = await o.library(); let changed = false;
+    if (running) return;
+    for (const run of data.runs.slice(0, 10)) for (const x of run.items) {
+      if (DONE.has(x.r) || !o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u })) continue;
+      x.r = x.r === "pressed" ? "looted" : "already"; x.note = ""; changed = true;
+      data.tried[x.id] = { r: x.r, at: (data.tried[x.id] || {}).at || run.at, sure: true };
+    }
+    if (changed) { save(); tell(); }
+  }
   async function look() {
     try {
+      await tidy().catch(() => {});
       if (due(now())) await run("daily");
       else if (retryAt() <= now() || await signedBackIn()) await run("retry");
     } catch (e) {} finally { schedule(); }
