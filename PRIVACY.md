@@ -16,7 +16,7 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 
 SpotLootWin never keeps a store password. (Versions up to 0.1.21 for Windows could, if you turned that on; newer versions delete anything they saved.)
 
-You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
+You can remove all of it by clearing the site's data in your browser and removing the Connector. The Windows app keeps its store sign-ins in its own browser session (the ones a store only gives until the browser closes also in `store-sessions.bin`, encrypted by your system) and its results in `store-checks.json`, both in its own folder under `%APPDATA%`; deleting that folder removes them. "Back up" in the app writes a file that you keep yourself.
 
 ## What leaves your device
 

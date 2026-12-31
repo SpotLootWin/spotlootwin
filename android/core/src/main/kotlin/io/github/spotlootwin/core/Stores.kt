@@ -44,9 +44,20 @@ private fun quoted(s: String) = JsonPrimitive(s).toString()
 /** Where a store's sign-in starts, and the page only a signed-in user gets. */
 fun signInUrl(store: String): String = when (store) {
     "Epic Games" -> "https://www.epicgames.com/id/login?redirectUrl=" + java.net.URLEncoder.encode(EPIC_ACCOUNT, "UTF-8")
-    "GOG" -> "https://www.gog.com/en/account"
+    // GOG's own form (the shop's page puts a cookie notice over it)
+    "GOG" -> "https://login.gog.com/auth?client_id=46755278331571209&response_type=code&redirect_uri=https%3A%2F%2Fwww.gog.com%2Fon_login_success%3FreturnTo%3D%2Fen"
     else -> "https://itch.io/login"
 }
+
+/** The store's own page for getting a password by email, for an account made with Google (as desktop/signin-help.js), or null. */
+fun passwordUrl(store: String): String? = when (store) {
+    "Epic Games" -> "https://www.epicgames.com/id/login/forgot-password"
+    "GOG" -> "https://login.gog.com/password/request"
+    else -> null
+}
+
+/** Google's sign-in page: Google turns it away inside apps, so it is never opened. */
+fun isGoogleSignIn(url: String): Boolean = url.startsWith("https://accounts.google.com/")
 private const val EPIC_ACCOUNT = "https://accounts.epicgames.com/account/transactions"
 private const val EPIC_ORDERS = "https://accounts.epicgames.com/account/v2/payment/ajaxGetOrderHistory?sortDir=DESC&sortBy=DATE&locale=en-US"
 private const val GOG_USER = "https://www.gog.com/userData.json"

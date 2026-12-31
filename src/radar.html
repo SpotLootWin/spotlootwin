@@ -1982,7 +1982,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
 // A word too long for a cover gets smaller letters, so it is not cut in the middle ("AdventureQues t").
 function longWord(t){ return String(t||"").split(/[\s:-]+/).some(w=>w.length>12)?" longw":""; }
-const EXT_WANT="0.9.22";
+const EXT_WANT="0.9.23";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;

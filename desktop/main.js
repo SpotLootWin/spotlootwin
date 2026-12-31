@@ -217,12 +217,20 @@ async function connectStores(m) {
   return stores.ask({ ...m, keys });
 }
 
+/* Sign-ins a store only gives until the browser closes are kept over a restart, only where the system can encrypt them. */
+function keepSignIns() {
+  const { safeStorage } = electron, file = path.join(app.getPath("userData"), "store-sessions.bin");
+  const enc = !SMOKE && safeStorage.isEncryptionAvailable() && !(process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text");
+  return enc ? { file, protect: s => safeStorage.encryptString(s).toString("base64"), unprotect: s => safeStorage.decryptString(Buffer.from(s, "base64")) } : null;
+}
+
 async function startStores() {
   stores = createStoreHost({ electron, dataFile: path.join(app.getPath("userData"), "store-checks.json"), extensionDir: path.join(bundled(), "extension"),
     appUrl: () => appUrl, appWindow: () => win, icon: path.join(bundled(), "icons", "icon-512.png"), quiet: SMOKE,
-    signinPreload: path.join(__dirname, "signin-preload.js") });
-  // Store pages are told the browser name of the user's own Chrome once it handed a sign-in over (see chrome-signin.js)
-  if (typeof getPrefs().chromeUa === "string" && /^Mozilla\/5\.0 .{1,250} Chrome\/[\d.]+ /.test(getPrefs().chromeUa)) { try { stores.session.setUserAgent(getPrefs().chromeUa); } catch (e) {} }
+    signinPreload: path.join(__dirname, "signin-preload.js"), keep: keepSignIns(), passwords: chromePasswords });
+  // Store pages are told the browser name of the user's own Chrome once it handed a sign-in over (see chrome-signin.js),
+  // and only while sign-in through Chrome is on: otherwise the name would not match this browser's real version.
+  if (throughChrome() && typeof getPrefs().chromeUa === "string" && /^Mozilla\/5\.0 .{1,250} Chrome\/[\d.]+ /.test(getPrefs().chromeUa)) { try { stores.session.setUserAgent(getPrefs().chromeUa); } catch (e) {} }
   signInHelp();
   const fromApp = e => !!win && !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith(appUrl);
   let ready = false;
@@ -538,22 +546,35 @@ function weeklySummary(asked) {
 }
 
 /* Passwords: SpotLootWin keeps none. Versions up to 0.1.21 could, when asked to; whatever they saved is deleted at
-   start. In a sign-in window the user gets a way to their own passwords in Chrome (signin-preload.js), and every store window
+   start. In a sign-in window a button opens the user's own passwords in Chrome (signin-bar.html), and every store window
    has a right-click menu to paste with. */
 const CHROME_PASSWORDS = "https://passwords.google.com/";    // Chrome does not let another program open its chrome:// pages
+function chromePasswords() {
+  const chrome = chromePath();
+  if (!chrome) return void shell.openExternal(CHROME_PASSWORDS).catch(() => {});
+  try { spawn(chrome, [CHROME_PASSWORDS], { detached: true, stdio: "ignore" }).on("error", () => {}).unref(); } catch (e) {}
+}
 function signInHelp() {
   for (const f of ["sign-ins.json", "sign-ins.json.new"]) { try { fs.rmSync(path.join(app.getPath("userData"), f), { force: true }); } catch (e) {} }
-  const from = e => !!e && !!e.sender && stores.isSignIn(e.sender), chrome = chromePath();
-  ipcMain.on("signin:box", e => {
-    if (!from(e)) return;
-    if (chrome && getPrefs().chromeHintOff !== true) e.sender.send("signin:hint");
-  });
-  ipcMain.on("signin:chrome-passwords", e => { if (from(e) && chrome) { try { spawn(chrome, [CHROME_PASSWORDS], { detached: true, stdio: "ignore" }).on("error", () => {}).unref(); } catch (x) {} } });
-  ipcMain.on("signin:hide-hint", e => { if (from(e)) setPrefs({ chromeHintOff: true }); });
   app.on("web-contents-created", (e, wc) => wc.on("context-menu", (ev, m) => {
     if (wc.session !== stores.session || !(m.isEditable || m.selectionText)) return;
     Menu.buildFromTemplate(m.isEditable ? [{ role: "cut" }, { role: "copy" }, { role: "paste" }] : [{ role: "copy" }]).popup({ window: BrowserWindow.fromWebContents(wc) || undefined });
   }));
+  // Google turns its sign-in away inside apps. The sign-in windows say so in their bar (store-host.js); in the other
+  // store windows (a game's page, a downloader's sign-in) a message does, instead of Google's dead end.
+  let told = 0;
+  app.on("web-contents-created", (e, wc) => {
+    let from = "";                                     // the store's page before Google's
+    wc.on("did-navigate", (ev, url) => { if (!stores.isGoogle(url)) from = url; });
+    const stop = (ev, url, inPlace, isMain) => {
+      if (isMain === false || !stores.isGoogle(url) || wc.session !== stores.session || stores.isSignIn(wc)) return;
+      ev.preventDefault();
+      const w = BrowserWindow.fromWebContents(wc), opener = wc.opener && wc.opener.url, t = stores.googleWords(from && from !== "about:blank" ? from : opener || "");
+      if (Date.now() - told > 3000) { told = Date.now(); dialog.showMessageBox({ type: "info", message: t.title, detail: t.text }).catch(() => {}); }
+      if (w && (!from || from === "about:blank")) w.close();   // an empty pop-up made only for Google
+    };
+    wc.on("will-navigate", stop); wc.on("will-redirect", stop);
+  });
 }
 
 /* App updates from GitHub Releases. The page's Update button, the tray menu and a check every 6 hours all come here.

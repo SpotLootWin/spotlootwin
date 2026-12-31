@@ -37,6 +37,8 @@ import androidx.lifecycle.lifecycleScope
 import io.github.spotlootwin.core.AUTO_STORES
 import io.github.spotlootwin.core.StorePage
 import io.github.spotlootwin.core.Stores
+import io.github.spotlootwin.core.isGoogleSignIn
+import io.github.spotlootwin.core.passwordUrl
 import io.github.spotlootwin.core.signInUrl
 import io.github.spotlootwin.core.tr
 import kotlinx.coroutines.CompletableDeferred
@@ -81,6 +83,11 @@ class SignInActivity : ComponentActivity() {
                         TextButton(onClick = { choosePasswordApp() }) { Text(tr("Choose password app"), color = Slw.spot) }
                         TextButton(onClick = { openGooglePasswords() }) { Text(tr("Copy it from Google"), color = Slw.spot) }
                     }
+                    passwordUrl(store)?.let { url ->
+                        TextButton(onClick = { gettingPassword.value = !gettingPassword.value; web?.loadUrl(if (gettingPassword.value) url else signInUrl(store)) }, modifier = Modifier.padding(horizontal = 6.dp)) {
+                            Text(if (gettingPassword.value) tr("Back to sign in") else tr("No password, or used Google? Get one by email"), color = Slw.spot)
+                        }
+                    }
                     AndroidView(modifier = Modifier.fillMaxSize(), factory = { page(it, signInUrl(store)) })
                 }
             }
@@ -107,6 +114,7 @@ class SignInActivity : ComponentActivity() {
     }
 
     /** Which password app fills forms is the phone's own setting: SpotLootWin can only see that there is none, and open it. */
+    private val gettingPassword = mutableStateOf(false)
     private val passwordApp = mutableStateOf<String?>("")
     override fun onResume() { super.onResume(); passwordApp.value = findPasswordApp() }
 
@@ -138,7 +146,13 @@ class SignInActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.scheme != "https"
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.isForMainFrame && isGoogleSignIn(request.url.toString())) {
+                    Toast.makeText(ctx, tr("Google sign-in does not work inside apps. Use your email and password for this store."), Toast.LENGTH_LONG).show()
+                    return true
+                }
+                return request.url.scheme != "https"
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = OffscreenPage.standIn?.invoke(request)
         }
         loadUrl(url)
