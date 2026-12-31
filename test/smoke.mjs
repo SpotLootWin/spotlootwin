@@ -68,6 +68,15 @@ for (const scheme of ["dark", "light", "phone"]) {
     check(!!t1, `${scheme}: the one-tap queue shows a game`);
     if (await page.$('[data-act="ot-skip"]')) { await page.click('[data-act="ot-skip"]'); await page.waitForTimeout(200);
       check(await page.$eval(".onetap h3", e => e.textContent) !== t1, `${scheme}: Skip moves the one-tap queue on`); } }
+  // "Loot all" only opens the run: the number to loot stays, no word says "in your library", and the details offer the store's page first.
+  { const r = await page.evaluate(async () => { const n = () => collectTargets(Date.now()).filter(o => !gotIt(o)).length, was = n(); document.getElementById("collect").click(); await new Promise(f => setTimeout(f, 300));
+      const hub = document.getElementById("homehub").textContent, o = collectTargets(Date.now()).find(o => !gotIt(o)); if (!o) return { none: true }; ui.open = o.id; renderDossier();
+      const d = document.getElementById("veil"), out = { was, now: n(), toast: $("toast").textContent, hub, mine: /In your (library|account)/.test(d.textContent), first: (d.querySelector(".dbody .btn") || {}).textContent }; ui.open = null; renderDossier(); return out; });
+    check(!r.none, `${scheme}: there is a game to loot`);
+    check(r.was === r.now && new RegExp("Loot all " + r.was + "(?!\\d)").test(r.hub), `${scheme}: Loot all does not count games as looted (${r.was} → ${r.now})`);
+    check(!/library/i.test(r.toast), `${scheme}: Loot all does not say the games are in your library ("${r.toast}")`);
+    check(!r.mine && /^Loot it on /.test(r.first || ""), `${scheme}: a game that is not yours offers the store page first ("${r.first}")`); }
+  { const g = await page.evaluate(() => [...document.getElementById("genre").options].map(o => o.value.toLowerCase())); check(new Set(g).size === g.length && !g.includes("role-playing"), `${scheme}: every genre is listed once`); }
   await page.evaluate(() => { ui.run = false; render(); });
   await page.click("#live .card .cover, #live .card"); await page.waitForTimeout(500);
   check(await page.$$eval(".x", l => l.some(e => e.offsetParent)), `${scheme}: a game's details open`);
