@@ -68,7 +68,10 @@ function createAutopilot(o) {
   delete data.lastDaily;
   // An update may hold the fix: games given up on by the last version are tried again soon (31 Dec 2026: 0.1.24 had the
   // fix for a game whose tries 0.1.23 had used up, and would have let it run out).
-  if (o.version && data.version !== o.version) { data.version = o.version; for (const t of Object.values(data.tried)) if (mayPass(t)) t.n = 0; }
+  if (o.version && data.version !== o.version) { data.version = o.version; 
+    // A game left to you (a captcha, a page it did not know) gets one more try: the update may know better (31 Dec 2026:
+    // 0.1.24 took a hidden captcha frame for a captcha, and the fixed versions left the game alone for 20 hours).
+    for (const t of Object.values(data.tried)) if (mayPass(t)) t.n = 0; else if (t.r === "needs-you") { t.soon = true; t.n = RETRIES; } }
   let running = null, again = false, timer = null, stopped = false, scheduled = false;
 
   const save = () => { try { fs.mkdirSync(path.dirname(o.file), { recursive: true }); fs.writeFileSync(o.file + ".new", JSON.stringify(data)); fs.renameSync(o.file + ".new", o.file); } catch (e) {} };
