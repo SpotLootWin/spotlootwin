@@ -8,6 +8,8 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # A slow test machine can put up "Pixel Launcher isn't responding" over the app.
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
+# Google Play services updates itself on a fresh emulator, and Android then closes every app that was using its fonts, the app under test too.
+adb shell pm disable-user --user 0 com.google.android.gms || true
 adb logcat -c
 adb shell am instrument -w -r io.github.spotlootwin.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
 adb pull /sdcard/Android/data/io.github.spotlootwin/files/shots shots || true
