@@ -1,6 +1,6 @@
 # Connecting other things to SpotLootWin
 
-Everything here is free, needs no account with us, and only reads.
+Everything here is free, needs no account with us, and only reads. The one exception is the last part, your own AI for autopilot.
 
 ## The free-games list, for your own program
 
@@ -64,3 +64,19 @@ goes to that assistant, like anything else you show it.
 
 Without the app, with Node 20 or newer: `node scripts/mcp.mjs` in this folder. It gives the assistant three things:
 `free_games`, `coming_free_games` and `my_library`.
+
+## Your own AI, for autopilot
+
+Optional: autopilot works without it. When a store has changed its page and autopilot no longer finds the button, your AI
+is shown the page's text and its buttons and picks the next one. In the app: Loot settings → Autopilot → **Connect your AI**.
+
+| Choice | What it needs |
+|---|---|
+| ChatGPT | A ChatGPT plan that OpenAI lets other apps use. You sign in on OpenAI's page; there is no key and no extra bill |
+| OpenRouter | A free account. SpotLootWin uses its free models |
+| On this PC | [Ollama](https://ollama.com) with a model. Nothing leaves your PC |
+| Claude | An API key from the Claude Console, paid separately. A Claude plan cannot be used by other apps |
+
+It only picks from buttons SpotLootWin allows. Buttons that buy, pay or subscribe are never on the list, nothing is
+pressed on a checkout unless its total reads 0, nothing is typed, and a captcha, password or card field goes to you. A game
+counts as looted only when the store's library lists it. At most 40 questions a day are asked.

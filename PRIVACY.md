@@ -11,6 +11,7 @@ Everything SpotLootWin remembers is kept on your own device, in your browser:
 - your choices in the app: games you marked, statuses, favourites, favourite genres, filters, look, price watches, stores you added, the 18+ PIN setting;
 - in the SpotLootWin app for Windows, or in the Connector (the browser add-on) when you use SpotLootWin in a browser: for each store, whether you are signed in and the list of games you own there, plus the list of games waiting in your claim run;
 - in the SpotLootWin app, once you install a game with it: which games it installed and where, and the sign-in keys the two downloaders (Legendary for Epic, gogdl for GOG) got from the store. They are made with a one-time code from the store's own sign-in page, never with your password, and stay in the `games` folder inside the app's own folder;
+- if you connect your own AI: its sign-in or key, encrypted by your system, in `ai.json` in the app's own folder. Where the system cannot encrypt, it is kept only until the app closes. Disconnect removes it;
 - if you connect OBS: the OBS WebSocket password, used only to talk to OBS on the same PC;
 
 SpotLootWin never keeps a store password. (Versions up to 0.1.21 for Windows could, if you turned that on; newer versions delete anything they saved.)
@@ -26,6 +27,7 @@ SpotLootWin contacts other sites only to do what you see on screen. Those sites 
 - **Steam's public services**, for game facts and news.
 - **The place SpotLootWin is served from**, for the app itself and the list of free games.
 - **For games you install with the app**: Epic's and GOG's own download servers, with your sign-in; GitHub, once, for the downloaders; Legendary's own server (`api.legendary.gl`), which Legendary asks for its settings; and on Linux the open-source umu project, which is told the store's number for the game to find the right Proton fixes, and GitHub for Proton.
+- **Your own AI, only if you connect one** (ChatGPT, OpenRouter, Ollama on your own PC, or Claude). When autopilot meets a store page it does not know, it sends that AI the game's name, the page's address and title, the text of the page (up to 2,500 characters, e-mail addresses removed) and the names of its buttons. It goes from your PC straight to the AI you chose, under that company's own terms; with Ollama it stays on your PC. SpotLootWin never sends it your store sign-ins, your library or a password.
 - **Links you press** (store pages, YouTube, Reddit, upload pages) open those sites in a new tab.
 
 ## What SpotLootWin never does

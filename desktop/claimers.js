@@ -10,6 +10,7 @@
 //   signed-out  the store is not signed in inside SpotLootWin
 //   ended       the store says the offer is over
 //   failed      the store answered with an error
+// "stuck: true" beside it means the page was not one the step knows: the user's own AI, if connected, may try (ai-help.js).
 // Nothing here types a password, a card or a PIN. A step that meets anything it does not know stops and hands
 // the game to the user.
 "use strict";
@@ -86,6 +87,13 @@ const EPIC_CLICK = what => `(() => {
   if (!el || el.disabled) return false;
   el.click(); return true;
 })()`;
+/* The amounts on a page (body: its text), and the ones beside "Total". Also used by ai-help.js. */
+const MONEY = `const plain = body.replace(/\\([^)]*\\)/g, " ");
+  const amounts = s => s.match(/(?:\\p{Sc}|\\b[A-Z]{3})\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:\\p{Sc}|zł|Kč|kr|USD|EUR|GBP|ILS|TL)|\\d+[.,]\\d{2}(?!\\d)/gu) || [];
+  const some = a => /[1-9]/.test(a);
+  const totals = [...plain.matchAll(/(^|[^a-z-])total(?! (?:discount|sav))(?![a-z])/gi)].filter(m => !/sub[ -]?$/i.test(plain.slice(0, m.index + m[1].length)))
+    .map(m => amounts(plain.slice(m.index + m[0].length, m.index + m[0].length + 60))[0]).filter(Boolean);
+  const all = amounts(plain);`;
 /* Money safety: an order is placed only when the checkout's total reads 0. "paid" is a total above 0 (or prices with no
    zero among them): nothing is pressed. A total that cannot be read is not pressed either in a checkout for several
    games (strict); for one game, whose own page has just said "Get" or "Free", it is pressed after a few more looks. */
@@ -95,12 +103,7 @@ const epicCheckout = strict => `(() => {
   const captcha = !!document.querySelector('#h_captcha_challenge_checkout_free_prod iframe, iframe[src*="hcaptcha.com"], iframe[src*="talon"], [class*="captcha" i] iframe');
   const order = [...document.querySelectorAll("button")].find(b => /place order/i.test(text(b.innerText)));
   const accept = [...document.querySelectorAll("button")].find(b => /^i (accept|agree)$/i.test(text(b.innerText)));
-  const plain = body.replace(/\\([^)]*\\)/g, " ");
-  const amounts = s => s.match(/(?:\\p{Sc}|\\b[A-Z]{3})\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:\\p{Sc}|zł|Kč|kr|USD|EUR|GBP|ILS|TL)|\\d+[.,]\\d{2}(?!\\d)/gu) || [];
-  const some = a => /[1-9]/.test(a);
-  const totals = [...plain.matchAll(/(^|[^a-z-])total(?! (?:discount|sav))(?![a-z])/gi)].filter(m => !/sub[ -]?$/i.test(plain.slice(0, m.index + m[1].length)))
-    .map(m => amounts(plain.slice(m.index + m[0].length, m.index + m[0].length + 60))[0]).filter(Boolean);
-  const all = amounts(plain);
+  ${MONEY}
   const paid = !window.__slwOrdered && !!order && (totals.length ? some(totals[totals.length - 1]) : all.length > 0 && all.every(some));
   const free = !paid && totals.length > 0;
   if (order) window.__slwLooks = (window.__slwLooks || 0) + 1;
@@ -155,7 +158,7 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         if (s.cont) { await page.main(EPIC_CLICK("continue")); continue; }            // "mature content" notice, shown before the page
         if (s.btn && /in library|owned|^play\b|installed/.test(s.btn)) return { r: "already" };   // a disabled "In Library" is owned, not loading
         if (s.btn == null || s.btn === "" || s.busy) continue;                        // still loading
-        if (!/^get$|^free$|^get it free$|^claim/.test(s.btn)) return { r: "needs-you", soon: true, note: "Epic's button says “" + s.btn.slice(0, 40) + "”" };
+        if (!/^get$|^free$|^get it free$|^claim/.test(s.btn)) return { r: "needs-you", soon: true, ...(/^(buy now|add to cart|pre-purchase|coming soon|unavailable)$/.test(s.btn) ? {} : { stuck: true }), note: "Epic's button says “" + s.btn.slice(0, 40) + "”" };
         if (await page.main(EPIC_CLICK("get"))) pressed = true;
         continue;
       }
@@ -176,7 +179,7 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         if (c.error && ordered) return { r: "needs-you", note: "Epic's checkout showed an error" };
       }
     }
-    return { r: "needs-you", ...(ordered ? {} : { soon: true }), note: seenCheckout ? "Epic's checkout did not finish" : pressed ? "Epic's checkout did not open" : "The Epic page did not finish loading" };
+    return { r: "needs-you", ...(ordered ? {} : { soon: true, stuck: true }), note: seenCheckout ? "Epic's checkout did not finish" : pressed ? "Epic's checkout did not open" : "The Epic page did not finish loading" };
   } finally { try { page.close(); } catch (e) {} }
 }
 
@@ -302,7 +305,7 @@ async function itch({ open, url, limit = 60000, tick = 1000 }) {
       const next = s.skip || s.at === "purchase" ? "skip" : "buy";                      // the purchase box opens on top of the game page, or as a page of its own
       if (s[next] && !did[next]) { if (await press(next) === false) did[next] = false; }
     }
-    return { r: "needs-you", note: did.claim ? "itch.io did not answer the claim" : "The itch.io page was not the one SpotLootWin knows" };
+    return { r: "needs-you", ...(did.claim ? {} : { stuck: true }), note: did.claim ? "itch.io did not answer the claim" : "The itch.io page was not the one SpotLootWin knows" };
   } finally { try { page.close(); } catch (e) {} }
 }
 
@@ -317,4 +320,4 @@ const RULES = {
   "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
 };
 
-module.exports = { gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, EPIC_RENEW, ITCH_PAGE, ITCH_CLICK };
+module.exports = { MONEY, gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, EPIC_RENEW, ITCH_PAGE, ITCH_CLICK };

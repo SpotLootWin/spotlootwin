@@ -50,4 +50,5 @@ store accounts, and puts every game you own on one screen with a Play button. *S
   itself only while its "Keep it up to date by itself" box is ticked.
 - A Windows service, or SpotLootWin running as administrator. It runs as you, in the tray. Only a game's own set-up
   (Visual C++ and the like) asks Windows for permission, once, the first time you play it.
-- Unattended AI clicking or captcha solving.
+- Captcha solving, or an AI that presses freely. The user's own AI, if they connect one, only picks from buttons the app
+  allows, on stores where autopilot is on, and never on a checkout whose total is not 0 (`desktop/ai-help.js`).

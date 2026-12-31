@@ -20,6 +20,8 @@ const { createChromeSignIn, chromePath } = require("./chrome-signin.js");
 const background = require("./background.js");
 const os = require("node:os");
 const { createAccount } = require("./account-sync.js");
+const { createAi } = require("./ai.js");
+const { withAi } = require("./ai-help.js");
 const { createReleaseWatch } = require("./release-times.js");
 const digest = require("./digest.js");
 const plat = require("./platform.js");
@@ -45,6 +47,7 @@ const OUTSIDE = /^(https?|steam|com\.epicgames\.launcher|goggalaxy|uplay|ubisoft
 // (the same session as the store checks), unless the user chose their own browser.
 const STORE_PAGE = /^https:\/\/([a-z0-9-]+\.)*(steampowered\.com|epicgames\.com|gog\.com|itch\.io|indiegala\.com|onstove\.com|amazon\.com|ubisoft\.com|ea\.com)(\/|$)/i;
 
+let ai = null;                                       // the user's own AI, if connected (ai.js)
 let account = null;                                  // the shared account file (account-sync.js)
 let win = null, tray = null, helper = null, appUrl = "", quitting = false, toldTray = false, stores = null, storeChecks = null, autopilot = null, saves = null, viaChrome = null, releases = null, menuEntry = "", games = null;
 
@@ -181,6 +184,17 @@ function startAccount() {
     unprotect: s => enc ? safeStorage.decryptString(Buffer.from(s, "base64")) : s,
   });
   ipcMain.handle("account:ask", (e, m) => fromApp(e) && !SMOKE ? account.ask(m) : null);
+}
+
+/* The user's own AI (ai.js), off until they connect one. Autopilot asks it only when a store's page is not one it knows. */
+function startAi() {
+  const { safeStorage } = electron;
+  // On Linux without a keyring, Electron would "encrypt" with a password everyone knows: then nothing is saved.
+  const enc = safeStorage.isEncryptionAvailable() && !(process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text");
+  ai = createAi({ dir: app.getPath("userData"), open: url => shell.openExternal(url), canProtect: enc, push: s => tellPage("app:ai", s),
+    protect: s => safeStorage.encryptString(s).toString("base64"), unprotect: s => safeStorage.decryptString(Buffer.from(s, "base64")) });
+  const does = { state: () => ai.state(), connect: (kind, key) => ai.connect(kind, key), cancel: () => ai.cancel(), disconnect: () => ai.disconnect(), test: () => ai.test(), model: id => ai.model(id), seen: () => ai.seen() };
+  ipcMain.handle("ai:do", (e, op, a, b) => fromApp(e) && !SMOKE && Object.hasOwn(does, op) ? does[op](String(a || ""), String(b || "")) : null);
 }
 
 /* The store checks: the Connector's own code, run in the app's hidden browser. Only the app's own page may ask it things. */
@@ -377,8 +391,8 @@ async function startAutopilot() {
     library: async () => ((await stores.storage.local.get("library")).library) || {},
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
     claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
-    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
-      "itch.io": ({ url }) => claimers.itch({ open: storePage, url }),
+    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": withAi(({ url }) => claimers.epic({ open: storePage, url }), { ai, open: storePage, store: "Epic Games" }),
+      "itch.io": withAi(({ url }) => claimers.itch({ open: storePage, url }), { ai, open: storePage, store: "itch.io" }),
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {
@@ -629,6 +643,7 @@ else {
       await startHelper();
       await startStores();
       startAccount();
+      startAi();
       // Ready before the window: the page asks for their state once, as soon as it loads.
       saves = createSaves({ file: path.join(app.getPath("userData"), "saves.json"), push: s => tellPage("app:saves", s),
         run: (exe, args, opts) => new Promise((resolve, reject) => execFile(exe, args, opts, (err, stdout, stderr) => err ? reject(Object.assign(err, { stdout, stderr })) : resolve({ stdout, stderr }))) });
