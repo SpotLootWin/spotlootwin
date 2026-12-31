@@ -92,6 +92,7 @@ input[type=search]{flex:1 1 240px}
 .run.warn{border-color:var(--warn)}
 .hero{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px}
 .hero .cover{aspect-ratio:460/215;position:relative;overflow:hidden}
+.cover .ctitle.longw{font-size:14px} .lcard .ltitle.longw{font-size:15px}
 .hero h2{font:700 clamp(20px,3vw,30px)/1.1 var(--display);margin:4px 0 8px;overflow-wrap:anywhere}
 .btn.big{flex:0 0 auto;padding:12px 26px;font-size:16px;letter-spacing:.06em}
 .lcard .play:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
@@ -1857,7 +1858,7 @@ function hidePeek(){ clearTimeout(peekT); if(!peekId) return; peekId=""; stopHls
 function showPeek(card){
   const o=offers.find(x=>x.id===card.dataset.open); if(!o||ui.open||!card.isConnected) return;
   const now=Date.now(), ms=left(o,now), p=$("peek");
-  p.innerHTML=`<div class="cover${art(o,true)?" has":""}" style="${coverStyle(o.title)}">${art(o,true)}<span class="ctitle">${esc(o.title)}</span></div>
+  p.innerHTML=`<div class="cover${art(o,true)?" has":""}" style="${coverStyle(o.title)}">${art(o,true)}<span class="ctitle${longWord(o.title)}">${esc(o.title)}</span></div>
     <div class="pb">${art(o,true)?`<div class="t2">${esc(o.title)}</div>`:""}<div class="meta"><span class="tag tier">${esc(tierOf(o))}</span><span class="tag">${esc(o.store)}</span>${o.rating?`<span class="score">${esc(o.rating)}% ${esc(o.ratingFrom||"")}</span>`:""}<span>${esc(o.duration==="always"&&ms>0?"always free":fmtLeft(ms).toLowerCase())}</span></div>
     <p>${esc(o.desc||"No description on file yet.")}</p>
     <div class="meta">${esc([o.developer,genresOf(o).slice(0,3).join(", "),o.modes,o.released?fmtDate(o.released):""].filter(Boolean).join(" · "))}</div></div>`;
@@ -1873,7 +1874,7 @@ function showPeekLib(card,keep){
   const f=factsOf(g), d=detail[g.id]||{}, o=g.o||{}, p=$("peek");
   const pic={title:g.t,img:o.img||g.img,imgL:o.imgL||o.img||g.img,vid:d.vid||o.vid||""}, desc=d.desc||o.desc||g.desc||"";
   const wait=!!ext&&!detail[g.id]&&!o.vid;
-  p.innerHTML=`<div class="cover${art(pic,true)?" has":""}" style="${coverStyle(g.t)}">${art(pic,true)}<span class="ctitle">${esc(g.t)}</span></div>
+  p.innerHTML=`<div class="cover${art(pic,true)?" has":""}" style="${coverStyle(g.t)}">${art(pic,true)}<span class="ctitle${longWord(g.t)}">${esc(g.t)}</span></div>
     <div class="pb">${art(pic,true)?`<div class="t2">${esc(g.t)}</div>`:""}<div class="meta">${f.group?`<span class="tag tier">${esc(f.group)}</span>`:""}<span class="tag">${esc(g.s)}</span>${f.score?`<span class="score">${esc(f.score)}% liked it${popOf(f)?" · "+esc(popOf(f)):""}</span>`:""}${g.inst===true?`<span class="tag ok">Installed</span>`:""}</div>
     <p>${esc(desc||(wait?"Getting the description and trailer…":ext?"No description found for this game.":"Add the Connector (Platforms tab) to see descriptions and trailers here."))}</p>
     <div class="meta">${esc([d.dev||o.developer,f.tags.slice(0,4).join(", "),f.modes.join(", "),f.ctrl?"full controller support":"",f.year||""].filter(Boolean).join(" · "))}</div>
@@ -1901,7 +1902,7 @@ function card(o,now){
   return `<article class="card${live?"":" ended"}" data-open="${esc(o.id)}" tabindex="0" aria-label="${esc(o.title)}: details">
     <div class="cover${art(o,false)?" has":""}" style="${coverStyle(o.title)}"><span class="ini" aria-hidden="true">${esc(initials(o.title))}</span>${art(o,false)}
       <div class="badges"><span class="badge ${cls}">${esc(o.duration==="always"&&live?"ALWAYS FREE":fmtLeft(ms))}</span>${cst(o)==="queued"?`<span class="badge wait">CLAIMING…</span>`:cst(o)==="needs-signin"||cst(o)==="needs-you"||(apNeedIds.has(o.id)&&!gotIt(o))?`<span class="badge wait hot">NEEDS YOU</span>`:owned(o)?`<span class="badge have">${APP?"✓ IN YOUR "+esc(String(o.store).toUpperCase()):"✓ OWNED"}</span>`:gotIt(o)?`<span class="badge ${APP?"said":"have"}" title="You marked it yourself; the store has not confirmed it">${APP?"MARKED BY YOU":"✓ CLAIMED"}</span>`:elsewhere[o.id]?`<span class="badge else" title="Already in your ${esc(elsewhere[o.id].join(", "))} library">YOU OWN IT ON ${esc(elsewhere[o.id][0].toUpperCase())}</span>`:opened[o.id]&&verifying[o.store]?`<span class="badge wait">CHECKING…</span>`:got?`<span class="badge wait">ON YOUR LIST</span>`:""}</div>
-      <span class="ctitle">${esc(o.title)}</span></div>
+      <span class="ctitle${longWord(o.title)}">${esc(o.title)}</span></div>
     <div class="cbody">
       ${art(o,false)?`<div class="t2">${esc(o.title)}</div>`:""}<div class="meta">${live&&o.kind==="game"&&tasteOf((o.genres||[]).map(tidyTag),o.title).why?`<span class="tag ok" title="${esc(tasteOf((o.genres||[]).map(tidyTag),o.title).why)}">♥ For you</span>`:""}${live&&o.kind==="loot"&&LOOTWHY[lootRank(o,now)]?`<span class="tag ok">${LOOTWHY[lootRank(o,now)]}</span>`:""}${live&&o.duration!=="always"&&o.from&&now-Date.parse(o.from)<36*36e5?`<span class="tag new">New</span>`:""}${wished(o)?`<span class="tag new">Watchlist</span>`:""}<span class="tag tier">${esc(tierOf(o))}</span><span class="tag">${esc(o.store)}</span>${(ALT[o.id]||[]).map(p=>`<span class="tag">+ ${esc(p)}</span>`).join("")}${(XALT[o.id]||[]).map(x=>`<a class="tag" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" data-claim="${esc(x.id)}" title="Also free on ${esc(x.store)}: open it there">+ ${esc(x.store)} ↗</a>`).join("")}${o.duration==="trial"?`<span class="tag need">Trial</span>`:""}${isDemo(o)?`<span class="tag">Demo</span>`:""}${mm(o.id).fav?`<span class="tag ok">★</span>`:""}${ST[mm(o.id).st]?`<span class="tag ok">${ST[mm(o.id).st]}</span>`:""}${o.platform&&o.platform!=="PC"&&o.platform!==o.store?`<span class="tag">${esc(o.platform)}</span>`:""}${o.needs?`<span class="tag need">${esc(o.needs)}</span>`:""}${o.trust==="third"?`<span class="tag need" title="This link goes to ${esc(o.host||"another site")}, not to a store. We have not checked that site">Third-party site</span>`:""}${o.kind==="loot"&&lootFor(o)?`<span class="tag ok">For your game</span>`:""}</div>
       <div class="meta cgen">${o.kind==="loot"&&live&&!lootFor(o)?`<button class="chip" data-iplay="${esc(o.id)}">I play ${esc(lootBase(o).slice(0,32))}</button>`:esc(genresOf(o).slice(0,3).join(" · "))}</div>
@@ -1950,7 +1951,9 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
 /* Stats: what you own and what this app helped you collect. Library numbers come only from the stores (via the Connector). */
 /* "Is everything working?": every part SpotLootWin depends on, in plain words, with what to do when one is not well.
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
-const EXT_WANT="0.9.21";
+// A word too long for a cover gets smaller letters, so it is not cut in the middle ("AdventureQues t").
+function longWord(t){ return String(t||"").split(/[\s:-]+/).some(w=>w.length>12)?" longw":""; }
+const EXT_WANT="0.9.22";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2322,7 +2325,7 @@ function renderDossier(){
   v.innerHTML=`<div class="dossier" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
     <div class="cover" style="${coverStyle(o.title)}"><span class="ini" aria-hidden="true">${esc(initials(o.title))}</span>${art(o,true)}
       <span class="badge ${live?(ms<48*36e5?"hot":ms<7*864e5?"warn":""):""}">${esc(fmtLeft(ms))}</span><button class="x" data-close="1" id="dossier-close" aria-label="Close game details">Close ✕</button>
-      <span class="ctitle">${esc(o.title)}</span></div>
+      <span class="ctitle${longWord(o.title)}">${esc(o.title)}</span></div>
     <div class="dbody">
       <div class="row">
         ${live?`<a class="btn" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${owned(o)?"Open on":"Loot it on"} ${esc(o.store)} ↗</a>`:`<a class="btn ghost" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">Store page ↗</a>`}
@@ -2593,7 +2596,7 @@ function lcard(g,now){
   const badge=r.cls==="fix"&&g.inst===true?`<span class="lbadge need">Needs repair</span>`:g.inst===true?`<span class="lbadge ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Installed</span>`:g.inst===false?`<span class="lbadge need">Not installed</span>`:"";
   const st=STATUS.find(x=>x[0]===(m.st||""));
   return `<article class="card lcard${r.direct?" canplay":""}" data-peek="${esc(g.id)}"${g.o?` data-open="${esc(g.id)}" tabindex="0" aria-label="${esc(g.t)}: details"`:""}>
-    <div class="cover${a?" has":""}" style="${coverStyle(g.t)}" data-act="game" data-v="${esc(g.id)}" title="Open ${esc(g.t)}"><span class="ini" aria-hidden="true">${esc(initials(g.t))}</span>${a}${badge}${alts.length?`<span class="lmore" title="You also own it on ${esc(alts.map(x=>x.s).join(", "))}">+${alts.length}</span>`:""}${m.fav?`<span class="lfav" title="Favourite">★</span>`:""}<span class="ltitle">${esc(g.t)}</span></div>
+    <div class="cover${a?" has":""}" style="${coverStyle(g.t)}" data-act="game" data-v="${esc(g.id)}" title="Open ${esc(g.t)}"><span class="ini" aria-hidden="true">${esc(initials(g.t))}</span>${a}${badge}${alts.length?`<span class="lmore" title="You also own it on ${esc(alts.map(x=>x.s).join(", "))}">+${alts.length}</span>`:""}${m.fav?`<span class="lfav" title="Favourite">★</span>`:""}<span class="ltitle${longWord(g.t)}">${esc(g.t)}</span></div>
     <div class="cbody"><div class="lsub"><span class="lstore">${esc(g.s)}${alts.length?" + "+esc(alts.map(x=>x.s).join(", ")):""}</span>${g.p&&g.p!=="PC"&&g.p!==g.s?`<span>${esc(g.p)}</span>`:""}${g.custom?`<span>Added by you</span>`:""}<span>${esc(played)}</span>${m.st?`<span class="lst">${esc(st?st[1]:m.st)}</span>`:""}</div>
     ${alts.length?`<div class="meta lalso">${alts.slice(0,3).map(a=>{ const ar=playRoute(a); return ar.launch?"":`<a class="chip" href="${esc(ar.url)}"${/^https:/i.test(ar.url)?` target="_blank" rel="noopener"`:""} title="${esc(ar.note||"")}">${esc(a.s)}: ${esc(ar.direct?"Play":ar.label)}</a>`; }).join("")}</div>`:""}</div>
     <div class="cact"><a class="btn play${routeCls(r)}" ${r.direct?"data-play":"data-go"}="${esc(g.id)}"${r.launch?` data-launch="${esc(r.launch)}"`:""} href="${esc(r.url)}"${/^https:/i.test(r.url)?` target="_blank" rel="noopener"`:""} title="${esc(r.note||"")}">${routeText(r)}</a>${updBtn(r)}
