@@ -467,4 +467,10 @@ function itchRun(pages, opts = {}) {
     claimable: (x, n) => claimable(x, n), ownedIn, now: () => T0, rereads: [1, 1], steps: { GOG: async () => ({ r: "pressed" }) } });
   ap.set("GOG", true, true); assert.equal((await ap.run("spotted")).items[0].r, "looted", "listed a moment later: looted, not a different game"); ap.stop();
 }
+// "Loot now" also tries a game that was left to you (a captcha that may be gone); the runs by themselves do not.
+{
+  const { ap, calls, tick } = rig({ GOG: async () => ({ r: "needs-you", note: "a captcha" }) });
+  ap.set("GOG", true, true); await ap.run("spotted"); const n = calls.length;
+  tick(60000); await ap.run("spotted"); assert.equal(calls.length, n); await ap.run("manual"); assert.ok(calls.length > n); ap.stop();
+}
 console.log("autopilot: all checks passed");
