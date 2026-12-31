@@ -44,6 +44,22 @@ for (const [style, size, shown] of [["visibility:hidden;opacity:0;position:absol
   await p.setContent(page(`<button class="_sidebarBuyButton_x">Get</button>`) + cap(style, size)); check((await p.evaluate(c.EPIC_PAGE)).captcha === shown, "the game page sees the same");
 }
 const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+/* Epic's checkout since late 2026: "Add to library" instead of Place Order, drawn only for an order priced at zero. */
+async function newCheckout(html, js, looks = 10) {
+  await p.setContent(`<html><body>${html}</body></html>`);
+  await p.evaluate(() => { window.__slwOrdered = false; window.__slwLooks = 0; window.pressed = []; document.addEventListener("click", e => { window.pressed.push(e.target.closest("button")?.innerText); }, true); });
+  let r; for (let i = 0; i < looks; i++) r = await p.evaluate(js); return { ...r, pressed: await p.evaluate(() => window.pressed) };
+}
+for (const js of [c.EPIC_CHECKOUT, c.EPIC_CHECKOUT_ALL]) {
+  let r = await newCheckout(`<h1>PAYDAY 3</h1><s>$29.99</s><button><span>Add to library</span></button>`, js);
+  check(r.pressed.join() === "Add to library" && r.order && r.says.includes("Add to library"), "new checkout: Add to library is pressed once");
+  r = await newCheckout(`<h1>PAYDAY 3</h1><div><span>Total</span><span>$29.99</span></div><button>Add to library</button>`, js);
+  check(!r.pressed.length && r.paid, "new checkout: never with a total above 0");
+  r = await newCheckout(`<h1>PAYDAY 3</h1><s>$29.99</s><button>Pay Now</button>`, js);
+  check(!r.pressed.length, "new checkout: Pay Now is never pressed");
+  r = await newCheckout(`<button>Add to library</button><button>Pay Now</button>`, js);
+  check(!r.pressed.length, "new checkout: nor Add to library next to a Pay Now");
+}
 for (const [name, js] of [["one game", c.EPIC_CHECKOUT], ["several games", c.EPIC_CHECKOUT_ALL]]) {
   const say = (r, press, what) => check(press ? r.presses === 1 && !r.paid : r.presses === 0 && r.paid, name + ": " + what);
   say(await checkout(row("Price", "$39.99") + row("Sale Discount", "-$39.99") + row("Total", "$0.00"), js), true, "total 0.00 is ordered, once");

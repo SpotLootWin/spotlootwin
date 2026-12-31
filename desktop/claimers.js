@@ -86,7 +86,7 @@ const EPIC_PAGE = `(() => {
     eula: !!document.querySelector("input#agree"),
     thanks: /thanks for your order|order (is )?confirmed/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
     region: /unavailable in your (country|region)/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
-    purchase: /^\\/(store\\/)?purchase/.test(location.pathname),
+    purchase: /^\\/(store\\/)?(purchase|checkout)/.test(location.pathname),
     captcha: captchaShown(),
     at: location.pathname.slice(0, 80),
     asks: text((document.querySelector('[role="dialog"], [aria-modal="true"]') || {}).innerText).slice(0, 160),
@@ -109,6 +109,10 @@ const MONEY = `const plain = body.replace(/\\([^)]*\\)/g, " ");
   const totals = [...plain.matchAll(/(^|[^a-z-])total(?! (?:discount|sav))(?![a-z])/gi)].filter(m => !/sub[ -]?$/i.test(plain.slice(0, m.index + m[1].length)))
     .map(m => amounts(plain.slice(m.index + m[0].length, m.index + m[0].length + 60))[0]).filter(Boolean);
   const all = amounts(plain);`;
+/* Epic's checkout since late 2026: store.epicgames.com/checkout, and its button for a free order says "Add to library"
+   (it was "Place Order" at /purchase). Epic draws that label only for an order it priced at zero; while it still works the
+   price out the button can say "Pay Now", which is never pressed. When the order is done the checkout just closes, and
+   the game page says "In Library". */
 /* Money safety: an order is placed only when the checkout's total reads 0. "paid" is a total above 0 (or prices with no
    zero among them): nothing is pressed. A total that cannot be read is not pressed either in a checkout for several
    games (strict); for one game, whose own page has just said "Get" or "Free", it is pressed after a few more looks. */
@@ -116,19 +120,23 @@ const epicCheckout = strict => `(() => {
   const text = s => String(s || "").replace(/\\s+/g, " ").trim();
   const body = text(document.body && document.body.innerText).slice(0, 20000);${EPIC_CAPTCHA}
   const captcha = captchaShown();
-  const order = [...document.querySelectorAll("button")].find(b => /place order/i.test(text(b.innerText)));
+  const buttons = [...document.querySelectorAll("button")];
+  const pays = buttons.find(b => /place order|^(pay|buy) now/i.test(text(b.innerText)));
+  const place = buttons.find(b => /place order/i.test(text(b.innerText)));
+  const add = pays ? null : buttons.find(b => /^add to (my )?library$/i.test(text(b.innerText)));
+  const order = place || add;
   const accept = [...document.querySelectorAll("button")].find(b => /^i (accept|agree)$/i.test(text(b.innerText)));
   ${MONEY}
-  const paid = !window.__slwOrdered && !!order && (totals.length ? some(totals[totals.length - 1]) : all.length > 0 && all.every(some));
+  const paid = !window.__slwOrdered && !!order && (totals.length ? some(totals[totals.length - 1]) : !add && all.length > 0 && all.every(some));
   const free = !paid && totals.length > 0;
   if (order) window.__slwLooks = (window.__slwLooks || 0) + 1;
-  const safe = !paid && (free || !!window.__slwOrdered || (!${!!strict} && window.__slwLooks > 6));
+  const safe = !paid && (free || !!add || !!window.__slwOrdered || (!${!!strict} && window.__slwLooks > 6));
   const loading = !!(order && (order.disabled || order.querySelector(".payment-loading--loading")));
   const pin = !!document.querySelector(".payment-pin-code, input.payment-pin-code__input");
   let clicked = "";
   if (safe && !captcha && !pin && accept && !accept.disabled) { accept.click(); clicked = "accept"; }
   else if (safe && !captcha && !pin && order && !loading && !window.__slwOrdered) { window.__slwOrdered = true; order.click(); clicked = "order"; }
-  return { captcha, pin, clicked, paid, order: !!order, login: /\\/id\\/login|\\/login(\\?|$)/i.test(location.href), thanks: /thanks for your order|order (is )?confirmed/i.test(body),
+  return { captcha, pin, clicked, paid, order: !!order, says: buttons.map(b => text(b.innerText).slice(0, 30)).filter(Boolean).slice(0, 6), login: /\\/id\\/login|\\/login(\\?|$)/i.test(location.href), thanks: /thanks for your (order|purchase)|order (is )?confirmed|it.s all yours|payment complete/i.test(body),
     region: /unavailable in your (country|region)/i.test(body), error: /failed to challenge captcha|something went wrong|try again later/i.test(body) };
 })()`;
 const EPIC_CHECKOUT = epicCheckout(false), EPIC_CHECKOUT_ALL = epicCheckout(true);
@@ -139,6 +147,7 @@ const EPIC_CHECKOUT = epicCheckout(false), EPIC_CHECKOUT_ALL = epicCheckout(true
 const OUT_LOOKS = 8, LOGIN_LOOKS = 40;                // 30 seconds: a PC that has just woken up is slow
 const EPIC_RENEW = url => `(() => { location.href = ${JSON.stringify("https://www.epicgames.com/id/login?lang=en-US&noHostRedirect=true&redirectUrl=" + encodeURIComponent(url))}; return true; })()`;
 const PRESS_AGAIN = 14;    // looks (about 10 seconds): a button pressed before the page was ready does nothing
+const GONE_LOOKS = 6;      // the order button is gone this long after it was pressed: the checkout has closed
 const PAID_LOOKS = 4;      // a checkout can show the full price for a moment before the 100% discount is taken off
 
 /**
@@ -153,7 +162,7 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
   let page;
   try { page = await open(url); } catch (e) { return { r: "failed", note: "The Epic page did not open" }; }
   const end = Date.now() + limit;
-  let pressed = false, ordered = false, seenCheckout = false, paid = 0, out = 0, renewed = false, since = 0, presses = 0, last = {}, cont = 0;
+  let pressed = false, ordered = false, seenCheckout = false, paid = 0, out = 0, renewed = false, since = 0, presses = 0, last = {}, cont = 0, says = null;
   try {
     while (Date.now() < end) {
       await wait(tick);
@@ -180,17 +189,18 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         continue;
       }
       if (s.captcha) return { r: "needs-you", note: "Epic shows a captcha" };
+      if (ordered && (/^(in|view in) library$|^owned$/.test(s.btn || "") || /launcher installed/i.test(s.asks || ""))) return { r: "pressed" };
       if (s.yes) { await page.main(EPIC_CLICK("yes")); continue; }                    // "contains something you already have"
       if (s.eula) { await page.main(EPIC_CLICK("eula")); continue; }                  // the licence agreement, once per account
       if (s.cont && cont < 2) { cont++; await page.main(EPIC_CLICK("continue")); continue; }   // a notice shown after Get ("device not supported")
-      const frames = page.frames().filter(f => /epicgames\.com\/(store\/)?purchase|\/purchase\?/i.test(f.url));
+      const frames = page.frames().filter(f => /^https:\/\/[a-z.]*epicgames\.com\/(store\/)?(purchase|checkout)/i.test(f.url));
       if (s.purchase) frames.push({ run: js => page.main(js) });                      // the checkout took over the whole page
       if (!frames.length && !seenCheckout && ++since >= PRESS_AGAIN && presses < 2 && /^get$|^free$|^get it free$|^claim/.test(s.btn || "") && !s.busy) { presses++; await page.main(EPIC_CLICK("get")); continue; }
       for (const f of frames) {
         let c = null;
         try { c = await f.run(EPIC_CHECKOUT); } catch (e) { c = null; }
         if (!c) continue;
-        seenCheckout = true;
+        seenCheckout = true; says = c.says;
         if (c.captcha) return { r: "needs-you", note: "Epic shows a captcha" };
         if (c.pin) return { r: "needs-you", note: "Epic asks for your parental PIN" };
         if (c.region) return { r: "ended", note: "Epic says it is not available in your region" };
@@ -202,7 +212,7 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
     }
     // What was on the page, for finding out why (kept in autopilot.json on this PC): addresses go in without their queries.
     let saw = null;
-    if (!seenCheckout) try { saw = { btn: last.btn, at: last.at, asks: last.asks, presses, frames: page.frames().map(f => { try { const u = new URL(f.url); return u.hostname + u.pathname.slice(0, 40); } catch (e) { return ""; } }).filter(Boolean).slice(0, 8) }; } catch (e) {}
+    try { saw = { ...(says ? { checkout: says } : {}), btn: last.btn, at: last.at, asks: last.asks, presses, frames: page.frames().map(f => { try { const u = new URL(f.url); return u.hostname + u.pathname.slice(0, 40); } catch (e) { return ""; } }).filter(Boolean).slice(0, 8) }; } catch (e) {}
     return { r: "needs-you", ...(ordered ? {} : { soon: true, stuck: true }), ...(pressed && !seenCheckout ? { unopened: true } : {}), ...(saw ? { saw } : {}), note: seenCheckout ? "Epic's checkout did not finish" : pressed ? "Epic's checkout did not open" : "The Epic page did not finish loading" };
   } finally { try { page.close(); } catch (e) {} }
 }
@@ -232,11 +242,12 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
   let page;
   try { page = await open(url); } catch (e) { return { r: "failed", note: "Epic's checkout did not open" }; }
   const end = Date.now() + limit;
-  let ordered = false, seen = false, paid = 0, out = 0;
+  let ordered = false, seen = false, paid = 0, out = 0, gone = 0, says = null;
   try {
     while (Date.now() < end) {
       await wait(tick);
       const views = [{ run: js => page.main(js) }, ...page.frames().filter(f => /epicgames\.com/i.test(f.url))];
+      let here = false;
       for (const v of views) {
         let c = null;
         try { c = await v.run(EPIC_CHECKOUT_ALL); } catch (e) { c = null; }
@@ -247,12 +258,15 @@ async function epicBatch({ open, items, limit = 60000, tick = 750 }) {
         if (c.thanks) return { r: "pressed", ordered: true };
         if (c.region && !ordered) return { r: "needs-you", note: "Epic says one of them is not available in your region", ordered };
         if (c.paid && !ordered && ++paid >= PAID_LOOKS) return { r: "needs-you", note: "Epic asks a price for one of them", ordered };
-        if (c.order) seen = true;
+        if (c.order) seen = here = true;
+        if (c.says && c.says.length) says = c.says;
         if (c.clicked === "order") ordered = true;
         if (c.error && ordered) return { r: "needs-you", note: "Epic's checkout showed an error", ordered };
       }
+      // Epic closes the checkout without a word when the order is done; the library read that follows confirms it.
+      if (ordered && !here) { if (++gone >= GONE_LOOKS) return { r: "pressed", ordered }; } else gone = 0;
     }
-    return { r: "needs-you", note: seen ? "Epic's checkout did not finish" : "Epic's checkout did not open", ordered };
+    return { r: "needs-you", note: seen ? "Epic's checkout did not finish" : "Epic's checkout did not open", ordered, ...(says ? { saw: { checkout: says } } : {}) };
   } finally { try { page.close(); } catch (e) {} }
 }
 
