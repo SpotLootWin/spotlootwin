@@ -167,7 +167,7 @@ function epicPage(script) {
   let i = 0, closed = false;
   const clicks = [];
   const page = {
-    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes("/id/login?") ? "renew" : js.includes('"get"') ? "get" : js.includes('"yes"') ? "yes" : js.includes('"eula"') ? "eula" : "continue"); return true; },
+    main: async js => { if (js === claimers.EPIC_PAGE) return script.main(i++); clicks.push(js.includes("/id/login?") ? "renew" : (/pick = "(\w+)"/.exec(js) || [])[1] || "checkout"); return true; },
     frames: () => script.frames ? script.frames(i).map(f => ({ url: f.url, run: async () => f.state })) : [],
     close: () => { closed = true; },
   };
@@ -214,6 +214,15 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
   const p = epicPage({ main: () => ({ ...base, btn: "" }) });
   const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1, limit: 30 });
   assert.equal(r.r, "needs-you"); assert.match(r.note, /did not finish loading/);
+}
+{
+  // Get does nothing: pressed once more, then the step says the checkout never opened and what was on the page
+  const p = epicPage({ main: () => ({ ...base, at: "/en-US/p/x" }) });
+  const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1, limit: 200 });
+  assert.equal(r.unopened, true); assert.deepEqual(p.clicks, ["get", "get"]); assert.equal(r.saw.presses, 2); assert.equal(r.saw.btn, "get");
+  // a notice after Get is passed, and a checkout that takes over the whole page is worked there
+  let n = 0; const z = epicPage({ main: () => z.clicks.length === 1 ? { ...base, cont: true } : z.clicks.length > 1 ? { ...base, btn: null, purchase: true, thanks: ++n > 2 } : base });
+  assert.equal((await claimers.epic({ open: z.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed"); assert.deepEqual(z.clicks.slice(0, 2), ["get", "continue"]);
 }
 assert.equal((await claimers.epic({ open: async () => { throw new Error("x"); }, url: "https://evil.example/p", tick: 1 })).r, "needs-you", "only Epic store pages");
 assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
@@ -290,6 +299,10 @@ assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
 
   { const { ap, calls } = mk({ batch: { r: "pressed", ordered: true }, lib: inNow });
     const x = (await ap.run("spotted")).items[0]; assert.deepEqual(calls, ["page", "checkout"]); assert.equal(x.r, "pressed", "the checkout had the sign-in"); ap.stop(); }
+
+  { const { ap, calls, page } = mk({ batch: { r: "pressed", ordered: true }, lib: inNow });
+    page({ r: "needs-you", soon: true, unopened: true, saw: { btn: "get" }, note: "Epic's checkout did not open" });
+    const x = (await ap.run("spotted")).items[0]; assert.deepEqual(calls, ["page", "checkout"], "the button did nothing: the checkout is opened by its address"); assert.equal(x.r, "pressed"); assert.equal(x.saw.btn, "get"); ap.stop(); }
 
   { const { ap, calls, notes, tick, page } = mk({ batch: { r: "signed-out" }, lib: inNow });
     const x = (await ap.run("spotted")).items[0]; assert.equal(x.r, "failed"); assert.match(x.note, /did not pick up your sign-in/); assert.equal(notes.length, 0, "it tries again before it bothers you");

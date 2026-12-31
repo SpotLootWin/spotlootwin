@@ -19,7 +19,7 @@ export const STORES = [
   { key: "IndieGala", login: "https://www.indiegala.com/login", domains: ["indiegala.com"], check: { page: "https://www.indiegala.com/library", outIf: "name=\"password\"|login-form" }, library: "https://www.indiegala.com/library" },
   { key: "Stove", login: "https://store.onstove.com/en", domains: ["onstove.com"], check: { tab: "https://profile.onstove.com/", inUrl: "profile\\.onstove\\.com/[a-z]{2}(-[a-z]{2})?/\\d{5,}", outUrl: "accounts\\.onstove\\.com|/login" }, library: "https://profile.onstove.com/" },
   { key: "Amazon Prime", login: "https://luna.amazon.com/claims", domains: ["amazon.com"], check: { learn: true }, library: "https://luna.amazon.com/claims" },
-  { key: "Ubisoft", login: "https://www.ubisoft.com/en-gb/account/login", domains: ["ubisoft.com"], check: { tab: "https://account.ubisoft.com/en-GB/account-information", outUrl: "/account/login|/login", inUrl: "/account/account-information", inText: "log in information" }, library: "https://store.ubisoft.com/" },
+  { key: "Ubisoft", login: "https://www.ubisoft.com/en-gb/account/login", domains: ["ubisoft.com"], check: { tab: "https://account.ubisoft.com/en-GB/account-information", outUrl: "/account/login|/login", inUrl: "/account/account-information", inText: "log in information", every: 24 }, library: "https://store.ubisoft.com/" },
   { key: "EA", login: "https://myaccount.ea.com/am/ui/account-information", domains: ["ea.com"], check: { tab: "https://myaccount.ea.com/am/ui/account-information", inUrl: "myaccount\\.ea\\.com/am/", inText: "EA ID", outUrl: "signin\\.ea\\.com|/login" }, library: "https://www.ea.com/games/library" },
   { key: "Meta", login: "https://auth.meta.com/", domains: ["meta.com"], check: { tab: "https://auth.meta.com/settings/", outUrl: "/login|signin", inText: "log out" }, library: "https://www.meta.com/experiences/" },
   // PlayStation: the Game Library page answers with your purchases only when you are signed in to Sony; otherwise it sends you to Sony's sign-in.
@@ -70,6 +70,21 @@ export async function pageInTab(s, run) {
   } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
 }
 
+/* A store that has shut this PC out for a while ("Access is temporarily restricted", Ubisoft, 31 Dec 2026) is left
+   alone: no check by itself for a day, so SpotLootWin does not add to what the store counts. Nothing tries to get
+   round it. The message can be in a frame inside the store's sign-in form, so every readable frame is looked at. */
+const REST = 24 * 36e5;
+const BLOCKED_HOW = "the store has shut this PC out for a while";
+const resting = st => !!(st && st.blockedAt && now() - st.blockedAt < REST);
+async function isBlocked(tabId) {
+  try {
+    const all = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => {
+      const t = document.body ? document.body.innerText.slice(0, 5000) : "";
+      return (/access is temporarily (restricted|blocked)/i.test(t) && /unusual activity|automated/i.test(t)) || [...document.querySelectorAll('iframe[src*="captcha-delivery.com"]')].some(f => /[?&]t=bv(&|$)/.test(f.src)); } });
+    return (all || []).some(r => r && r.result === true);
+  } catch (e) { return false; }
+}
+
 async function tabCheck(s, run) {
   if (!run.win) run.win = await openWin({ url: "about:blank", state: "minimized", focused: false });
   const tab = await chrome.tabs.create({ windowId: run.win.id, url: s.check.tab, active: false });
@@ -88,6 +103,7 @@ async function tabCheck(s, run) {
       if (rx(c.outText) && rx(c.outText).test(text)) return { state: "out", how: "the store's page asks you to sign in" };
       const urlOk = !c.inUrl || rx(c.inUrl).test(url), textOk = !c.inText || rx(c.inText).test(text);
       if (urlOk && textOk && (c.inUrl || c.inText)) return { state: "in", how: "the store showed your account", user: c.userFromUrl ? decodeURIComponent((rx(c.inUrl).exec(url) || [])[1] || "") : "" };
+      if (i % 4 === 3 && await isBlocked(tab.id)) return { state: "unknown", how: BLOCKED_HOW, blockedAt: now() };
     }
     return { state: "unknown", how: "the store's page did not show your account or a sign-in page in time" };
   } finally { chrome.tabs.remove(tab.id).catch(() => {}); }
@@ -147,6 +163,10 @@ async function runChecks(keys, opts) {
     for (const s of STORES) {
       if (keys ? !keys.includes(s.key) : (mine && !mine.includes(s.key))) continue;
       if ((s.check.tab || (s.check.same && byKey(s.check.same).check.tab)) && quick) continue;
+      const was = status[s.key];
+      // by itself: never a store that shut this PC out, and Ubisoft at most once a day
+      if (!(keys && keys.length === 1) && resting(was)) continue;
+      if (!keys && s.check.every && was && now() - (was.at || 0) < s.check.every * 36e5) continue;
       const r = await check(s, run); (run.done = run.done || {})[s.key] = r;
       status[s.key] = { ...r, at: now(), login: s.login, library: s.library };
     }
@@ -163,7 +183,7 @@ async function connect(keys, force) {
   // force: open these stores' sign-in pages whatever the saved check says (the app could not confirm them).
   const saved = (await get("status")) || {};
   const status = force ? {} : keys.some(k => !saved[k]) ? await checkAll(keys.filter(k => !saved[k])).then(st => ({ ...saved, ...st })) : saved;
-  const todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in");
+  const todo = STORES.filter(s => keys.includes(s.key) && status[s.key]?.state !== "in" && !(keys.length > 1 && resting(saved[s.key])));
   if (!todo.length) return { opened: 0 };
   const pending = (await get("pending")) || {};
   let win = null;
@@ -192,6 +212,13 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   if (info.status !== "complete" || !tab.url) return;
   const pending = (await get("pending")) || {}, p = pending[tabId]; if (!p) return;
   const s = byKey(p.key), onSite = s.domains.some(d => new URL(tab.url).hostname.endsWith(d));
+  const blocked = async () => {
+    // Its own page says it: the window stays open for you to read, and no check is sent after it.
+    if (!(await isBlocked(tabId))) return false;
+    const st = (await get("status")) || {}; st[p.key] = { ...(st[p.key] || {}), state: "unknown", how: BLOCKED_HOW, user: "", blockedAt: now(), at: now(), login: s.login, library: s.library };
+    await put("status", st); await broadcast(st); return true;
+  };
+  if (s.check.tab && onSite) { if (await blocked()) return; setTimeout(() => { blocked().catch(() => {}); }, 5000); }   // the message can come a moment after the page
   if (LOGINISH.test(tab.url)) { p.seenLogin = true; await put("pending", pending); return; }
   let r = s.check.tab ? (await checkAll([p.key]))[p.key] : await check(s);
   if (r.state !== "in" && s.check.learn && p.seenLogin && onSite) { if (await learnFrom(p.key, p.before)) r = await check(s); }
