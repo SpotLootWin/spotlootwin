@@ -199,6 +199,10 @@ assert.deepEqual(await host.ask({ fgr: "nothing-here" }), {});
     assert.match(w.file, /signin-bar\.html$/); press("ready"); assert.equal(said().title, "Epic Games (1 of 2)"); assert.equal(said().skip, true);
     ipcMain.emit("signin:do", { sender: w.store }, "way"); assert.equal(said().step, "start", "the store's page can't press the bar's buttons");
     ipcMain.emit("signin:height", { sender: w.bar }, 120); assert.equal(w.view.bounds.y, 120); assert.equal(w.view.bounds.height, w.opts.height - 120);
+    // the store's Google button leads to the store's password page by itself
+    w.store.emit("will-redirect", evt(), "https://accounts.google.com/o/oauth2/auth", false, true);
+    await until(() => /forgot-password$/.test(w.store.url), "the password page after Google"); assert.equal(said().step, "google"); assert.equal(said().back, true);
+    press("back"); await until(() => /id\/login$/.test(w.store.url), "back from it");
     press("way"); await until(() => /id\/login\/forgot-password$/.test(w.store.url), "Epic's password page"); assert.equal(said().back, true);
     await host.ask({ fgr: "connect", keys: ["Epic Games", "itch.io"] }); assert.equal(signins().length, 1, "still the same window");
     press("back"); await until(() => /id\/login$/.test(w.store.url), "back at the sign-in"); assert.equal(said().step, "start"); }

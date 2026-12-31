@@ -93,19 +93,21 @@ function createStoreHost(o) {
     const g = windows.get(t.windowId) || {}, waiting = [...tabs.values()].filter(x => x.windowId === t.windowId && !x.shown).length;
     t.bw.webContents.send("signin:say", words(t.store, t.step || "start", g.shown || 1, (g.shown || 1) + waiting));
   };
-  /* Google's sign-in is turned away inside apps: it is never opened. The user gets the store's other way in instead. */
+  /* Google's sign-in is turned away inside apps: it is never opened. Pressing a store's Google button goes straight to
+     the store's other way in, with the bar saying why; a store without a page for it only gets the words. */
+  const usedGoogle = t => { if (t.view) signInDo.way(t, "google").catch(() => {}); };
   const noGoogle = (wc, t, popup) => {
-    const stop = (e, url, inPlace, isMain) => { if (isMain === false || !isGoogle(url)) return; e.preventDefault(); if (popup) popup.close(); say(t, "google"); };
+    const stop = (e, url, inPlace, isMain) => { if (isMain === false || !isGoogle(url)) return; e.preventDefault(); if (popup) popup.close(); usedGoogle(t); };
     wc.on("will-navigate", stop); wc.on("will-redirect", stop);
     // a page that got there another way
-    wc.on("did-navigate", (e, url) => { if (!isGoogle(url)) return; if (popup) popup.close(); else if (t.bw) load(t, signInPage(t)); say(t, "google"); });
+    wc.on("did-navigate", (e, url) => { if (!isGoogle(url)) return; if (popup) popup.close(); else if (t.bw) load(t, signInPage(t)); usedGoogle(t); });
   };
   const signInPage = t => t.login || t.url;
   /* A store's own sign-in pop-up (for example "Sign in with Steam" on Epic): a SpotLootWin window in the same session,
      and the same rules for its own pop-ups. */
   const popupRules = (wc, t) => {
     wc.setWindowOpenHandler(({ url }) => {
-      if (isGoogle(url)) { say(t, "google"); return { action: "deny" }; }
+      if (isGoogle(url)) { usedGoogle(t); return { action: "deny" }; }
       // some stores open an empty window first and send it on afterwards
       return /^https:\/\/|^about:blank$|^$/i.test(url) ? { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: o.icon, width: 520, height: 760, webPreferences: popupPrefs() } } : { action: "deny" };
     });
@@ -116,17 +118,19 @@ function createStoreHost(o) {
   /* The bar's buttons. Each opens or presses the store's own page or link; nothing is typed for the user. */
   const signInDo = {
     ready: t => say(t),
-    async way(t) {
-      const w = WAYS[t.store]; if (!w) return;
-      if (!w.go) return say(t, t.step === "way" ? "start" : "way");
-      say(t, "way");
+    async way(t, step = "way") {
+      const w = WAYS[t.store];
+      if (!w || !w.go) return say(t, step === "google" ? step : t.step === "way" ? "start" : "way");
+      const run = t.run = (t.run || 0) + 1;            // a newer press takes over
+      say(t, step);
+      if (step === "google") await new Promise(r => setImmediate(r));    // let the stopped page load end first
       if (w.url) return load(t, w.url);
       const press = () => page(t).executeJavaScript("(() => { const e = document.querySelector(" + JSON.stringify(w.press) + "); if (!e) return false; e.click(); return true; })()").catch(() => false);
       if (await press()) return;
       load(t, signInPage(t));                          // the link is on the store's sign-in page: go there first
-      for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); if (!tabs.has(t.id) || t.step !== "way") return; if (!t.loading && await press()) return; }
+      for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); if (!tabs.has(t.id) || t.run !== run) return; if (!t.loading && await press()) return; }
     },
-    back(t) { say(t, "start"); load(t, signInPage(t)); },
+    back(t) { t.run = (t.run || 0) + 1; say(t, "start"); load(t, signInPage(t)); },
     skip(t) { closeTab(t, false); },
     chrome() { if (o.passwords) o.passwords(); },
   };
@@ -477,12 +481,12 @@ function createStoreHost(o) {
   /* True only for a visible sign-in window or a pop-up it opened: where a passkey may be asked for after a press. */
   const isSignIn = wc => !!wc && signInContents.has(wc) && !(wc.isDestroyed && wc.isDestroyed()) && (!wc.session || wc.session === ses);
   if (o.electron.ipcMain) { try { o.electron.ipcMain.on("signin:do", (e, what) => {
-    const t = signInTab(e.sender); if (t && Object.hasOwn(signInDo, what)) Promise.resolve(signInDo[what](t)).catch(() => {}); });
+    const t = signInTab(e.sender); if (t && Object.hasOwn(signInDo, what)) (async () => signInDo[what](t))().catch(() => {}); });
   o.electron.ipcMain.on("signin:height", (e, h) => { const t = signInTab(e.sender); if (t && h > 0 && h < 400) { t.barHeight = Math.round(h); t.fit(); } }); } catch (e) {} }
   /* A store window that is not a sign-in window (a game's page, a downloader's sign-in): Google is not opened there
      either. Returns what to tell the user. */
   const storeAt = url => { try { const h = new URL(url).hostname; return ((B && B.STORES || []).find(s => s.domains.some(d => h === d || h.endsWith("." + d))) || {}).key || ""; } catch (e) { return ""; } };
-  const googleWords = url => { const s = storeAt(url); return s ? words(s, "google", 1, 1) : { title: "Google sign-in does not work inside apps", text: "Sign in with your email and password for this store instead. No password? Use \"Forgot password\" on its page." }; };
+  const googleWords = url => { const s = storeAt(url); return { title: "Google blocks its sign-in inside apps", text: s ? "Press Sign in next to " + s + " in SpotLootWin instead. Its window shows the way in without Google." : "Sign in with your email and password for this store instead. No password? Use \"Forgot password\" on its page." }; };
   /* Tells signin-preload.js which kind of window it is in: "signin", or "reader" for everything else. */
   if (o.electron.ipcMain) { try { o.electron.ipcMain.on("slw:window-kind", e => { e.returnValue = isSignIn(e.sender) ? "signin" : "reader"; }); } catch (e) {} }
 

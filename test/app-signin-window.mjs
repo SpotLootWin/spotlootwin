@@ -49,7 +49,7 @@ assert.doesNotMatch(main, /Remember store passwords|createVault/);
   for (const [k, w] of Object.entries(H.WAYS)) {
     if (STORES) assert.ok(STORES.some(s => s.key === k), k + " is a store of ours");
     assert.ok(w.how); assert.equal(!!w.go, !!(w.url || w.press), k + ": a button only when it opens something");
-    const g = H.words(k, "google", 1, 1); assert.ok(g.text.includes(w.how)); assert.equal(g.skip, false);
+    const g = H.words(k, "google", 1, 1); assert.ok(g.text.endsWith(w.how.slice(w.how.indexOf(". ") + 2))); assert.equal(g.back, !!w.go); assert.equal(g.skip, false);
   }
   assert.equal(H.words("GOG", "start", 2, 4).title, "GOG (2 of 4)"); assert.equal(H.words("GOG", "start", 2, 4).skip, true); assert.equal(H.words("GOG", "start", 4, 4).skip, false);
   assert.match(H.words("Meta", "google", 1, 1).text, /Forgot password/);
