@@ -58,9 +58,20 @@ const EPIC_CTA = `
     if (b) b.setAttribute("data-slw-cta", "1");
     return b;
   };`;
+/* A captcha that is really asking something. Epic's pages also load hCaptcha's frames unseen, long before (or without) a
+   challenge (31 Dec 2026: such frames on a game page with no answer to Get); those are no reason to stop. One that shows
+   always is: only a person answers it. */
+const EPIC_CAPTCHA = `
+  const showing = f => {
+    const r = f.getBoundingClientRect();
+    if (r.width < 100 || r.height < 50 || r.bottom <= 0 || r.right <= 0) return false;
+    for (let e = f; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === "none" || c.visibility === "hidden" || Number(c.opacity) < 0.05) return false; }
+    return true;
+  };
+  const captchaShown = () => [...document.querySelectorAll('#h_captcha_challenge_checkout_free_prod iframe, iframe[src*="hcaptcha.com"], iframe[src*="talon"], [class*="captcha" i] iframe')].some(showing);`;
 const EPIC_PAGE = `(() => {
   const nav = document.querySelector("egs-navigation");
-  const text = s => String(s || "").replace(/\\s+/g, " ").trim();${EPIC_CTA}
+  const text = s => String(s || "").replace(/\\s+/g, " ").trim();${EPIC_CTA}${EPIC_CAPTCHA}
   const btn = findCta();
   const buttons = [...document.querySelectorAll("button")];
   const byText = re => buttons.find(b => re.test(text(b.innerText)) && !b.disabled);
@@ -76,6 +87,7 @@ const EPIC_PAGE = `(() => {
     thanks: /thanks for your order|order (is )?confirmed/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
     region: /unavailable in your (country|region)/i.test(text(document.body && document.body.innerText).slice(0, 20000)),
     purchase: /^\\/(store\\/)?purchase/.test(location.pathname),
+    captcha: captchaShown(),
     at: location.pathname.slice(0, 80),
     asks: text((document.querySelector('[role="dialog"], [aria-modal="true"]') || {}).innerText).slice(0, 160),
   };
@@ -102,8 +114,8 @@ const MONEY = `const plain = body.replace(/\\([^)]*\\)/g, " ");
    games (strict); for one game, whose own page has just said "Get" or "Free", it is pressed after a few more looks. */
 const epicCheckout = strict => `(() => {
   const text = s => String(s || "").replace(/\\s+/g, " ").trim();
-  const body = text(document.body && document.body.innerText).slice(0, 20000);
-  const captcha = !!document.querySelector('#h_captcha_challenge_checkout_free_prod iframe, iframe[src*="hcaptcha.com"], iframe[src*="talon"], [class*="captcha" i] iframe');
+  const body = text(document.body && document.body.innerText).slice(0, 20000);${EPIC_CAPTCHA}
+  const captcha = captchaShown();
   const order = [...document.querySelectorAll("button")].find(b => /place order/i.test(text(b.innerText)));
   const accept = [...document.querySelectorAll("button")].find(b => /^i (accept|agree)$/i.test(text(b.innerText)));
   ${MONEY}
@@ -167,6 +179,7 @@ async function epic({ open, url, limit = 60000, tick = 750 }) {
         if (await page.main(EPIC_CLICK("get"))) { pressed = true; presses = 1; }
         continue;
       }
+      if (s.captcha) return { r: "needs-you", note: "Epic shows a captcha" };
       if (s.yes) { await page.main(EPIC_CLICK("yes")); continue; }                    // "contains something you already have"
       if (s.eula) { await page.main(EPIC_CLICK("eula")); continue; }                  // the licence agreement, once per account
       if (s.cont && cont < 2) { cont++; await page.main(EPIC_CLICK("continue")); continue; }   // a notice shown after Get ("device not supported")

@@ -211,6 +211,7 @@ class Stores(private val page: StorePage, private val tick: Long = 750) {
             if (s.b("region")) return Step("ended", "Epic says it is not available in your region")
             if (s.b("age")) return Step("needs-you", "Epic asks for your date of birth")
             if (pressed) {
+                if (s.b("captcha")) return Step("needs-you", "Epic shows a captcha")
                 val frame = (page.js("([location.href].concat([...document.querySelectorAll('iframe')].map(f=>f.src)).find(u=>/\\/purchase\\?/.test(u))||'')") as? JsonPrimitive)?.contentOrNull ?: ""
                 checkoutFrom(frame)?.let { return epicCheckout(it) }
                 if (s.b("yes")) page.js(StoreSteps.js("epicYes")) else if (s.b("eula")) page.js(StoreSteps.js("epicEula"))

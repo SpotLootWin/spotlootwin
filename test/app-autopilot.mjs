@@ -220,6 +220,8 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
   const p = epicPage({ main: () => ({ ...base, at: "/en-US/p/x" }) });
   const r = await claimers.epic({ open: p.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1, limit: 200 });
   assert.equal(r.unopened, true); assert.deepEqual(p.clicks, ["get", "get"]); assert.equal(r.saw.presses, 2); assert.equal(r.saw.btn, "get");
+  const c = epicPage({ main: () => ({ ...base, captcha: c.clicks.length > 0 }) }), rc = await claimers.epic({ open: c.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 });
+  assert.match(rc.note, /captcha/, "a captcha on the game page is said as such"); assert.ok(!rc.unopened, "and the checkout is not knocked on after it"); assert.deepEqual(c.clicks, ["get"]);
   // a notice after Get is passed, and a checkout that takes over the whole page is worked there
   let n = 0; const z = epicPage({ main: () => z.clicks.length === 1 ? { ...base, cont: true } : z.clicks.length > 1 ? { ...base, btn: null, purchase: true, thanks: ++n > 2 } : base });
   assert.equal((await claimers.epic({ open: z.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed"); assert.deepEqual(z.clicks.slice(0, 2), ["get", "continue"]);

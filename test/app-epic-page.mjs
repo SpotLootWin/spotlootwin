@@ -36,6 +36,13 @@ async function checkout(summary, js, looks = 10, extra = "") {
   let r; const paid = []; for (let i = 0; i < looks; i++) { r = await p.evaluate(js); paid.push(r.paid); }
   return { ...r, paid: paid.includes(true), presses: await p.evaluate(() => window.presses) };
 }
+/* hCaptcha's frames are on the page unseen before any challenge: only one that shows stops the claim, and nothing is pressed then. */
+const cap = (style, size = "width:400px;height:600px") => `<div style="${style}"><iframe src="about:blank#hcaptcha.com" style="${size}"></iframe></div>`;
+for (const [style, size, shown] of [["visibility:hidden;opacity:0;position:absolute;top:-10000px", undefined, false], ["opacity:0", undefined, false], ["display:none", undefined, false], ["", "width:0;height:0", false], ["", undefined, true], ["", "width:302px;height:76px", true]]) {
+  const r = await checkout("<div><span>Total</span><span>$0.00</span></div>", c.EPIC_CHECKOUT, 3, cap(style, size));
+  check(r.captcha === shown && r.presses === (shown ? 0 : 1), `checkout, captcha frame "${style || size || "plain"}": ${shown ? "stops" : "goes on"}`);
+  await p.setContent(page(`<button class="_sidebarBuyButton_x">Get</button>`) + cap(style, size)); check((await p.evaluate(c.EPIC_PAGE)).captcha === shown, "the game page sees the same");
+}
 const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
 for (const [name, js] of [["one game", c.EPIC_CHECKOUT], ["several games", c.EPIC_CHECKOUT_ALL]]) {
   const say = (r, press, what) => check(press ? r.presses === 1 && !r.paid : r.presses === 0 && r.paid, name + ": " + what);
