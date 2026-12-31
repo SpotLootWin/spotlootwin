@@ -200,7 +200,7 @@ for (const scheme of ["dark", "light", "phone"]) {
   page.on("pageerror", e => errs.push(e.message));
   await page.addInitScript(() => {
     localStorage.setItem("fgr-welcome", "1");
-    let st = { on: {}, can: ["GOG", "Epic Games"], never: ["Steam"], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", Steam: "Never." }, running: false, next: 0, runs: [] };
+    let st = { on: {}, can: ["GOG", "Epic Games", "IndieGala", "Steam"], never: [], rules: { "Epic Games": "Epic rule.", GOG: "GOG rule.", IndieGala: "Gala rule.", Steam: "Steam rule." }, running: false, next: 0, runs: [] };
     window.__ap = []; window.__done = [];
     window.slwDesktop = { lootDone(u) { window.__done.push(u); }, info: async () => ({ version: "0.0.0" }), update: async () => ({}), installUpdate() {}, onUpdate() {}, prefs: async p => ({ ...Object.assign(window.__prefs = window.__prefs || { lootHere: true }, p) }), onLootClosed() {}, onOpen() {},
       saves: { state: async () => ({ found: true, auto: false, running: false, last: { at: Date.now() - 2 * 36e5, games: 12, found: 14, bytes: 1, failed: [], someFailed: false } }), backup: async () => ({ ok: true, last: { games: 12 } }), auto: async on => ({ found: true, auto: on, last: null }), onState() {} },
@@ -216,7 +216,7 @@ for (const scheme of ["dark", "light", "phone"]) {
   await page.evaluate(() => { ui.run = true; ui.tab = "live"; render(); });
   await page.waitForTimeout(300);
   check(!!(await page.$(".apbox")), "app: the autopilot panel shows in the loot run");
-  check(!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has no autopilot switch");
+  check(!!(await page.$('[data-act="ap-toggle"][data-v="Steam"]')), "app: Steam has its own autopilot switch");
   check(/12 games backed up 2 h ago/.test(await page.$eval("#railstores", e => e.textContent).catch(() => "")), "app: the rail shows the last save backup");
   // The side list: stores to sign in to come first, stores sharing one account are one row, a store whose check failed says so.
   const rail = await page.evaluate(() => {
@@ -245,6 +245,12 @@ for (const scheme of ["dark", "light", "phone"]) {
   check(await page.$eval('[data-act="ap-agree"]', e => e.disabled), "app: autopilot stays off until the store's rule is ticked as read");
   await page.click("#apok"); await page.waitForTimeout(150); await page.click('[data-act="ap-agree"]'); await page.waitForTimeout(250);
   check(await page.$eval('.apseg [data-v="Epic Games"]:nth-child(2)', e => e.getAttribute("aria-pressed") === "true" && /Autopilot/.test(e.textContent)), "app: the store shows Autopilot after consent");
+  // Every store at once: each rule is shown, one consent, and Steam only by its own switch.
+  await page.click('[data-act="ap-all"]'); await page.waitForTimeout(150);
+  const rules = await page.$eval(".aprules", e => e.textContent), locked = await page.$eval('[data-act="ap-agree-all"]', e => e.disabled);
+  await page.click("#apok"); await page.waitForTimeout(150); await page.click('[data-act="ap-agree-all"]'); await page.waitForTimeout(400);
+  const onNow = await page.evaluate(() => Object.keys(auto.on).filter(k => auto.on[k]).sort().join());
+  check(/GOG rule.*Gala rule/.test(rules) && !/Steam rule|Epic rule/.test(rules) && locked && onNow === "Epic Games,GOG,IndieGala", "app: Turn on every store shows each rule and leaves Steam out (" + onNow + ")");
   const live = await page.evaluate(() => { const o = offers.find(x => x.kind === "game" && isLive(x, Date.now()) && !owned(x)); return o ? { id: o.id, title: o.title, store: o.store } : null; });
   if (live) {
     await page.evaluate(o => window.__push({ on: { "Epic Games": true }, can: ["GOG", "Epic Games"], never: ["Steam"], rules: {}, running: false, next: Date.now() + 36e5,

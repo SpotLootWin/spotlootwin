@@ -1,6 +1,7 @@
 // Autopilot's store steps: how SpotLootWin claims one free game on a store, in the app's own signed-in browser
 // (the "persist:stores" session from store-host.js). Only stores whose claim is a short, known path are here.
-// Steam is never here: SpotLootWin never claims on Steam for you.
+// Stores where a free game is one button on its page (Steam, IndieGala, Stove, Meta, Xbox) are in claim-button.js.
+// Steam was left out until 31 Dec 2026. Like the others it is off until switched on, and it has the strictest rule.
 //
 // Each step answers with one result:
 //   pressed     the store accepted the claim; the library read that follows confirms it ("looted")
@@ -14,6 +15,7 @@
 // Nothing here types a password, a card or a PIN. A step that meets anything it does not know stops and hands
 // the game to the user.
 "use strict";
+const { createButtonStep, BUTTON_STORES } = require("./claim-button.js");
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -419,18 +421,27 @@ async function playstation({ open, url, title = "", same = (a, b) => a === b, li
   } finally { try { page.close(); } catch (e) {} }
 }
 
+/* Steam, IndieGala, Stove, Meta and the Xbox / Microsoft Store: one button on the game's page. */
+const button = createButtonStep({ MONEY, wait, within, OUT_LOOKS, LOGIN_LOOKS, PAID_LOOKS });
+
 /* Which stores autopilot can do, and the one line about each store's rules that the user sees before switching it on.
    Store terms read on 16 Dec 2026 (itch.io again on 29 Dec); this is a summary for the user, not legal advice. */
-const CLAIMERS = { "GOG": gog, "Epic Games": epic, "itch.io": itch, "PlayStation": playstation };
-/* One switch, one account: the PS Plus games follow PlayStation. */
-const switchOf = store => store === "PlayStation Plus" ? "PlayStation" : store;
-const NEVER = ["Steam"];
+const CLAIMERS = { "GOG": gog, "Epic Games": epic, "itch.io": itch, "PlayStation": playstation, ...Object.fromEntries(BUTTON_STORES.map(s => [s, o => button.step({ ...o, store: s })])) };
+/* One switch, one account: the PS Plus games follow PlayStation, the Microsoft Store follows Xbox. */
+const SHARED = { "PlayStation Plus": "PlayStation", "Microsoft Store": "Xbox" };
+const switchOf = store => Object.hasOwn(SHARED, store) ? SHARED[store] : store;
+const switched = on => [...on, ...Object.keys(SHARED).filter(s => on.includes(SHARED[s]))];      // the switches that are on, and the stores that follow them
+const NEVER = [];
 const RULES = {
   "Epic Games": "Epic's terms (section 4) do not allow bots or automated use of its store. Epic can show captchas or pause free claims for a day; SpotLootWin then hands the game to you.",
   "GOG": "GOG's terms (section 11.1e) do not allow automated access. SpotLootWin only opens GOG's own giveaway claim address while you are signed in.",
   "itch.io": "itch.io's terms say nothing about bots or automated claiming, so they neither allow nor forbid it. SpotLootWin claims only games on a 100% off sale, one at a time.",
   "PlayStation": "PlayStation's terms do not allow bots or automated use of its store, and Sony can suspend an account. SpotLootWin only presses “Add to Library” on free games: this month's PS Plus games if you are a member, and games free for everyone, at most 10 of the always-free ones a day. It never presses a button that costs money. New: not yet proven on a real account.",
-  "Steam": "Steam's terms forbid automation, and Steam is quick to act on accounts. SpotLootWin never claims on Steam for you: it stays one tap.",
+  "IndieGala": "IndieGala's terms do not allow bots. SpotLootWin only presses “Add to Library” on a free game's page. New: not yet proven on a real account.",
+  "Stove": "Stove's terms do not mention automated claiming, but let it act on accounts using “illegal programs”. SpotLootWin orders a game only when the price and the order's total read 0. New: not yet proven on a real account.",
+  "Meta": "Meta's terms on this could not be read, so expect that automated use is not allowed. SpotLootWin only presses “Get” on a VR game that is free for a limited time. New: not yet proven on a real account.",
+  "Xbox": "Microsoft's terms forbid automating “inauthentic activity”; they do not name claiming free games. SpotLootWin only presses “Get” on a game that is free to keep for a limited time, also for the Microsoft Store. New: not yet proven on a real account.",
+  "Steam": "Steam's terms (section 4) forbid scripts and bots of any kind, and Valve can close your whole Steam account for it, with every game in it, without warning. SpotLootWin only presses “Add to Account” on a game that is free to keep. New: not yet proven on a real account.",
 };
 
-module.exports = { MONEY, gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, playstation, switchOf, PS_PAGE, PS_CLICK, PS_OPEN, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, EPIC_RENEW, ITCH_PAGE, ITCH_CLICK };
+module.exports = { button, switched, MONEY, gog, gogResult, epic, epicBatch, epicCheckoutUrl, handOffUrls, itch, playstation, switchOf, PS_PAGE, PS_CLICK, PS_OPEN, CLAIMERS, NEVER, RULES, GOG_CLAIM, EPIC_PAGE, EPIC_CHECKOUT, EPIC_CHECKOUT_ALL, EPIC_CLICK, EPIC_RENEW, ITCH_PAGE, ITCH_CLICK };

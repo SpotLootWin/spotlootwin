@@ -32,6 +32,7 @@ jobs:
           node test/smoke.mjs
           node test/app-epic-page.mjs
           node test/app-ps-page.mjs
+          node test/app-button-page.mjs
           node test/app-ai-page.mjs
   windows:
     # The PC helper and the update set-up are Windows-only: run them on a real Windows machine.

@@ -1,13 +1,13 @@
 // Autopilot: SpotLootWin claims new free games for you on the stores where you switched it on, in the app's own
 // signed-in browser, and writes a loot report. It is off for every store until you switch it on, one store at a time,
-// after reading that store's rule. Steam is never claimed for you.
+// after reading that store's rule.
 //
 // When it runs (decided 17 Dec 2026): as soon as a new free game is spotted (each time the free-games list comes in with
 // something new), plus one daily catch-up that takes anything missed and writes the report. The catch-up follows US Pacific
 // time, after the US stores have changed their free games for the day (release-times.js). A run can also be started by hand.
 //
 // Every claim is checked against the store's own library afterwards: a game shows as "looted" only when the store lists
-// it. Anything only a person should do (a captcha, an age check) is handed to you as "needs you", with a Loot it button.
+// it, or, where a store has no library to read, when the game's own page says it is yours. Anything only a person should do (a captcha, an age check) is handed to you as "needs you", with a Loot it button.
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -154,7 +154,7 @@ function createAutopilot(o) {
         // Still a page nobody knows: the user's own AI, if connected, may find the button (ai-help.js).
         const ask = o.steps[store + ":ai"];
         if (res.stuck && ask) res = await ask({ url: x.u, title: x.t, res }).catch(() => res);
-        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}), ...(saw ? { saw } : {}) }); own.add(x.id);
+        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}), ...(saw ? { saw } : {}), ...(res.page ? { page: true } : {}) }); own.add(x.id);
         if (x.slow && !["pressed", "already"].includes(res.r)) misses++;
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
@@ -171,7 +171,7 @@ function createAutopilot(o) {
       if (check.length) { try { lib = (await o.readLibraries(check)) || library; } catch (e) { lib = library; } }
       // A store can take a moment to list a new game (GOG, 31 Dec 2026: claimed, and in the library minutes later).
       for (const ms of o.rereads || [15000, 45000]) {
-        const slow = [...new Set(part.filter(x => x.r === "pressed" && !o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u })).map(x => x.s))];
+        const slow = [...new Set(part.filter(x => x.r === "pressed" && !x.page && !o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u })).map(x => x.s))];
         if (!slow.length || stopped) break;
         await new Promise(r => setTimeout(r, ms));
         try { lib = (await o.readLibraries(slow)) || lib; } catch (e) {}
@@ -179,7 +179,7 @@ function createAutopilot(o) {
       for (const x of part) {
         if (x.r === "paused") continue;                    // not a try: autopilot picks it up again once the pause is lifted
         const mine = o.ownedIn(lib, { s: x.s, t: x.t, store: x.s, title: x.t, url: x.u });
-        if (x.r === "pressed") { if (mine) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
+        if (x.r === "pressed") { if (mine || x.page) x.r = "looted"; else if (x.s === "GOG") { x.r = "needs-you"; x.note = "GOG's giveaway was a different game: open this one yourself"; } else x.note = "The store took the order; it is not in your library list yet"; }
         else if (mine) { x.r = "already"; x.note = ""; }                       // whatever the page said, the library has it
         // GOG's claim address answers for its giveaway of the moment, which need not be this game.
         if (x.r === "already" && !mine && x.s === "GOG") { x.r = "needs-you"; x.note = "You have GOG's giveaway already, and this game is not in your GOG library: open it yourself"; }

@@ -27,7 +27,7 @@ and puts every game you own, from every store, on one screen with a Play button.
 **And more.**
 
 - **Loot run.** Only new offers, each with its picture and description. In the Windows app the store's page opens in a SpotLootWin window that is already signed in; you press the store's own button, close it, and the store confirms.
-- **Autopilot (Windows app, opt-in per store).** On Epic, GOG, itch.io and PlayStation (new, still to be proven on real accounts), SpotLootWin can claim new free games for you as soon as they appear and once a day, then shows a loot report. It is off until you switch it on for a store and read that store's rule. Captchas and anything else only you should do come back as "Needs you". Steam is never claimed for you.
+- **Autopilot (Windows app, opt-in per store).** On Epic, GOG and itch.io, and on PlayStation, Steam, IndieGala, Stove, Meta and Xbox / Microsoft Store (new, still to be proven on real accounts), SpotLootWin can claim new free games for you as soon as they appear and once a day, then shows a loot report. It is off until you switch it on for a store and read that store's rule. Captchas and anything else only you should do come back as "Needs you".
 - **The Connector** (a small add-on for Chrome and Edge, and for trying out in Firefox) opens SpotLootWin, runs a quick claim run from its own window and tells you when a new free game appears.
 - **Price watch.** Name your price for a game and get told when it drops.
 - **For you.** Choose favourite genres, mark favourite games, and get suggestions with the reason shown.

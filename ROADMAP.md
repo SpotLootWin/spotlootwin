@@ -7,9 +7,10 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 
 1. Nothing needs an AI subscription or an account with us. No ads, no tracking, no server of ours.
 2. Sign-in happens on each store's own page, and nothing about it leaves your PC.
-3. A game counts as yours only when the store's own library lists it ("Looted"). Your own "I got it" is shown apart.
+3. A game counts as yours only when the store's own library lists it ("Looted"), or, for Meta and Xbox, which show no such list, when the game's own page says so. Your own "I got it" is shown apart.
 4. One tap is the default on every store. Autopilot (SpotLootWin presses the claim button for you) is an opt-in switch
-   per store, shown with that store's rule before it goes on. Steam is never claimed for you.
+   per store, shown with that store's rule before it goes on. Steam has its own switch,
+   apart from "Turn on every store", because Valve can close a whole account over it.
 5. A source or store that breaks never empties anything; the last good copy stays.
 6. Every change goes through a pull request with the tests passing.
 
@@ -22,7 +23,7 @@ store accounts, and puts every game you own on one screen with a Play button. *S
 | Background mode | Starts with Windows straight into the tray (switch in the tray menu). Looks at the free-games list every hour, right after the PC wakes, and when Epic changes its free games (8:00 US Pacific, asked from Epic directly); autopilot, store checks and save backups run from there with no window open |
 | Store sign-in and libraries | Inside the app: a SpotLootWin window per store, libraries read in the background (Steam, GOG, Epic, itch.io, IndieGala, Stove and more) |
 | One tap | Store pages open in a SpotLootWin window that is already signed in; the app re-reads that store and ticks the game |
-| Autopilot | Epic, GOG, itch.io and PlayStation (new, still to be proven on real accounts), off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
+| Autopilot | Epic, GOG and itch.io, and new, still to be proven on real accounts: PlayStation, Steam, IndieGala, Stove, Meta and Xbox / Microsoft Store. Every store is off until switched on. Runs when a new game is spotted and once a day at 11:30 US Pacific, after the US stores have changed their free games, then writes the loot report. Captchas come back as "Needs you" |
 | Install and Play | Epic and GOG games download, update, repair and start from the app, without the stores' launchers. The downloaders ([Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl)) are fetched once, after you agree. On Linux games run through Proton ([umu](https://github.com/Open-Wine-Components/umu-launcher)). New: still to be proven on more PCs |
 | Save-game backup | With Ludusavi, daily if you switch it on, shown on each game's page |
 | Chrome Connector | Same store checks for people using SpotLootWin in Chrome instead of the app |

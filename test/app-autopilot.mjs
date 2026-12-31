@@ -1,5 +1,5 @@
 // Autopilot (desktop/autopilot.js) and its store steps (desktop/claimers.js), run against stand-ins.
-// What the user would notice: it is off until switched on with the store's rule agreed, never touches Steam, claims each
+// What the user would notice: it is off until switched on with the store's rule agreed, touches only those stores, claims each
 // new game once, calls a game "looted" only when the store's library lists it, hands captchas and odd pages to the user,
 // and the daily catch-up runs once a day, late if the PC was off at its time.
 import assert from "node:assert/strict";
@@ -29,20 +29,20 @@ function rig(steps, { lib = {}, after, early = false } = {}) {
 }
 const add = (lib, store, t) => ({ ...lib, [store]: { games: [...((lib[store] || {}).games || []), { t }] } });
 
-/* Off until switched on, with the store's rule agreed first; never Steam, never a store it cannot do. */
+/* Off until switched on, with the store's rule agreed first; never a store it cannot do. */
 {
   const { ap, calls } = rig({ "Epic Games": async () => ({ r: "pressed" }), GOG: async () => ({ r: "pressed" }) });
   const r = await ap.run("spotted");
   assert.equal(r.off, true); assert.equal(calls.length, 0, "off for every store at first");
   const ask = ap.set("Epic Games", true);
   assert.equal(ask.ok, false); assert.equal(ask.error, "needs-consent"); assert.match(ask.rule, /Epic/);
-  assert.equal(ap.set("Steam", true, true).ok, false, "Steam can never be switched on");
-  assert.equal(ap.set("IndieGala", true, true).ok, false, "a store without a claim step cannot be switched on");
+  assert.equal(ap.set("Steam", true).error, "needs-consent"); assert.match(ap.set("Steam", true).rule, /close your whole Steam account/, "Steam says what is at stake");
+  assert.equal(ap.set("Ubisoft", true, true).ok, false, "a store without a claim step cannot be switched on");
   assert.equal(ap.set("Epic Games", true, true).ok, true);
   assert.equal(ap.state().on["Epic Games"], true);
   assert.equal(ap.set("Epic Games", false).ok, true);
   assert.equal(ap.set("Epic Games", true).ok, true, "agreed once: switching back on needs no second consent");
-  assert.ok(ap.state().can.includes("GOG") && ap.state().never.includes("Steam"));
+  assert.ok(ap.state().can.includes("GOG") && !ap.state().on.Steam);
 }
 
 /* Looted only when the library lists it; each game once; Steam and other stores untouched. */
@@ -227,7 +227,7 @@ const base = { logged: "true", btn: "get", busy: false, age: false, cont: false,
   assert.equal((await claimers.epic({ open: z.open, url: "https://store.epicgames.com/en-US/p/x", tick: 1 })).r, "pressed"); assert.deepEqual(z.clicks.slice(0, 2), ["get", "continue"]);
 }
 assert.equal((await claimers.epic({ open: async () => { throw new Error("x"); }, url: "https://evil.example/p", tick: 1 })).r, "needs-you", "only Epic store pages");
-assert.ok(!("Steam" in claimers.CLAIMERS) && claimers.NEVER.includes("Steam"));
+for (const s of Object.keys(claimers.CLAIMERS)) assert.ok(claimers.RULES[s], s + " shows its rule");
 
 /* Epic, several games: one checkout for all of them; if it does not open, each game on its own page. */
 {
@@ -499,6 +499,22 @@ function itchRun(pages, opts = {}) {
   assert.equal(psFree(LIST[0], T0, {}, true), false, "no notification before the membership is known");
   assert.equal(psKey("Ghost of Yōtei Legends (PS5)"), psKey("Ghost of Yōtei Legends")); assert.notEqual(psKey("Dead Island 2 Gold Edition"), psKey("Dead Island 2"));
   assert.equal(psUrl(LIST[1].url, library), "https://store.playstation.com/en-il/search/p2", "your own country's store"); assert.equal(psUrl(LIST[1].url, {}), LIST[1].url);
+}
+/* The one-button stores: what is looted there, the Microsoft Store under Xbox's switch, and Meta, whose own page has the last word. */
+{
+  const { storeFree } = await import("../extension/claims.js");
+  const vr = offer("m1", "Meta", "Shark VR", { platform: "VR", url: "https://www.meta.com/en-gb/experiences/pcvr/x/1/" }), ms = offer("x1", "Microsoft Store", "Box", { url: "https://www.xbox.com/en-US/games/store/box/9NMSM9FHGQX4" });
+  const LIST = [vr, ms, offer("s1", "Steam", "Delta: The Game", { url: "https://store.steampowered.com/app/77/D/" }), offer("w1", "Xbox Free Play Days", "Weekend", { platform: "Xbox", url: ms.url }), offer("m2", "Meta", "Old", { platform: "VR", url: vr.url, from: "2025-08-12T00:00:00Z", to: undefined })];
+  const calls = [], step = page => async x => { calls.push(x.title); return { r: "pressed", ...(page ? { page } : {}) }; };
+  const ap = createAutopilot({ file: tmp(), offers: async () => LIST, library: async () => ({}), claimable: (o, now) => claimable(o, now) || storeFree(o, now), ownedIn, now: () => T0, rereads: [],
+    readLibraries: async () => calls.length ? { Steam: { games: [{ t: "Delta", steam: "77" }] } } : {}, steps: { Meta: step(true), Xbox: step(false), Steam: step(false) } });
+  for (const s of ["Meta", "Xbox", "Steam"]) ap.set(s, true, true);
+  assert.equal(ap.set("Microsoft Store", true, true).ok, false, "it follows Xbox");
+  const r = await ap.run("manual"); ap.stop();
+  assert.deepEqual(calls.sort(), ["Box", "Delta: The Game", "Shark VR"], "no free weekend, nothing from long ago");
+  assert.deepEqual(Object.fromEntries(r.items.map(x => [x.id, x.r])), { m1: "looted", x1: "pressed", s1: "looted" }, "Meta by its page, Steam by the app number in the library, the rest waits");
+  assert.deepEqual(claimers.switched(["Xbox", "GOG"]), ["Xbox", "GOG", "Microsoft Store"]);
+  for (const s of ["Steam", "IndieGala", "Stove", "Meta", "Xbox"]) for (const js of [claimers.button.LOOK(s), claimers.button.PRESS(s, "get"), claimers.button.FINISH(s, true)]) new Function("return " + js);
 }
 /* Always-free PlayStation games: ten a day after everything that ends, only in the daily catch-up or by hand, and two that
    do not work end them for the day, so a changed page never leaves a pile of games for the user. */

@@ -41,6 +41,7 @@
       "release-times.js",
       "digest.js",
       "claimers.js",
+      "claim-button.js",
       "saves.js",
       "diagnostics.js",
       "spotted.js",

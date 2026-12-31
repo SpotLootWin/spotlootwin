@@ -20,6 +20,14 @@ export function claimable(o, now, mine) {
 }
 /* An itch.io game's own page, the same in the free-games list and in your purchases, where the titles can differ. */
 export const itchPage = u => (/^https:\/\/([a-z0-9-]+\.itch\.io\/[a-z0-9_-]+)/i.exec(String(u || "")) || ["", ""])[1].toLowerCase();
+/* The same for the other stores: a game's own page says which game it is, also when a title is written differently. */
+export const gamePage = u => { const m = /^https:\/\/(?:store\.(steam)powered\.com\/app\/(\d+)|freebies\.(indiegala)\.com\/([a-z0-9-]+)|store\.(onstove)\.com\/(?:[a-z-]+\/)?games\/(\d+))/i.exec(String(u || "")); return m ? (m[1] || m[3] || m[5]).toLowerCase() + "|" + (m[2] || m[4] || m[6]).toLowerCase() : ""; };
+/* A VR or Xbox game that is free to keep for a limited time, on its own store page. Free weekends and always-free games are not. */
+export function storeFree(o, now) {
+  return !!o && /^(Meta|Xbox|Microsoft Store)$/.test(String(o.store)) && o.kind === "game" && o.flag !== "demo" && !DEMO.test(String(o.title)) && o.duration !== "always" && o.duration !== "trial" && !o.needs && o.trust !== "third" && o.trust !== "via"
+    && /^https:\/\/(www\.meta\.com\/([a-z-]+\/)?experiences\/|www\.xbox\.com\/([a-z-]+\/)?games\/store\/|apps\.microsoft\.com\/detail\/)/i.test(String(o.url || ""))
+    && (!o.to || Date.parse(o.to) > now) && !!o.from && Date.parse(o.from) <= now && now - Date.parse(o.from) < (o.to ? 90 : 30) * 864e5;
+}
 /* PlayStation: one account and one switch for two lists, "PlayStation" (free for everyone) and "PlayStation Plus" (the
    monthly games). Sony writes the same game as "Dead Island 2 PS4 & PS5" or "Tony Hawk's™ Pro Skater™ 3 + 4". */
 export const isPs = o => !!o && /^PlayStation( Plus)?$/.test(String(o.s || o.store));
@@ -43,7 +51,7 @@ export function psUrl(url, library) {
 export function ownedIn(library, o) {
   if (isPs(o)) { const k = psKey(o.t || o.title); return !!k && ["PlayStation", "PlayStation Plus"].some(s => { const L = library && library[s]; return !!L && Array.isArray(L.games) && L.games.some(g => g && psKey(g.t) === k); }); }
   const L = library && library[o.s || o.store]; if (!L || !Array.isArray(L.games)) return false;
-  const k = nameKey(o.t || o.title), at = itchPage(o.u || o.url); return L.games.some(g => g && (nameKey(g.t) === k || (!!at && itchPage(g.link) === at)));
+  const k = nameKey(o.t || o.title), at = itchPage(o.u || o.url), pg = gamePage(o.u || o.url); return L.games.some(g => g && (nameKey(g.t) === k || (!!at && itchPage(g.link) === at) || (!!pg && (g.steam ? "steam|" + g.steam : gamePage(g.link)) === pg)));
 }
 export async function appUrl() { return (await get("app")) || APP_DEFAULT; }
 export const APP_PORTS = ["8765", "8766", "8767", "8768"];                 // serve.ps1 takes the first free one

@@ -169,6 +169,7 @@ input[type=search]{flex:1 1 240px}
 .apok{display:flex;gap:10px;align-items:center;background:none;border:0;color:var(--ink);font:500 14.5px var(--body);text-align:left;padding:4px 0;cursor:pointer} .apok span{width:20px;height:20px;flex:none;display:grid;place-items:center;border:1.5px solid var(--muted);border-radius:5px;color:var(--ok);font-weight:700} .apok[aria-checked="true"] span{border-color:var(--ok)}
 .aibox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px} .aibox h4{margin:0;font:600 16px var(--display)} .aibox h4 small{font:400 13px var(--body);color:var(--muted)} .aibox p{margin:0} .aibox .ok{color:var(--ok)}
 .aiway{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)} .aiway small{display:block;color:var(--muted);font-size:13.5px} .ainote{border:1px solid var(--ice);border-radius:10px;padding:10px 12px;display:grid;gap:6px;justify-items:start}
+.aprules{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-height:260px;overflow:auto;font-size:14px}
 .apask h3{margin:0;font:600 18px var(--display)} .apask p{margin:0}
 .aphead{margin:2px 0 4px;font-size:16px} .aphead .ok{color:var(--ok)} .aphead .warn{color:var(--warn)}
 .kbtn{display:inline-flex;align-items:center;gap:22px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:7px 10px 7px 14px;font:500 14px var(--body);cursor:pointer}.kbtn kbd{font:600 11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
@@ -1650,8 +1651,10 @@ document.addEventListener("keydown",e=>{ if(!inst) return; const v=$("instveil")
   if(e.target&&e.target.getAttribute&&e.target.getAttribute("role")==="radio"&&/^Arrow/.test(e.key)){ const l=[...v.querySelectorAll('[role=radio]:not([disabled])')], n=l[(l.indexOf(e.target)+(/Right|Down/.test(e.key)?1:l.length-1))%l.length]; e.preventDefault(); const b=n.dataset.v; instAct("drive",b); const c=[...v.querySelectorAll('[role=radio]')].find(x=>x.dataset.v===b); if(c) c.focus(); }
   e.stopPropagation(); },true);
 /* Autopilot and the loot report (Windows app only, desktop/autopilot.js). Off for every store until switched on here,
-   one store at a time, after reading that store's rule. Steam is always one tap. */
+   one store at a time or several together, after reading the stores' rules. */
 let apOk=false;
+/* "Turn on every store": all but Steam, where the whole account is at stake: that one is switched on by itself. */
+const AP_ALL="*", apRest=()=>auto?(auto.can||[]).filter(st=>st!=="Steam"&&!(auto.on||{})[st]&&!marks.off[st]):[];
 /* One-tap queue: games skipped for now (this session only), and the LOOTED stamp when a store confirms a game you opened from here. */
 const otSkip=new Set(); let lootSeen=null;
 function lootedStamp(titles){ if(!titles.length) return; const el=document.createElement("div"); el.className="stamp"; el.setAttribute("role","status");
@@ -1716,7 +1719,11 @@ function apBlock(now){
   const drop=st=>{ const t=(auto.times||{})[st]; return t?`<small>${t.at?(t.sure?"Adds games at ":"Often adds games at ")+esc(hhmm(t.at)):"Adds games at no fixed hour"}</small>`:""; };
   const row=(st,locked)=>`<tr><th scope="row">${esc(st)}${drop(st)}</th><td>${sign(st)}</td><td>${locked?`<span class="aprule">One tap, always</span>`:`<span class="apseg" role="group" aria-label="How ${esc(st)} is looted"><button class="chip" data-act="${on[st]?"ap-toggle":"ap-noop"}" data-v="${esc(st)}" aria-pressed="${!on[st]}">One tap</button><button class="chip" data-act="${on[st]?"ap-noop":"ap-toggle"}" data-v="${esc(st)}" aria-pressed="${!!on[st]}">Autopilot</button></span>`}${!locked&&(auto.paused||{})[st]?`<small class="aprule" style="display:block">Autopilot paused: ${esc(auto.paused[st])}</small>`:""}</td><td class="aprule">${esc((auto.rules||{})[st]||"")}</td></tr>`;
   const chips=`<div class="aptable"><table><thead><tr><th>Store</th><th>Sign-in</th><th>How it is looted</th><th>The store's rule</th></tr></thead><tbody>${can.map(st=>row(st,false)).join("")}${never.map(st=>row(st,true)).join("")}</tbody></table></div>`;
-  const ask=apAsk?`<div class="apask" role="dialog" aria-label="Autopilot for ${esc(apAsk)}"><span class="lbl">When you turn autopilot on</span><h3>Autopilot for ${esc(apAsk)}?</h3><p>${esc((auto.rules||{})[apAsk]||"")}</p>
+  const ask=apAsk===AP_ALL?`<div class="apask" role="dialog" aria-label="Autopilot for every store"><span class="lbl">When you turn autopilot on</span><h3>Autopilot for ${apRest().length} more stores?</h3>
+    <ul class="aprules">${apRest().map(st=>`<li><b>${esc(st)}</b> ${esc((auto.rules||{})[st]||"")}</li>`).join("")}</ul>
+    <p class="meta">SpotLootWin will loot new free games on these stores by itself, soon after spotting them and in a daily catch-up at ${esc(hhmm(auto.daily))} your time. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.${(auto.can||[]).includes("Steam")&&!on.Steam?" Steam is not included: turn it on by itself in the table, because Steam can close a whole account over this.":""}</p>
+    <button class="apok" role="checkbox" aria-checked="${apOk}" data-act="ap-ok" id="apok"><span aria-hidden="true">${apOk?"✓":""}</span>I read these rules and accept the risk for my accounts</button>
+    <div class="row"><button class="btn slim" data-act="ap-agree-all" id="apgo"${apOk?"":" disabled"}>Turn on autopilot</button><button class="btn ghost slim" data-act="ap-cancel">Not now</button></div></div>`:apAsk?`<div class="apask" role="dialog" aria-label="Autopilot for ${esc(apAsk)}"><span class="lbl">When you turn autopilot on</span><h3>Autopilot for ${esc(apAsk)}?</h3><p>${esc((auto.rules||{})[apAsk]||"")}</p>
     <p class="meta">SpotLootWin will loot a new free ${esc(apAsk)} game by itself, in its own window signed in to ${esc(apAsk)}, soon after spotting it, and a daily catch-up run at ${esc(hhmm(auto.daily))} your time takes anything it missed and writes your report. It never types a password, card or PIN. Anything that needs you drops into the one-tap queue.</p>
     <button class="apok" role="checkbox" aria-checked="${apOk}" data-act="ap-ok" id="apok"><span aria-hidden="true">${apOk?"✓":""}</span>I read this rule and accept the risk for my account</button>
     <div class="row"><button class="btn slim" data-act="ap-agree" data-v="${esc(apAsk)}" id="apgo"${apOk?"":" disabled"}>Turn on autopilot</button><button class="btn ghost slim" data-act="ap-cancel">Keep one tap</button></div></div>`:"";
@@ -1736,6 +1743,7 @@ function apBlock(now){
     +(runs.length>1?`<details class="rdone"${ui.aprep?" open":""}><summary data-act="ap-earlier">Earlier runs (${runs.length-1})</summary>${runs.slice(1).map(r=>`<span class="lbl">${esc(when(r))}</span>`+(r.items.length?`<div class="runlist">${r.items.map(line).join("")}</div>`:`<p class="meta">Nothing new to loot.</p>`)).join("")}</details>`:""):"";
   return `<div class="apbox"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Autopilot</h3><span class="meta">${auto.running?"Looting now…":anyOn&&auto.next?"Next daily catch-up "+esc(hhmm(auto.next)):"Off: every store is one tap"}</span></div>
     <p class="meta">Where you switch it on, SpotLootWin claims new free games for you and checks your library to confirm them. Anything only you can do, like a captcha, comes back here as “Needs you”.</p>
+    ${apRest().length>1&&!apAsk?`<div class="row"><button class="btn slim" data-act="ap-all">Turn on every store</button><span class="meta">${esc(apRest().join(", "))}</span></div>`:""}
     <div class="row">${chips}</div>${ask}
     <div class="row">${anyOn?`<button class="btn slim" data-act="ap-run"${auto.running||apBusy?" disabled":""}>Loot now</button>`:""}<button class="chip" data-act="loot-here" aria-pressed="${lootHereOn}" title="Store pages open in a SpotLootWin window that is already signed in to the store">Open store pages in SpotLootWin</button><button class="chip" data-act="free-now" aria-pressed="${freeNowOn}" title="A Windows notification when a game goes free in a store where autopilot is off">Tell me when a game goes free</button></div>
     ${aiBlock()}${report}</div>`;
@@ -2016,7 +2024,7 @@ function libStatHtml(){ if(!APP||!Object.keys(extLib).length) return ""; const p
    Nothing here needs the people who built SpotLootWin. "Copy report" makes a text with no names, titles or accounts in it. */
 // A word too long for a cover gets smaller letters, so it is not cut in the middle ("AdventureQues t").
 function longWord(t){ return String(t||"").split(/[\s:-]+/).some(w=>w.length>12)?" longw":""; }
-const EXT_WANT="0.9.24";
+const EXT_WANT="0.9.25";
 const health={helper:null,links:"",busy:false,at:0};
 const verNum=v=>String(v||"").split(".").map(n=>+n||0).reduce((a,n)=>a*1000+n,0);
 async function checkHealth(){ if(health.busy||Date.now()-health.at<60000) return; health.busy=true;
@@ -2978,6 +2986,10 @@ async function appAct(a,d){
     if((auto.on||{})[st]){ const r=await ap.set(st,false); if(r&&r.state) auto=r.state; toast("Autopilot is off for "+st+": one tap again"); render(); return; }
     const r=await ap.set(st,true); if(r&&r.ok){ auto=r.state; toast("Autopilot is on for "+st+(signedOut({store:st})?". Sign in to "+st+" so it can loot":"")); } else if(r&&r.error==="needs-consent"){ apAsk=st; apOk=false; } else toast((r&&r.error)||"Autopilot could not be switched on"); render(); return; }
   if(a==="ap-agree"&&auto){ const r=await window.slwDesktop.autopilot.set(d.v,true,true); apAsk=""; if(r&&r.ok){ auto=r.state; if(signedOut({store:d.v})){ extAsk("connect",{keys:[d.v]}); toast("Autopilot is on for "+d.v+". Sign in to "+d.v+" in the window that opens, and it starts looting"); } else { toast("Autopilot is on for "+d.v+". It looks for new free games now"); window.slwDesktop.autopilot.run(); } } render(); return; }
+  if(a==="ap-all"){ apAsk=AP_ALL; apOk=false; render(); const el=document.querySelector(".apask"); if(el) el.scrollIntoView({block:"nearest"}); return; }
+  if(a==="ap-agree-all"&&auto){ const list=apRest(), done=[]; apAsk=""; for(const st of list){ try{ const r=await window.slwDesktop.autopilot.set(st,true,true); if(r&&r.ok){ auto=r.state; done.push(st); } }catch(e){} }
+    const out=done.filter(st=>signedOut({store:st})); if(out.length) extAsk("connect",{keys:out}); if(done.length) window.slwDesktop.autopilot.run();
+    toast(!done.length?"Autopilot could not be switched on":"Autopilot is on for "+done.length+" more stores"+(out.length?". Sign in to "+out.join(", ")+" in the windows that open":"")); render(); return; }
   if(a==="ap-cancel"){ apAsk=""; render(); return; }
   if(a==="ap-run"&&auto){ apBusy=true; render(); try{ await window.slwDesktop.autopilot.run(); }catch(e){} apBusy=false; render(); return; }
   if(DESK&&(a==="alerts-on"||a==="alerts-off")){ freeNowOn=a==="alerts-off"; a="free-now"; }   // the switch below turns it round
