@@ -382,7 +382,7 @@ async function startAutopilot() {
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {
-      const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused");
+      const got = report.items.filter(x => x.r === "looted"), you = report.items.filter(x => x.r === "needs-you" || x.r === "signed-out" || x.r === "paused" || x.r === "failed");
       // Hand what needs a person to the phone too (through the shared account file, once Google sign-in is set up):
       // it can open the same checkout, already signed in, and the person answers the store's check there.
       if (account) account.handOver(you.filter(x => x.r === "needs-you").map(x => ({ id: x.id, t: x.t, s: x.s, why: x.note || "" }))).catch(() => {});

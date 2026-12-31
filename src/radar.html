@@ -1655,7 +1655,7 @@ function apBlock(now){
     if(["needs-you","failed","pressed","paused"].includes(r)&&o) return `<a class="runitem tap" data-claim="${esc(o.id)}" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${txt}${go("Loot it ↗")}</a>`;
     if(o) return `<button class="runitem tap${done?" done":""}" data-open="${esc(o.id)}">${txt}</button>`;
     return x.u?`<a class="runitem tap${done?" done":""}" href="${esc(safeUrl(x.u))}" target="_blank" rel="noopener">${txt}</a>`:`<div class="runitem${done?" done":""}">${txt}</div>`; };
-  const when=r=>(r.why==="daily"?"Daily catch-up":r.why==="spotted"?"On sight":"Run by you")+", "+fmtDate(new Date(r.at).toISOString(),true);
+  const when=r=>(r.why==="daily"?"Daily catch-up":r.why==="spotted"?"On sight":r.why==="retry"?"Tried again":"Run by you")+", "+fmtDate(new Date(r.at).toISOString(),true);
   const tally=r=>{ const it=(r.items||[]).map(cur), n=(...k)=>it.filter(c=>k.includes(c)).length, got=n("looted"), you=n("needs-you","failed","pressed"), sin=n("signed-out"), had=n("already");
     return got||you||sin||had?`<p class="aphead">${got?`<b class="ok">${got} looted.</b> `:""}${had?`<b class="ok">${had} already yours.</b> `:""}${you?`<b>${you} need${you===1?"s":""} one tap.</b> `:""}${sin?`<b class="warn">${sin} need${sin===1?"s":""} a sign-in.</b>`:""}</p>`:""; };
   const report=last?`<span class="lbl">Loot report · ${esc(when(last))}</span>`+tally(last)+(last.items&&last.items.length?`<div class="runlist">${last.items.map(line).join("")}</div>`:`<p class="meta">${last.off?"Autopilot is off for every store.":last.error?"The run stopped: "+esc(last.error):"Nothing new to loot."}</p>`)

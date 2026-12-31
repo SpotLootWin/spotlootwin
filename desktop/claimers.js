@@ -118,8 +118,8 @@ const EPIC_CHECKOUT = epicCheckout(false), EPIC_CHECKOUT_ALL = epicCheckout(true
    run out while the account's is still good (30 Dec 2026: The Survivalists, "signed out" while the account page opened
    fine). So one look is not believed. When it stays signed out, Epic's own sign-in address is opened once: with a good
    account sign-in it comes straight back to the game, signed in; otherwise it stays on the sign-in form. */
-const OUT_LOOKS = 8, LOGIN_LOOKS = 25;
-const EPIC_RENEW = url => `(() => { location.href = ${JSON.stringify("https://www.epicgames.com/id/login?redirectUrl=" + encodeURIComponent(url))}; return true; })()`;
+const OUT_LOOKS = 8, LOGIN_LOOKS = 40;                // 30 seconds: a PC that has just woken up is slow
+const EPIC_RENEW = url => `(() => { location.href = ${JSON.stringify("https://www.epicgames.com/id/login?lang=en-US&noHostRedirect=true&redirectUrl=" + encodeURIComponent(url))}; return true; })()`;
 const PAID_LOOKS = 4;      // a checkout can show the full price for a moment before the 100% discount is taken off
 
 /**
