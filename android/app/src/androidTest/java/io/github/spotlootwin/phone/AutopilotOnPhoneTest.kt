@@ -191,8 +191,11 @@ class AutopilotOnPhoneTest {
         fun see(t: String) = assertNotNull(t, ui.wait(Until.findObject(By.textContains(t)), 10_000))
         /** Scrolls down to it, as a person would. */
         fun find(t: String): UiObject2 {
-            repeat(6) { ui.wait(Until.findObject(By.textContains(t)), 2000)?.let { return it }; ui.swipe(ui.displayWidth / 2, ui.displayHeight * 6 / 10, ui.displayWidth / 2, ui.displayHeight * 3 / 10, 20) }
-            throw AssertionError("not on the screen: $t")
+            // Down to the end, then back up; well above the keyboard, where a swipe would type.
+            val x = ui.displayWidth / 2; val low = ui.displayHeight * 5 / 10; val high = ui.displayHeight * 2 / 10
+            repeat(12) { i -> ui.wait(Until.findObject(By.textContains(t)), 2000)?.let { return it }; if (i < 6) ui.swipe(x, low, x, high, 20) else ui.swipe(x, high, x, low, 20) }
+            shot("not-found.png")
+            throw AssertionError("not on the screen: $t; search says: ${ui.findObject(By.clazz("android.widget.EditText"))?.text}")
         }
         local.storesPicked = true; local.hidden = emptySet(); local.theme = "light"; Slw.choice = "light"; local.feedCheckedAt = System.currentTimeMillis()
         local.saveFeed("""{"offers":[${offer("a", "Epic Games", "https://store.epicgames.com/en-US/p/a", id('a'))},${offer("g", "GOG", "https://www.gog.com/en/game/g")}],
@@ -202,6 +205,7 @@ class AutopilotOnPhoneTest {
             see("Loot it on GOG"); see("Normal price"); shot("7-game-page-light.png")
             ui.pressBack(); see("Coming next"); see("Mystery game"); shot("8-list-light.png")
             find("Search free games"); ui.findObject(By.clazz("android.widget.EditText")).text = "gog"
+            if ("mInputShown=true" in ui.executeShellCommand("dumpsys input_method")) ui.pressBack()   // the keyboard closes, the search stays
             Thread.sleep(1500); find("Test game g"); assertEquals("the other game is filtered out", null, ui.findObject(By.text("Test game a"))); shot("8b-search.png")
             ctx.startActivity(MainActivity.intent(ctx, "g")); see("Loot it on GOG"); find("Not interested").click()
             find("No free game matches"); assertEquals(setOf("g"), local.hidden)
