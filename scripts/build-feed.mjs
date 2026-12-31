@@ -538,6 +538,8 @@ export function merge(prev, found, okSources, now = NOW) {
       const generic = /xbox\.com\/[^/]+\/(games\/free-to-play|Search\/Results)|playstation\.com\/[^/]+\/(ps-plus\/whats-new|search)/i;
       if (cur.url && !generic.test(cur.url) && generic.test(n.url || "")) keep.url = cur.url;   // a store page found on an earlier run beats a general listing
       const o = { ...cur, ...n, ...keep, id: cur.id, seenAt: iso(now) };
+      // Epic's own end is exact. When it is over, Epic drops the game at once while GamerPower lists it until midnight: the same giveaway keeps Epic's dates.
+      if (cur.via === "Epic Games" && n.via !== "Epic Games" && cur.to && !cur.gone && !(Date.parse(n.from) > Date.parse(cur.to))) Object.assign(o, { to: cur.to, via: cur.via, url: cur.url || n.url });
       if (cur.gone && !n.to) delete o.to;                                          // it was ended only because a source skipped it once: it is back
       delete o.gone; delete o.miss;
       byId.set(cur.id, o);

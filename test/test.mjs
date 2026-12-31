@@ -42,6 +42,13 @@ const cal = ics({ offers: [{ id: "x", title: "A very long title ".repeat(8), sto
 assert.ok(cal.split("\r\n").every(l => Buffer.byteLength(l) <= 75), "calendar lines are folded at 75 bytes"); assert.ok(cal.includes("\r\n ")); assert.ok(matchScore("Portal", "Portal 2") < 0.85);
 assert.equal(by["amazon-kept"].to, "2026-12-01T00:00:00Z"); assert.equal(by["gogfree-openttd"].to, undefined);
 assert.deepEqual(m.fresh.sort(), ["epic-knightica", "loot-portal-knights-starter-pack", "steam-brand-new-shooter"]);
+{ // Epic drops a game the minute it ends; GamerPower lists it until midnight. The exact end stays, and a later giveaway gets its own dates.
+  const t = Date.parse("2026-12-31T16:02:00Z"), epic = { id: "epic-crab", title: "Crab", store: "Epic Games", platform: "PC", kind: "game", via: "Epic Games", url: "https://store.epicgames.com/p/crab", from: "2026-12-30T16:00:00Z", to: "2026-12-31T16:00:00Z" };
+  const gp = { ...epic, via: "GamerPower", url: "https://www.gamerpower.com/open/crab", from: "2026-12-30T17:00:00Z", to: "2026-12-31T23:59:00Z" };
+  const one = merge([epic], [gp], ["Epic Games", "GamerPower"], t).offers, two = merge(one, [gp], ["Epic Games", "GamerPower"], t + 36e5).offers;
+  for (const l of [one, two]) assert.equal(l.find(o => o.id === "epic-crab").to, "2026-12-31T16:00:00Z", "a finished Epic game does not come back until midnight");
+  assert.equal(merge([epic], [{ ...gp, from: "2027-01-01T16:00:00Z", to: "2027-01-02T16:00:00Z" }], ["GamerPower"], t + 864e5).offers.find(o => o.id === "epic-crab").to, "2027-01-02T16:00:00Z", "a new giveaway of the same game is live again");
+}
 const m2 = merge(prev, [], [], now); assert.equal(m2.offers.find(o => o.id === "indiegala-gone").to, undefined, "a failed source closes nothing");
 
 assert.ok(matchScore("Alien: Isolation", "Alien Isolation") >= 0.85); assert.ok(matchScore("Betrayer", "Betrayal at Club Low") < 0.85);
