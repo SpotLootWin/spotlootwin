@@ -115,13 +115,12 @@ async function finish({ open, choose, store, url, title, tick = 1000, limit = LI
   } finally { try { page.close(); } catch (e) {} }
 }
 
-/* A store step with the AI behind it. Only a step that did not know the page ("stuck") is handed over; a captcha, a
-   price or a sign-in stays what it was. */
-const withAi = (step, { ai, open, store }) => async ctx => {
-  const res = await step(ctx);
-  if (!res || !res.stuck || !ai || !ai.ready()) return res;
-  const got = await finish({ open, choose: ai.choose, store, url: ctx.url, title: ctx.title }).catch(() => null);
+/* What autopilot asks after its own steps have given up on a page they did not know ("stuck"). A captcha, a price or a
+   sign-in never comes here. Without an AI, or when it could not finish either, the step's own answer stays. */
+const aiHelp = ({ ai, open, store }) => async ({ url, title, res }) => {
+  if (!ai || !ai.ready()) return res;
+  const got = await finish({ open, choose: ai.choose, store, url, title }).catch(() => null);
   return got || { ...res, note: res.note + ". Your AI could not finish it either" };
 };
 
-module.exports = { finish, withAi, PAGE, PRESS };
+module.exports = { finish, aiHelp, PAGE, PRESS };

@@ -21,7 +21,7 @@ const background = require("./background.js");
 const os = require("node:os");
 const { createAccount } = require("./account-sync.js");
 const { createAi } = require("./ai.js");
-const { withAi } = require("./ai-help.js");
+const { aiHelp } = require("./ai-help.js");
 const { createReleaseWatch } = require("./release-times.js");
 const digest = require("./digest.js");
 const plat = require("./platform.js");
@@ -391,8 +391,9 @@ async function startAutopilot() {
     library: async () => ((await stores.storage.local.get("library")).library) || {},
     readLibraries: async keys => storeChecks && storeChecks.readLibraries ? storeChecks.readLibraries(keys, true) : null,
     claimable: (x, now) => claims.claimable(x, now), ownedIn: claims.ownedIn,
-    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": withAi(({ url }) => claimers.epic({ open: storePage, url }), { ai, open: storePage, store: "Epic Games" }),
-      "itch.io": withAi(({ url }) => claimers.itch({ open: storePage, url }), { ai, open: storePage, store: "itch.io" }),
+    steps: { "GOG": () => claimers.gog({ fetch: fetchIn }), "Epic Games": ({ url }) => claimers.epic({ open: storePage, url }),
+      "itch.io": ({ url }) => claimers.itch({ open: storePage, url }),
+      "Epic Games:ai": aiHelp({ ai, open: storePage, store: "Epic Games" }), "itch.io:ai": aiHelp({ ai, open: storePage, store: "itch.io" }),
       "Epic Games:batch": ({ items }) => claimers.epicBatch({ open: storePage, items }) },
     push: s => { tellPage("app:autopilot", s); trayMenu(); },
     notify: report => {

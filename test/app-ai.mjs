@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 const require = createRequire(import.meta.url);
 const { createAi, readJson, readEvents, PER_DAY } = require("../desktop/ai.js");
-const { withAi } = require("../desktop/ai-help.js");
+const { aiHelp } = require("../desktop/ai-help.js");
 
 const b64 = x => Buffer.from(typeof x === "string" ? x : JSON.stringify(x)).toString("base64url");
 const reply = (body, status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -118,14 +118,24 @@ for (const [o, say] of [[{ scope: "openid" }, /did not allow/], [{ nonce: "forge
 assert.deepEqual(readJson('I think {this} is it: {"action":"press","button":2} ok'), { action: "press", button: 2 });
 assert.throws(() => readJson("no")); assert.throws(() => readEvents('data: {"type":"response.output_text.delta","delta":"x"}\n\n'), /did not finish/);
 
-/* Only a step that did not know the page is handed to the AI. */
+/* The AI comes last: only for a page the steps did not know, and after Epic's checkout was tried by its own address. */
 {
-  let asked = 0; const ai = { ready: () => true, choose: async () => { asked++; return { action: "stop", button: -1, why: "" }; } };
+  const { createAutopilot } = require("../desktop/autopilot.js"), order = [];
+  let answer; const id = "a".repeat(32), at = Date.now();
+  const run = async (first, byAddress) => { order.length = 0;
+    const ap = createAutopilot({ file: path.join(dir(), "a.json"), offers: async () => [{ id: "x", store: "Epic Games", title: "X", url: "https://store.epicgames.com/en-US/p/x", epic: { ns: id, id } }], library: async () => ({}), readLibraries: async () => ({}), claimable: () => true, ownedIn: () => false, now: () => at,
+      steps: { "Epic Games": async () => { order.push("page"); return first; }, "Epic Games:batch": async () => { order.push("address"); return byAddress; }, "Epic Games:ai": async ({ title, res }) => { order.push("ai " + title); return answer || res; } } });
+    ap.set("Epic Games", true, true); return (await ap.run("manual")).items[0]; };
+  for (const r of [{ r: "needs-you", note: "Epic shows a captcha" }, { r: "ended" }, { r: "pressed" }, { r: "failed" }]) { await run(r); assert.deepEqual(order, ["page"], r.r); }
+  await run({ r: "needs-you", stuck: true, unopened: true }, { r: "pressed" }); assert.deepEqual(order, ["page", "address"], "the address worked: no AI");
+  answer = { r: "pressed", note: "", ai: true };
+  const x = await run({ r: "needs-you", stuck: true, unopened: true }, { r: "needs-you", note: "no" }); assert.deepEqual(order, ["page", "address", "ai X"]); assert.equal(x.ai, true); assert.equal(x.r, "pressed", "not looted: the library does not have it");
+}
+{
+  let asked = 0; const ai = { ready: () => asked >= 0, choose: async () => { asked++; return { action: "stop", button: -1, why: "" }; } }, res = { r: "needs-you", soon: true, stuck: true, note: "Odd page" };
   const page = { main: async () => ({ ready: true, host: "store.epicgames.com", path: "/p/x", title: "", says: "", buttons: ["Go"] }), frames: () => [], close() {} };
-  const run = res => withAi(async () => res, { ai, open: async () => page, store: "Epic Games" })({ url: "https://store.epicgames.com/en-US/p/x", title: "X" });
-  for (const r of [{ r: "needs-you", note: "Epic shows a captcha" }, { r: "signed-out" }, { r: "ended" }, { r: "pressed" }]) assert.deepEqual(await run(r), r);
-  assert.equal(asked, 0);
-  // the page helper's own waiting is a second a look: this is the one slow check here
-  const r = await run({ r: "needs-you", soon: true, stuck: true, note: "Odd page" }); assert.equal(asked, 1); assert.equal(r.r, "needs-you"); assert.match(r.note, /Odd page.*AI could not/);
+  const ask = aiHelp({ ai, open: async () => page, store: "Epic Games" }), ctx = { url: "https://store.epicgames.com/en-US/p/x", title: "X", res };
+  const r = await ask(ctx); assert.equal(asked, 1); assert.equal(r.r, "needs-you"); assert.match(r.note, /Odd page.*AI could not/);
+  asked = -1; assert.deepEqual(await ask(ctx), res, "no AI connected: nothing changes");
 }
 console.log("app ai: all passed");

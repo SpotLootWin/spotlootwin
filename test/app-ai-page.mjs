@@ -3,7 +3,7 @@
 // Run: node test/app-ai-page.mjs   (needs the "playwright" package; set CHROME to use an installed browser)
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { finish, withAi } = require("../desktop/ai-help.js");
+const { finish } = require("../desktop/ai-help.js");
 const c = require("../desktop/claimers.js");
 let chromium;
 try { ({ chromium } = await import("playwright")); }

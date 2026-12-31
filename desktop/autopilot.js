@@ -125,13 +125,18 @@ function createAutopilot(o) {
       }
       for (const x of list) {
         if (stopped) break;
-        let res = await step({ url: x.u, title: x.t }).catch(() => ({ r: "failed", note: "The claim did not run" }));
-        // The game's page says signed out: Epic's checkout asks Epic's sign-in by itself, so it has a say too.
-        if (res.r === "signed-out" && batch && x.epic) {
+        let res = await step({ url: x.u }).catch(() => ({ r: "failed", note: "The claim did not run" }));
+        // The game's page says signed out (Epic's checkout asks Epic's sign-in by itself, so it has a say too), or its
+        // button did not open the checkout (31 Dec 2026, Another Crab's Treasure): open the checkout by its own address.
+        const saw = res.saw;
+        if ((res.r === "signed-out" || res.unopened) && batch && x.epic) {
           const at = await batch({ items: [x] }).catch(() => null);
           if (at && (at.ordered || at.r !== "needs-you" || /captcha|PIN/i.test(at.note || ""))) res = at;
         }
-        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}) }); own.add(x.id);
+        // Still a page nobody knows: the user's own AI, if connected, may find the button (ai-help.js).
+        const ask = o.steps[store + ":ai"];
+        if (res.stuck && ask) res = await ask({ url: x.u, title: x.t, res }).catch(() => res);
+        items.push({ ...x, r: res.r, note: res.note || "", ...(res.soon ? { soon: true } : {}), ...(res.ai ? { ai: true } : {}), ...(saw ? { saw } : {}) }); own.add(x.id);
         if (res.r === "signed-out" || (res.r === "needs-you" && /captcha/i.test(res.note || ""))) {
           // Signed out, or the store is asking for captchas: leave the rest of this store for you, do not keep knocking.
           for (const y of list.slice(list.indexOf(x) + 1)) items.push({ ...y, r: res.r, note: res.r === "signed-out" ? "" : "Left for you after a captcha" });
