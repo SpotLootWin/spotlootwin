@@ -5,7 +5,7 @@ CALSCALE:GREGORIAN
 X-WR-CALNAME:Free games (SpotLootWin)
 BEGIN:VEVENT
 UID:start-psplus-ghost-of-yo-tei-legends@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T100000Z
 DTEND:20270105T103000Z
 SUMMARY:Free from today: Ghost of Yōtei Legends (PlayStation Plus)
@@ -16,7 +16,7 @@ URL:https://store.playstation.com/en-us/search/Ghost%20of%20Y%C5%8Dtei%20Le
 END:VEVENT
 BEGIN:VEVENT
 UID:start-psplus-kena-bridge-of-spirits@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T100000Z
 DTEND:20270105T103000Z
 SUMMARY:Free from today: Kena: Bridge of Spirits (PlayStation Plus)
@@ -27,7 +27,7 @@ URL:https://store.playstation.com/en-us/search/Kena%3A%20Bridge%20of%20Spir
 END:VEVENT
 BEGIN:VEVENT
 UID:start-psplus-party-animals@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T100000Z
 DTEND:20270105T103000Z
 SUMMARY:Free from today: Party Animals (PlayStation Plus)
@@ -37,7 +37,7 @@ URL:https://store.playstation.com/en-us/search/Party%20Animals
 END:VEVENT
 BEGIN:VEVENT
 UID:start-psplus-tails-of-iron-2-whiskers-of-winter@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T100000Z
 DTEND:20270105T103000Z
 SUMMARY:Free from today: Tails of Iron 2: Whiskers of Winter (PlayStation P
@@ -49,7 +49,7 @@ URL:https://store.playstation.com/en-us/search/Tails%20of%20Iron%202%3A%20W
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-abriss-build-to-destroy@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270112T180000Z
 DTEND:20270112T183000Z
 SUMMARY:Last hours: Abriss: Build to Destroy free on Amazon Prime
@@ -62,7 +62,7 @@ URL:https://luna.amazon.com/claims/abriss-epic/dp/amzn1.pg.item.46877bfd-86
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-bloodshed@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T180000Z
 DTEND:20270105T183000Z
 SUMMARY:Last hours: Bloodshed free on Amazon Prime
@@ -75,7 +75,7 @@ URL:https://luna.amazon.com/claims/bloodshed-epic/dp/amzn1.pg.item.8082fced
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-construction-simulator-3@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270131T180000Z
 DTEND:20270131T183000Z
 SUMMARY:Last hours: Construction Simulator 3 free on Amazon Prime
@@ -88,7 +88,7 @@ URL:https://luna.amazon.com/claims/construction-simulator-3-gog/dp/amzn1.pg
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-the-coma-2b-catacomb@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270119T180000Z
 DTEND:20270119T183000Z
 SUMMARY:Last hours: The Coma 2B: Catacomb free on Amazon Prime
@@ -101,7 +101,7 @@ URL:https://luna.amazon.com/claims/thecoma2b-epic/dp/amzn1.pg.item.08bfb8e1
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-unrailed@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270124T180000Z
 DTEND:20270124T183000Z
 SUMMARY:Last hours: Unrailed! free on Amazon Prime
@@ -114,7 +114,7 @@ URL:https://luna.amazon.com/claims/unrailed-epic/dp/amzn1.pg.item.1658c16c-
 END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-warbreeds@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270107T180000Z
 DTEND:20270107T183000Z
 SUMMARY:Last hours: WarBreeds free on Amazon Prime
@@ -127,7 +127,7 @@ END:VEVENT
 BEGIN:VEVENT
 UID:end-amazon-warhammer-40-000-space-marine-master-crafted-edition@free-ga
  mes-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T180000Z
 DTEND:20270105T183000Z
 SUMMARY:Last hours: Warhammer 40\,000: Space Marine: Master Crafted Edition
@@ -143,7 +143,7 @@ URL:https://luna.amazon.com/claims/warhammer-40000-space-marine-master-craf
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-courier-of-the-dead@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270103T175900Z
 DTEND:20270103T182900Z
 SUMMARY:Last hours: Courier of the Dead free on Epic Games
@@ -152,7 +152,7 @@ URL:https://store.epicgames.com/p/courier-of-the-dead-a4dcd9
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-mark-of-the-deep-ios@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270107T100000Z
 DTEND:20270107T103000Z
 SUMMARY:Last hours: Mark of the Deep free on Epic Games
@@ -161,7 +161,7 @@ URL:https://store.epicgames.com/en-US/p/mark-of-the-deep-ios-71e9d1
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-mark-of-the-deep-mobile@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270107T175900Z
 DTEND:20270107T182900Z
 SUMMARY:Last hours: Mark of the Deep (Mobile) free on Epic Games
@@ -170,7 +170,7 @@ URL:https://store.epicgames.com/mobile?lang=en-US
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-payday-3@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270107T100000Z
 DTEND:20270107T103000Z
 SUMMARY:Last hours: PAYDAY 3 free on Epic Games
@@ -179,7 +179,7 @@ URL:https://store.epicgames.com/en-US/p/payday-3
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-pinlody-midnight-gold@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270109T175900Z
 DTEND:20270109T182900Z
 SUMMARY:Last hours: PInlody Midnight Gold free on Epic Games
@@ -188,7 +188,7 @@ URL:https://store.epicgames.com/p/pinlody-midnight-gold-0befd9
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-together-after-dark@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270102T175900Z
 DTEND:20270102T182900Z
 SUMMARY:Last hours: Together After Dark free on Epic Games
@@ -197,7 +197,7 @@ URL:https://store.epicgames.com/en-US/p/together-after-dark-fa0ce0
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-two-skateboards-driving-simulator@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270110T175900Z
 DTEND:20270110T182900Z
 SUMMARY:Last hours: Two Skateboards Driving Simulator free on Epic Games
@@ -207,7 +207,7 @@ URL:https://store.epicgames.com/p/two-skateboards-driving-simulator-c0ea1f
 END:VEVENT
 BEGIN:VEVENT
 UID:end-epic-wondering-heart@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270109T175900Z
 DTEND:20270109T182900Z
 SUMMARY:Last hours: Wondering Heart free on Epic Games
@@ -216,7 +216,7 @@ URL:https://store.epicgames.com/p/wondering-heart-411758
 END:VEVENT
 BEGIN:VEVENT
 UID:end-gog-anna-s-quest@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270102T175900Z
 DTEND:20270102T182900Z
 SUMMARY:Last hours: Anna's Quest free on GOG
@@ -225,7 +225,7 @@ URL:https://www.gog.com/en/game/annas_quest
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-assassin-at-crimson-keep@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175959Z
 DTEND:20270105T182959Z
 SUMMARY:Last hours: Assassin at Crimson Keep free on itch.io
@@ -234,7 +234,7 @@ URL:https://shadowglass.itch.io/assassin-at-crimson-keep
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-easy-as-pi@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175900Z
 DTEND:20270105T182900Z
 SUMMARY:Last hours: Easy as Pi free on itch.io
@@ -243,7 +243,7 @@ URL:https://snugpig.itch.io/easy-as-pi
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-labyrinthine-dreams@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175900Z
 DTEND:20270105T182900Z
 SUMMARY:Last hours: Labyrinthine Dreams free on itch.io
@@ -252,7 +252,7 @@ URL:https://artbane.itch.io/labyrinthine-dreams
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-maze-burrow@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175900Z
 DTEND:20270105T182900Z
 SUMMARY:Last hours: Maze Burrow free on itch.io
@@ -261,7 +261,7 @@ URL:https://kimimaru.itch.io/maze-burrow
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-what-happened-to-squad-7@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175900Z
 DTEND:20270105T182900Z
 SUMMARY:Last hours: What Happened to Squad 7 free on itch.io
@@ -270,7 +270,7 @@ URL:https://bluescarfgames.itch.io/what-happened-to-squad-7
 END:VEVENT
 BEGIN:VEVENT
 UID:end-itch-will-glow-the-wisp-itchio@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T175959Z
 DTEND:20270105T182959Z
 SUMMARY:Last hours: Will Glow the Wisp free on itch.io
@@ -279,7 +279,7 @@ URL:https://parttimeindie.itch.io/will-glow-the-wisp
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-amnesia-the-bunker@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Amnesia: The Bunker free on PlayStation Plus
@@ -289,7 +289,7 @@ URL:https://store.playstation.com/en-us/search/Amnesia%3A%20The%20Bunker
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-dragon-ball-xenoverse-2@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Dragon Ball Xenoverse 2 free on PlayStation Plus
@@ -300,7 +300,7 @@ URL:https://store.playstation.com/en-us/search/Dragon%20Ball%20Xenoverse%20
 END:VEVENT
 BEGIN:VEVENT
 UID:end-psplus-tony-hawk-s-pro-skater-3-4@free-games-radar
-DTSTAMP:20270102T015607Z
+DTSTAMP:20270102T025710Z
 DTSTART:20270105T015900Z
 DTEND:20270105T022900Z
 SUMMARY:Last hours: Tony Hawk’s Pro Skater 3+4 free on PlayStation Plus
